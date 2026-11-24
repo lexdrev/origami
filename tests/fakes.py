@@ -235,11 +235,13 @@ class FakeSteam:
     def __init__(self, home: Path) -> None:
         self.folder = home / ".local" / "share" / "Steam"
         self.libraries: dict[Path, list[int]] = {}
+        self.content: dict[Path, str] = {}
         self.library(self.folder)
 
-    def library(self, path: Path, *, mounted: bool = True) -> Path:
+    def library(self, path: Path, *, mounted: bool = True, content_id: str = "") -> Path:
         """Add a library; one that is not mounted stays in Steam's list with its games."""
         self.libraries[path] = []
+        self.content[path] = content_id
         if mounted:
             (path / "steamapps").mkdir(parents=True, exist_ok=True)
         self._list()
@@ -300,6 +302,7 @@ class FakeSteam:
         for index, (path, apps) in enumerate(self.libraries.items()):
             games = "".join(f'\t\t\t"{app}"\t\t"1000"\n' for app in apps)
             text += f'\t"{index}"\n\t{{\n\t\t"path"\t\t"{path}"\n\t\t"label"\t\t""\n'
+            text += f'\t\t"contentid"\t\t"{self.content[path]}"\n'
             text += f'\t\t"apps"\n\t\t{{\n{games}\t\t}}\n\t}}\n'
         text += "}\n"
         (self.folder / "steamapps").mkdir(parents=True, exist_ok=True)

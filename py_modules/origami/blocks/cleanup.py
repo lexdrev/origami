@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
-from origami.cleanup import Found, Item, Kind, survey
+from origami.cleanup import Found, Item, Kind, Trouble, survey
 from origami.gameprocs import game_runs, shader_work
 from origami.proc import CommandError, run_blocking
 from origami.steamfiles import steam_folder
@@ -54,6 +54,8 @@ class CleanupScan:
     """Every Steam library was read; else the leftovers of removed games are not told."""
     game: bool
     """A game runs: nothing is listed, and nothing can be removed."""
+    troubles: tuple[Trouble, ...] = ()
+    """What could not be read, for the screen to name."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +118,8 @@ class CleanupBlock:
             self._listed = {}
             return CleanupScan((), self.storage(), complete=True, game=True)
         found = survey(steam)
+        for trouble in found.troubles:
+            log.info("Steam's files are not all read (%s): %s", trouble.kind.value, trouble.path)
         busy, every = shader_work(self._root)
         listed = [
             replace(entry, item=replace(entry.item, busy=True))
@@ -125,7 +129,13 @@ class CleanupBlock:
         ]
         self._listed = {entry.item.key: entry for entry in listed}
         items = sorted((entry.item for entry in listed), key=lambda item: -item.size)
-        return CleanupScan(tuple(items), self.storage(), complete=found.complete, game=False)
+        return CleanupScan(
+            tuple(items),
+            self.storage(),
+            complete=found.complete,
+            game=False,
+            troubles=found.troubles,
+        )
 
     def _clean(self, keys: list[str]) -> Cleaned:
         steam = steam_folder(self._home)

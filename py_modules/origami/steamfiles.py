@@ -96,6 +96,8 @@ class Library:
     path: Path
     apps: frozenset[int]
     """The games Steam installed there, known also while the folder is not mounted."""
+    content_id: str | None = None
+    """The number Steam tells the library by, wherever it is mounted; None where it wrote none."""
 
 
 def read_libraries(steam: Path) -> list[Library]:
@@ -108,9 +110,12 @@ def read_libraries(steam: Path) -> list[Library]:
         # A library Steam has just added has no games listed yet.
         apps = child(value, "apps")
         games = apps if isinstance(apps, dict) else {}
+        content = child(value, "contentid")
         libraries.append(
             Library(
-                Path(text(value, "path")), frozenset(int(app) for app in games if app.isdecimal())
+                Path(text(value, "path")),
+                frozenset(int(app) for app in games if app.isdecimal()),
+                content if isinstance(content, str) and content.strip("0") else None,
             )
         )
     if not libraries:

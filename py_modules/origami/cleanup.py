@@ -9,7 +9,9 @@ game that is not installed any more, as are a shader cache and a game folder lef
 
 "Not installed" must be certain. A game counts as installed when any library has its manifest or
 Steam's own list of libraries names it, so a library on a card that is not in the slot keeps its
-games. While a library or a manifest cannot be read, nothing is taken for a leftover.
+games. While a library cannot be read, nothing is taken for a leftover, and a library with a
+manifest that cannot be read keeps its game folders. A shader cache is listed all the same, as
+some game's: it can go whoever's it is.
 """
 
 import os
@@ -67,6 +69,26 @@ class Owner(StrEnum):
     """A game of Steam's store that is not installed any more."""
     SHORTCUT = "shortcut"
     """A non-Steam game whose shortcut was removed from Steam."""
+    UNKNOWN = "unknown"
+    """A shader cache's game, while what Steam has installed cannot be told for certain."""
+
+
+class TroubleKind(StrEnum):
+    MISSING = "missing"
+    """A library of Steam's list is not where the list has it: a card out of the slot."""
+    UNREADABLE = "unreadable"
+    """A library is there, and the system does not let it be read."""
+    MANIFEST = "manifest"
+    """A game's manifest cannot be read."""
+
+
+@dataclass(frozen=True, slots=True)
+class Trouble:
+    """What kept the survey from telling everything, for the screen to name."""
+
+    kind: TroubleKind
+    path: str
+    """The library's folder, or the manifest."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +124,8 @@ class Found:
 class Survey:
     found: tuple[Found, ...]
     complete: bool
-    """Every library and manifest was read: what is not installed is known."""
+    """Every library was read: what is not installed is known."""
+    troubles: tuple[Trouble, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,11 +134,12 @@ class _Known:
 
     installed: frozenset[int]
     names: dict[int, str]
-    folders: tuple[frozenset[str], ...]
-    """The installed games' folders, library by library."""
+    folders: tuple[frozenset[str] | None, ...]
+    """The installed games' folders, library by library; None where a manifest tells none."""
     shortcuts: tuple[Shortcut, ...] | None
     """None when a list of shortcuts cannot be read."""
     complete: bool
+    troubles: tuple[Trouble, ...]
 
     def owner(self, app_id: int) -> Owner | None:
         """Whose a cache or a prefix with this id is; None where that cannot be told."""
@@ -140,35 +164,64 @@ def survey(steam: Path, *, sizes: bool = True) -> Survey:
         if apps.is_dir():
             found += _caches(index, apps, known, sizes=sizes)
             found += _game_folders(index, apps, known, sizes=sizes)
-    return Survey(tuple(found), known.complete)
+    return Survey(tuple(found), known.complete, known.troubles)
 
 
 def _read(steam: Path, libraries: list[Library]) -> _Known:
     installed: set[int] = set()
     names: dict[int, str] = {}
-    folders: list[frozenset[str]] = []
-    complete = True
-    for library in libraries:
+    folders: list[frozenset[str] | None] = []
+    troubles: list[Trouble] = []
+    states = [_look(library.path / "steamapps") for library in libraries]
+    here = {
+        library.content_id
+        for library, state in zip(libraries, states, strict=True)
+        if state is None and library.content_id is not None
+    }
+    for library, state in zip(libraries, states, strict=True):
         installed |= library.apps
+        if state is not None:
+            # Steam's list keeps a library under the path it had before as well: the library
+            # itself is here, mounted elsewhere, and was read.
+            if state is not TroubleKind.MISSING or library.content_id not in here:
+                troubles.append(Trouble(state, str(library.path)))
+            folders.append(None)
+            continue
         own: set[str] = set()
-        apps = library.path / "steamapps"
-        if not apps.is_dir():
-            complete = False
-        for path in apps.glob("appmanifest_*.acf"):
+        told = True
+        for path in sorted((library.path / "steamapps").glob("appmanifest_*.acf")):
             try:
                 manifest = read_manifest(path)
             except OSError, ValueError:
-                complete = False
+                # The file's name still tells the game: it stays installed. Its folder among
+                # the games is not known, so none of this library's is taken for a leftover.
+                told = False
+                troubles.append(Trouble(TroubleKind.MANIFEST, str(path)))
+                number = path.stem.removeprefix("appmanifest_")
+                if number.isascii() and number.isdecimal():
+                    installed.add(int(number))
                 continue
             installed.add(manifest.app_id)
             names[manifest.app_id] = manifest.name
             own.add(manifest.folder)
-        folders.append(frozenset(own))
+        folders.append(frozenset(own) if told else None)
     shortcuts = _shortcuts(steam)
     for shortcut in shortcuts or ():
         installed.add(shortcut.app_id)
         names.setdefault(shortcut.app_id, shortcut.name)
-    return _Known(frozenset(installed), names, tuple(folders), shortcuts, complete)
+    complete = all(trouble.kind is TroubleKind.MANIFEST for trouble in troubles)
+    return _Known(frozenset(installed), names, tuple(folders), shortcuts, complete, tuple(troubles))
+
+
+def _look(apps: Path) -> TroubleKind | None:
+    """What keeps a library's folder from being read; None when it can be."""
+    try:
+        with os.scandir(apps):
+            return None
+    except FileNotFoundError, NotADirectoryError:
+        return TroubleKind.MISSING
+    except OSError:
+        return TroubleKind.UNREADABLE
 
 
 def _caches(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found]:
@@ -180,9 +233,11 @@ def _caches(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found
                 continue
             app_id = int(entry.name)
             owner = known.owner(app_id)
-            # An installed game keeps its prefix: its saves are there.
-            if owner is None or (owner is Owner.INSTALLED and kind is Kind.PREFIX):
+            # A prefix holds saves: it stays with an installed game, and with a game that may
+            # be installed. A cache holds nothing a game cannot build again.
+            if kind is Kind.PREFIX and (owner is None or owner is Owner.INSTALLED):
                 continue
+            owner = owner or Owner.UNKNOWN
             path = Path(entry.path)
             prefix = kind is Kind.PREFIX and sizes
             item = Item(
@@ -202,12 +257,13 @@ def _caches(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found
 
 def _game_folders(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found]:
     """The folders among a library's games that no installed game and no shortcut has."""
-    if not known.complete or known.shortcuts is None:
+    own = known.folders[index]
+    if own is None or not known.complete or known.shortcuts is None:
         return []
     found: list[Found] = []
     for entry in _folders(apps / GAME_FOLDERS):
         path = Path(entry.path)
-        if entry.name in known.folders[index] or entry.name in STEAM_OWN_FOLDERS:
+        if entry.name in own or entry.name in STEAM_OWN_FOLDERS:
             continue
         if _used(path, known.shortcuts):
             continue

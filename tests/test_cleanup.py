@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import asyncio
+import os
 from pathlib import Path
 
 import pytest
 
 from origami.blocks.cleanup import CleanupBlock, CleanupScan, Storage
-from origami.cleanup import Item, Kind, Owner, disk_usage
+from origami.cleanup import Item, Kind, Owner, Trouble, TroubleKind, disk_usage
 
 from fakes import FakeSteam, FakeUser, shortcuts_vdf
 
@@ -151,8 +152,11 @@ def test_without_the_list_of_shortcuts_none_counts_as_removed(tmp_path: Path) ->
     steam.game_folder("Left Behind")
     steam.shortcuts(b"not the list")
 
-    # A game folder may be a shortcut's too: it stays as well.
-    assert listed(scan(block)) == {(Kind.SHADERS, Owner.REMOVED, REMOVED, None)}
+    # A game folder may be a shortcut's too: it stays as well. A cache can go whoever's it is.
+    assert listed(scan(block)) == {
+        (Kind.SHADERS, Owner.REMOVED, REMOVED, None),
+        (Kind.SHADERS, Owner.UNKNOWN, SHORTCUT, None),
+    }
 
 
 def test_a_folder_a_shortcut_runs_from_is_not_a_leftover(tmp_path: Path) -> None:
@@ -164,7 +168,10 @@ def test_a_folder_a_shortcut_runs_from_is_not_a_leftover(tmp_path: Path) -> None
     assert listed(scan(block)) == {(Kind.FOLDER, Owner.REMOVED, None, "Kept Game 2")}
 
 
-def test_a_library_that_is_not_mounted_keeps_its_games(tmp_path: Path) -> None:
+def test_a_library_that_is_not_mounted_keeps_its_games(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
     block, steam = make_block(tmp_path)
     card = steam.library(tmp_path / "card", mounted=False)
     steam.install(REMOVED, "On the card", card)
@@ -177,25 +184,90 @@ def test_a_library_that_is_not_mounted_keeps_its_games(tmp_path: Path) -> None:
     found = scan(block)
 
     # The card's game is installed; what else is not installed cannot be told without the card.
+    # A cache is some game's all the same: it can go, a prefix and a game folder stay.
     assert not found.complete
+    assert found.troubles == (Trouble(TroubleKind.MISSING, str(card)),)
     assert listed(found) == {
         (Kind.SHADERS, Owner.INSTALLED, REMOVED, None),
         (Kind.SHADERS, Owner.INSTALLED, INSTALLED, "Installed Game"),
+        (Kind.SHADERS, Owner.UNKNOWN, 700, None),
     }
+    assert "not all read (missing)" in caplog.text and str(card) in caplog.text
 
 
-def test_a_manifest_that_cannot_be_read_leaves_nothing_for_a_leftover(tmp_path: Path) -> None:
+def test_a_library_steam_lists_under_its_old_path_too_is_not_missing(tmp_path: Path) -> None:
     block, steam = make_block(tmp_path)
+    disk = steam.library(tmp_path / "games", content_id="4455667788")
+    steam.install(700, "On the disk", disk)
+    # The disk was mounted elsewhere before, and Steam's list still has it there.
+    steam.library(tmp_path / "old-mount", mounted=False, content_id="4455667788")
     steam.shaders(REMOVED)
-    steam.game_folder("Left Behind")
-    (steam.folder / "steamapps" / "appmanifest_700.acf").write_text(
-        '"AppState" {', encoding="utf-8"
-    )
+    steam.prefix(REMOVED)
+    steam.prefix(700)
 
     found = scan(block)
 
+    assert found.complete and found.troubles == ()
+    assert listed(found) == {
+        (Kind.SHADERS, Owner.REMOVED, REMOVED, None),
+        (Kind.PREFIX, Owner.REMOVED, REMOVED, None),
+    }
+
+    # Another library that is away stays missing, whatever numbers the present ones have.
+    card = steam.library(tmp_path / "card", mounted=False, content_id="99")
+    assert scan(block).troubles == (Trouble(TroubleKind.MISSING, str(card)),)
+    nameless = steam.library(tmp_path / "card2", mounted=False)
+    assert Trouble(TroubleKind.MISSING, str(nameless)) in scan(block).troubles
+
+
+def test_a_library_the_system_keeps_closed_is_told_apart(tmp_path: Path) -> None:
+    block, steam = make_block(tmp_path)
+    closed = steam.library(tmp_path / "closed")
+    steam.shaders(REMOVED)
+    (closed / "steamapps").chmod(0)
+    try:
+        if os.access(closed / "steamapps", os.R_OK):
+            pytest.skip("this user reads any folder")
+        found = scan(block)
+    finally:
+        (closed / "steamapps").chmod(0o755)
+
     assert not found.complete
-    assert listed(found) == set()
+    assert found.troubles == (Trouble(TroubleKind.UNREADABLE, str(closed)),)
+    assert listed(found) == {(Kind.SHADERS, Owner.UNKNOWN, REMOVED, None)}
+
+
+def test_a_manifest_that_cannot_be_read_keeps_its_game_and_the_library_s_folders(
+    tmp_path: Path,
+) -> None:
+    block, steam = make_block(tmp_path)
+    steam.shaders(REMOVED)
+    steam.prefix(REMOVED)
+    steam.shaders(700)
+    steam.prefix(700)
+    steam.game_folder("Left Behind")
+    disk = steam.library(tmp_path / "games")
+    steam.game_folder("Left On The Disk", disk)
+    broken = steam.folder / "steamapps" / "appmanifest_700.acf"
+    broken.write_bytes(b"\0" * 300)
+    nameless = steam.folder / "steamapps" / "appmanifest_copy.acf"
+    nameless.write_text('"AppState" {', encoding="utf-8")
+
+    found = scan(block)
+
+    # The file's name tells the game: it is installed, and what is not is still known. Which
+    # folder is that game's is not, so this library's folders stay; another library's do not.
+    assert found.complete
+    assert found.troubles == (
+        Trouble(TroubleKind.MANIFEST, str(broken)),
+        Trouble(TroubleKind.MANIFEST, str(nameless)),
+    )
+    assert listed(found) == {
+        (Kind.SHADERS, Owner.INSTALLED, 700, None),
+        (Kind.SHADERS, Owner.REMOVED, REMOVED, None),
+        (Kind.PREFIX, Owner.REMOVED, REMOVED, None),
+        (Kind.FOLDER, Owner.REMOVED, None, "Left On The Disk"),
+    }
 
 
 def test_while_a_game_runs_nothing_is_listed_or_removed(tmp_path: Path) -> None:
