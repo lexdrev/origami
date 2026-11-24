@@ -7,13 +7,14 @@ import { backend, type CleanupItem, type CleanupScan } from "../backend";
 import {
   cloudOf,
   formatSize,
-  installedCaches,
+  gameCaches,
   itemNote,
   itemTitle,
   leftovers,
   mayLoseSaves,
   pickedSize,
   safeToRemove,
+  shownTroubles,
   type Cloud,
 } from "../cleanup";
 import { useMessages } from "../i18n";
@@ -94,7 +95,7 @@ function Found({ scan }: { scan: CleanupScan }) {
   }
 
   const left = leftovers(scan.items);
-  const caches = installedCaches(scan.items);
+  const caches = gameCaches(scan.items);
   const safe = safeToRemove(scan.items, clouds);
   const chosen = scan.items.filter((item) => picked.has(item.key));
   const risky = chosen.filter((item) => mayLoseSaves(item, cloudOf(item, clouds))).length;
@@ -109,11 +110,15 @@ function Found({ scan }: { scan: CleanupScan }) {
     });
   };
   // Under a folded list's name: what it holds in all, and what is picked inside.
-  const summary = (items: readonly CleanupItem[], what: string) =>
-    `${what} · ${formatSize(
+  const summary = (items: readonly CleanupItem[], what: string | null) => {
+    const size = formatSize(
       items.reduce((total, item) => total + item.size, 0),
       t,
-    )}`;
+    );
+    return what === null ? size : `${what} · ${size}`;
+  };
+  // While a library cannot be read, some of the caches are of games nothing tells of.
+  const cachesOf = caches.every((item) => item.owner === "installed") ? t.cleanup.cachesSub : null;
   const pickedIn = (items: readonly CleanupItem[]) => {
     const count = items.filter((item) => picked.has(item.key)).length;
     return count === 0 ? undefined : t.cleanup.picked(count, formatSize(pickedSize(items, picked), t));
@@ -151,7 +156,7 @@ function Found({ scan }: { scan: CleanupScan }) {
       <FoldRow
         title={t.cleanup.caches}
         count={caches.length}
-        subtitle={caches.length === 0 ? t.cleanup.noCaches : summary(caches, t.cleanup.cachesSub)}
+        subtitle={caches.length === 0 ? t.cleanup.noCaches : summary(caches, cachesOf)}
         note={pickedIn(caches)}
         open={open.caches}
         action={t.actions.open}
@@ -167,7 +172,7 @@ function Found({ scan }: { scan: CleanupScan }) {
         </>
       )}
 
-      {scan.complete ? (
+      {scan.complete && (
         <FoldRow
           title={t.cleanup.leftovers}
           count={left.length}
@@ -180,10 +185,6 @@ function Found({ scan }: { scan: CleanupScan }) {
             setOpen({ ...open, leftovers: !open.leftovers });
           }}
         />
-      ) : (
-        <Alert title={t.cleanup.incomplete} problem={false}>
-          {t.cleanup.incompleteText}
-        </Alert>
       )}
       {open.leftovers && left.length > 0 && (
         <>
@@ -202,6 +203,12 @@ function Found({ scan }: { scan: CleanupScan }) {
           </Pressable>
         </>
       )}
+
+      {shownTroubles(scan.troubles).map((trouble) => (
+        <Alert key={`${trouble.kind}:${trouble.path}`} title={t.cleanup.troubles[trouble.kind].title} problem={false}>
+          {t.cleanup.troubles[trouble.kind].text(trouble.path)}
+        </Alert>
+      ))}
 
       {scan.items.length > 0 && (
         <AskInPlace

@@ -3,16 +3,17 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { CleanupItem } from "./backend";
+import type { CleanupItem, CleanupTrouble } from "./backend";
 import {
   formatSize,
-  installedCaches,
+  gameCaches,
   itemNote,
   itemTitle,
   leftovers,
   mayLoseSaves,
   pickedSize,
   safeToRemove,
+  shownTroubles,
 } from "./cleanup";
 import { en } from "./i18n/en";
 import { ru } from "./i18n/ru";
@@ -65,7 +66,36 @@ describe("the lists", () => {
     expect(leftovers(all)).toEqual([leftCache, prefix, shortcut, folder]);
     // The game folders come after what has a game to name, whatever their size.
     expect(leftovers([folder, cache, shortcut, leftCache])).toEqual([shortcut, leftCache, folder]);
-    expect(installedCaches(all)).toEqual([cache]);
+    expect(gameCaches(all)).toEqual([cache]);
+  });
+
+  it("keep a cache of a game nothing tells of among the caches", () => {
+    const some = item("shaders", "unknown");
+    expect(gameCaches([...all, some])).toEqual([cache, some]);
+    expect(leftovers([...all, some])).toEqual([leftCache, prefix, shortcut, folder]);
+    expect(safeToRemove([some], {})).toEqual([]);
+    expect(itemTitle(some, null, ru)).toBe("Игра 617290");
+    expect(itemNote(some, "unknown", false, ru)).toBeNull();
+  });
+});
+
+describe("what could not be read", () => {
+  const trouble = (kind: CleanupTrouble["kind"], path: string): CleanupTrouble => ({ kind, path });
+
+  it("is named, the libraries first and three at most", () => {
+    const manifests = [1, 2, 3].map((id) => trouble("manifest", `/games/steamapps/appmanifest_${id}.acf`));
+    const card = trouble("missing", "/run/media/deck/card");
+    expect(shownTroubles([])).toEqual([]);
+    expect(shownTroubles([...manifests, card])).toEqual([card, manifests[0], manifests[1]]);
+  });
+
+  it("has its folder or its file in the text, in every language's words", () => {
+    for (const messages of [ru, en]) {
+      for (const kind of ["missing", "unreadable", "manifest"] as const) {
+        expect(messages.cleanup.troubles[kind].title).not.toBe("");
+        expect(messages.cleanup.troubles[kind].text("/run/media/deck/Games")).toContain("/run/media/deck/Games");
+      }
+    }
   });
 });
 

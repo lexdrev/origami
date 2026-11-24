@@ -307,9 +307,23 @@ export const de: Messages = {
     leftoversHint:
       "Das Spiel ist weg, seine Dateien sind geblieben. Ein Shader-Cache kann bedenkenlos weg; Präfix und Spielordner enthalten Spielstände.",
     noLeftovers: "Keine Reste",
-    incomplete: "Nicht alle Steam-Bibliotheken sind da",
-    incompleteText:
-      "Eine der Steam-Bibliotheken ist nicht eingebunden, vielleicht steckt eine Speicherkarte nicht im Slot. Ohne sie lässt sich nicht erkennen, welche Spiele gelöscht sind, daher werden ihre Reste nicht angezeigt.",
+    troubles: {
+      missing: {
+        title: "Nicht alle Steam-Bibliotheken sind da",
+        text: (path) =>
+          `Steam führt eine Bibliothek unter ${path}, doch dort ist sie gerade nicht: Vielleicht ist ein Laufwerk oder eine Speicherkarte nicht eingebunden. Ohne sie lässt sich nicht erkennen, welche Spiele gelöscht sind, daher werden deren Präfixe und Spielordner nicht angezeigt.`,
+      },
+      unreadable: {
+        title: "Steam-Bibliothek nicht lesbar",
+        text: (path) =>
+          `Das System lässt ORIGAMI die Steam-Bibliothek unter ${path} nicht lesen. Ohne sie lässt sich nicht erkennen, welche Spiele gelöscht sind, daher werden deren Präfixe und Spielordner nicht angezeigt.`,
+      },
+      manifest: {
+        title: "Spieldatei nicht lesbar",
+        text: (path) =>
+          `Steam beschreibt ein Spiel in der Datei ${path}, und sie ist beschädigt. Welcher Ordner zu diesem Spiel gehört, lässt sich nicht erkennen, daher werden die Spielordner dieser Bibliothek nicht angezeigt.`,
+      },
+    },
     caches: "Shader-Caches",
     cachesSub: "Installierte Spiele",
     cachesHint: "Ein Spiel baut seinen Cache neu auf. Der erste Start nach der Bereinigung kann ruckeln.",

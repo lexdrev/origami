@@ -297,8 +297,9 @@ function left(
 
 // What the console's own disk held when the feature was made, and a prefix without Steam Cloud.
 // "?cleanempty" is a disk with nothing to clean, "?cleanbusy" a game whose shaders Steam compiles
-// now, "?cleancard" a Steam library that is not mounted; with "?game" a game runs and nothing is
-// listed.
+// now, "?cleancard" a Steam library that is not mounted ("?cleancard=closed": one the system does
+// not let be read), "?cleanmanifest" a game's manifest that cannot be read; with "?game" a game
+// runs and nothing is listed.
 let cleanupItems: CleanupItem[] = query.has("cleanempty")
   ? []
   : [
@@ -315,10 +316,22 @@ let cleanupItems: CleanupItem[] = query.has("cleanempty")
     ];
 
 function scanCleanup(): CleanupScan {
-  if (query.has("game")) return { items: [], storage: STORAGE, complete: true, game: true };
-  const card = query.has("cleancard");
-  const items = card ? cleanupItems.filter((item) => item.owner === "installed") : cleanupItems;
-  return { items, storage: STORAGE, complete: !card, game: false };
+  if (query.has("game")) return { items: [], storage: STORAGE, complete: true, game: true, troubles: [] };
+  if (query.has("cleancard")) {
+    // Without the library a removed game's cache is some game's, and nothing else is told.
+    const items = cleanupItems
+      .filter((item) => item.kind === "shaders" && item.owner !== "shortcut")
+      .map((item): CleanupItem => (item.owner === "removed" ? { ...item, owner: "unknown" } : item));
+    const kind = query.get("cleancard") === "closed" ? "unreadable" : "missing";
+    const troubles = [{ kind, path: "/run/media/deck/a1b2c3d4-0e5f-4a6b-9c7d-8e9f0a1b2c3d" } as const];
+    return { items, storage: STORAGE, complete: false, game: false, troubles };
+  }
+  if (query.has("cleanmanifest")) {
+    const path = "/home/deck/.local/share/Steam/steamapps/appmanifest_1172710.acf";
+    const items = cleanupItems.filter((item) => item.kind !== "folder");
+    return { items, storage: STORAGE, complete: true, game: false, troubles: [{ kind: "manifest", path }] };
+  }
+  return { items: cleanupItems, storage: STORAGE, complete: true, game: false, troubles: [] };
 }
 
 function cleanUp(keys: string[]): Cleaned {

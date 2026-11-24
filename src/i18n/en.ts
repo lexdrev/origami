@@ -306,9 +306,23 @@ export const en: Messages = {
     leftoversHint:
       "The game is gone and its files stayed. A shader cache can go freely; a prefix and a game folder hold saves.",
     noLeftovers: "Nothing left behind",
-    incomplete: "Not every Steam library is here",
-    incompleteText:
-      "One of Steam's libraries is not mounted, perhaps a memory card that is not in the slot. Without it the removed games cannot be told, so their leftovers are not shown.",
+    troubles: {
+      missing: {
+        title: "Not every Steam library is here",
+        text: (path) =>
+          `Steam lists a library in ${path}, and it is not there now: perhaps a disk or a memory card that is not connected. Without it the removed games cannot be told, so their prefixes and game folders are not shown.`,
+      },
+      unreadable: {
+        title: "A Steam library cannot be read",
+        text: (path) =>
+          `The system does not let ORIGAMI read the Steam library in ${path}. Without it the removed games cannot be told, so their prefixes and game folders are not shown.`,
+      },
+      manifest: {
+        title: "A game's file cannot be read",
+        text: (path) =>
+          `Steam keeps a game's description in ${path}, and the file is damaged. Which folder is that game's cannot be told, so the game folders of this library are not shown.`,
+      },
+    },
     caches: "Shader caches",
     cachesSub: "Installed games",
     cachesHint: "A game builds its cache again. Its first run after the cleanup may stutter.",

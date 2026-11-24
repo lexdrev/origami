@@ -308,9 +308,23 @@ export const es: Messages = {
     leftoversHint:
       "El juego ya no está, pero sus archivos siguen ahí. Una caché de sombreadores se puede eliminar sin miedo; un prefijo y una carpeta de juego guardan partidas.",
     noLeftovers: "No hay restos",
-    incomplete: "Faltan bibliotecas de Steam",
-    incompleteText:
-      "Una de las bibliotecas de Steam no está montada; quizá sea una tarjeta de memoria que no está en la ranura. Sin ella no se sabe qué juegos se han desinstalado, así que sus restos no se muestran.",
+    troubles: {
+      missing: {
+        title: "Faltan bibliotecas de Steam",
+        text: (path) =>
+          `Steam tiene anotada una biblioteca en ${path}, pero ahora no está ahí; quizá falte conectar un disco o una tarjeta de memoria. Sin ella no se sabe qué juegos se han desinstalado, así que sus prefijos y carpetas no se muestran.`,
+      },
+      unreadable: {
+        title: "No se puede leer una biblioteca de Steam",
+        text: (path) =>
+          `El sistema no deja que ORIGAMI lea la biblioteca de Steam de ${path}. Sin ella no se sabe qué juegos se han desinstalado, así que sus prefijos y carpetas no se muestran.`,
+      },
+      manifest: {
+        title: "No se puede leer el archivo de un juego",
+        text: (path) =>
+          `Steam guarda la descripción de un juego en ${path}, y el archivo está dañado. No se sabe cuál es la carpeta de ese juego, así que las carpetas de juegos de esta biblioteca no se muestran.`,
+      },
+    },
     caches: "Cachés de sombreadores",
     cachesSub: "Juegos instalados",
     cachesHint: "El juego volverá a crear su caché. La primera partida tras la limpieza puede ir a tirones.",

@@ -306,9 +306,23 @@ export const fr: Messages = {
     leftoversHint:
       "Le jeu n'est plus là, mais ses fichiers sont restés. Un cache de shaders se supprime sans risque\u00a0; un préfixe et un dossier de jeu contiennent des sauvegardes.",
     noLeftovers: "Aucun reste",
-    incomplete: "Il manque une bibliothèque Steam",
-    incompleteText:
-      "L'une des bibliothèques de Steam n'est pas montée, peut-être une carte mémoire absente de son logement. Sans elle, impossible de savoir quels jeux sont désinstallés\u00a0: leurs restes ne sont donc pas affichés.",
+    troubles: {
+      missing: {
+        title: "Il manque une bibliothèque Steam",
+        text: (path) =>
+          `Steam recense une bibliothèque dans ${path}, mais elle n'y est pas pour l'instant\u00a0: un disque ou une carte mémoire n'est peut-être pas connecté. Sans elle, impossible de savoir quels jeux sont désinstallés\u00a0: leurs préfixes et leurs dossiers ne sont donc pas affichés.`,
+      },
+      unreadable: {
+        title: "Bibliothèque Steam illisible",
+        text: (path) =>
+          `Le système ne laisse pas ORIGAMI lire la bibliothèque Steam de ${path}. Sans elle, impossible de savoir quels jeux sont désinstallés\u00a0: leurs préfixes et leurs dossiers ne sont donc pas affichés.`,
+      },
+      manifest: {
+        title: "Fichier de jeu illisible",
+        text: (path) =>
+          `Steam décrit un jeu dans le fichier ${path}, et ce fichier est endommagé. Impossible de savoir quel dossier est celui de ce jeu\u00a0: les dossiers de jeux de cette bibliothèque ne sont donc pas affichés.`,
+      },
+    },
     caches: "Caches de shaders",
     cachesSub: "Jeux installés",
     cachesHint: "Un jeu reconstruit son cache. Son premier lancement après le nettoyage peut saccader.",

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { CleanupItem } from "./backend";
+import type { CleanupItem, CleanupTrouble } from "./backend";
 import type { Messages } from "./i18n";
 import { formatNumber, withUnit } from "./i18n/format";
 
@@ -29,13 +29,25 @@ export function formatSize(bytes: number, t: Messages): string {
  * the biggest first.
  */
 export function leftovers(items: readonly CleanupItem[]): CleanupItem[] {
-  const left = items.filter((item) => item.owner !== "installed");
+  const left = items.filter((item) => item.owner === "removed" || item.owner === "shortcut");
   return [...left.filter((item) => item.kind !== "folder"), ...left.filter((item) => item.kind === "folder")];
 }
 
-/** The shader caches of the games that are installed. */
-export function installedCaches(items: readonly CleanupItem[]): CleanupItem[] {
-  return items.filter((item) => item.owner === "installed");
+/**
+ * The shader caches of the games that are installed, and of the games nothing tells of while a
+ * Steam library cannot be read: a cache can go whoever's it is.
+ */
+export function gameCaches(items: readonly CleanupItem[]): CleanupItem[] {
+  return items.filter((item) => item.owner === "installed" || item.owner === "unknown");
+}
+
+const MAX_TROUBLES = 3;
+
+/** What the screen names of what could not be read: the libraries first, and no long list. */
+export function shownTroubles(troubles: readonly CleanupTrouble[]): CleanupTrouble[] {
+  const libraries = troubles.filter((trouble) => trouble.kind !== "manifest");
+  const manifests = troubles.filter((trouble) => trouble.kind === "manifest");
+  return [...libraries, ...manifests].slice(0, MAX_TROUBLES);
 }
 
 /**

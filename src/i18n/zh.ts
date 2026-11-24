@@ -307,9 +307,23 @@ export const zh: Messages = {
     leftoversHint:
       "游戏已卸载，文件却留了下来。着色器缓存可以放心删除；前缀和游戏文件夹中存有存档。",
     noLeftovers: "没有残留",
-    incomplete: "有 Steam 库未装载",
-    incompleteText:
-      "有一个 Steam 库未装载，可能是 microSD 卡不在卡槽中。缺少它就无法判断哪些游戏已卸载，因此不显示其残留。",
+    troubles: {
+      missing: {
+        title: "有 Steam 库未装载",
+        text: (path) =>
+          `Steam 的列表里有一个位于 ${path} 的库，但它现在不在那里，可能是磁盘或 microSD 卡未连接。缺少它就无法判断哪些游戏已卸载，因此不显示它们的 Proton 前缀和游戏文件夹。`,
+      },
+      unreadable: {
+        title: "无法读取 Steam 库",
+        text: (path) =>
+          `系统不允许 ORIGAMI 读取位于 ${path} 的 Steam 库。缺少它就无法判断哪些游戏已卸载，因此不显示它们的 Proton 前缀和游戏文件夹。`,
+      },
+      manifest: {
+        title: "无法读取游戏文件",
+        text: (path) =>
+          `Steam 把一款游戏的信息保存在 ${path} 中，而该文件已损坏。无法判断哪个文件夹属于这款游戏，因此不显示此库中的游戏文件夹。`,
+      },
+    },
     caches: "着色器缓存",
     cachesSub: "已安装的游戏",
     cachesHint: "游戏会重新生成缓存。清理后首次运行可能会卡顿。",

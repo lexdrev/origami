@@ -347,8 +347,11 @@ export interface CleanupItem {
   /** What the backend knows the item by; its path stays there. */
   key: string;
   kind: CleanupKind;
-  /** An installed game, a game of Steam's store that is removed, or a removed non-Steam shortcut. */
-  owner: "installed" | "removed" | "shortcut";
+  /**
+   * An installed game, a game of Steam's store that is removed, or a removed non-Steam shortcut;
+   * "unknown" is a shader cache's game while what is installed cannot be told.
+   */
+  owner: "installed" | "removed" | "shortcut" | "unknown";
   /** Null for a game folder: nothing tells whose it was. */
   appId: number | null;
   /** The installed game's name or the folder's; null where only Steam can name the game. */
@@ -363,6 +366,14 @@ export interface CleanupItem {
   busy: boolean;
 }
 
+/** What kept the scan from telling everything (origami.cleanup.Trouble). */
+export interface CleanupTrouble {
+  /** A library that is not where Steam lists it, one the system keeps closed, a game's manifest. */
+  kind: "missing" | "unreadable" | "manifest";
+  /** The library's folder, or the manifest. */
+  path: string;
+}
+
 /** What the Cleanup screen shows (origami.blocks.cleanup.CleanupScan). */
 export interface CleanupScan {
   /** The biggest first. */
@@ -372,6 +383,8 @@ export interface CleanupScan {
   complete: boolean;
   /** A game runs: nothing is listed, and nothing can be removed. */
   game: boolean;
+  /** What could not be read, for the screen to name. */
+  troubles: CleanupTrouble[];
 }
 
 export interface Cleaned {

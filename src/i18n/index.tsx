@@ -364,9 +364,12 @@ export interface Messages {
     leftoversSub: string;
     leftoversHint: string;
     noLeftovers: string;
-    /** A Steam library is not mounted, so what is removed cannot be told. */
-    incomplete: string;
-    incompleteText: string;
+    /**
+     * What kept the scan from telling everything: a Steam library that is not mounted or that
+     * the system keeps closed, so what is removed cannot be told; a game's manifest that cannot
+     * be read. The text names the folder or the file.
+     */
+    troubles: Record<"missing" | "unreadable" | "manifest", { title: string; text(path: string): string }>;
     /** The shader caches of the installed games. */
     caches: string;
     cachesSub: string;
