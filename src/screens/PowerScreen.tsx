@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 
-import type { BatteryTelemetry, Limits, Power, Settings, Telemetry } from "../backend";
+import type { BatteryTelemetry, CpuRange, Limits, Power, Settings, Telemetry } from "../backend";
 import { chooseOwn, profileOf, withPower, type Game } from "../gameProfiles";
 import { openedProfile, runningGame } from "../games";
 import { useMessages } from "../i18n";
@@ -12,6 +12,7 @@ import { back, navigate } from "../navigation";
 import {
   batteryTakesMore,
   batteryTexts,
+  capChoices,
   formatWatts,
   highestTdp,
   limitsFor,
@@ -25,7 +26,7 @@ import {
 import { unset } from "../problems";
 import { mainWindow, QuickAccessTab, steamTab } from "../quickAccess";
 import { UISound } from "../sounds";
-import { conflicts, heldPower, refreshConflicts, setGamePower, setPower, updateSettings } from "../state";
+import { conflicts, heldPower, info, refreshConflicts, setGamePower, setPower, updateSettings } from "../state";
 import { settings } from "../state";
 import { useStore } from "../store";
 import { Alert, Card, CardTitles, Header, Screen, SwitchLine } from "../ui/blocks";
@@ -71,6 +72,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
   const t = useMessages();
   const current = useStore(settings);
   const owners = useStore(conflicts);
+  const plugin = useStore(info);
   const readings = useTelemetry();
 
   useEffect(() => {
@@ -88,6 +90,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
   const power = readings.status === "ready" ? readings.value.power : null;
   const owner = owners.value.power;
   const boostOwner = owners.value.boost;
+  const cpu = plugin.status === "ready" ? plugin.value.cpu : null;
   return (
     <Screen onBack={back}>
       <Header onBack={back} title={title} subtitle={subtitle} />
@@ -97,7 +100,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
           <OwnedBy title={t.power.ownedBy(owner)} text={t.power.ownedText(owner)} />
         </>
       ) : current.value.manageTdp ? (
-        <OwnPower setting={current.value} power={power} game={game} boostOwner={boostOwner} />
+        <OwnPower setting={current.value} power={power} game={game} boostOwner={boostOwner} cpu={cpu} />
       ) : (
         <>
           <DrawnDial power={power} />
@@ -108,7 +111,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
           {boostOwner !== null ? (
             <BoostOwnedBy owner={boostOwner} />
           ) : (
-            <BoostRow power={current.value.power} general={null} readings={power} onChange={setPower} />
+            <BoostCard power={current.value.power} general={null} readings={power} cpu={cpu} onChange={setPower} />
           )}
         </>
       )}
@@ -124,13 +127,15 @@ interface OwnPowerProps {
   game: Game | null;
   /** Another plugin that holds the CPU boost alone; ORIGAMI keeps the TDP then. */
   boostOwner: string | null;
+  /** How fast the cores may run; null where that is not known: no cap to choose. */
+  cpu: CpuRange | null;
 }
 
 /**
  * ORIGAMI holds the TDP: the TDP card with its dial, then the headroom and the switches. With a game,
  * they set its own profile while it has an active one, else the general settings.
  */
-function OwnPower({ setting, power, game, boostOwner }: OwnPowerProps) {
+function OwnPower({ setting, power, game, boostOwner, cpu }: OwnPowerProps) {
   const t = useMessages();
   const held = useStore(heldPower);
   const running = useStore(runningGame);
@@ -196,7 +201,13 @@ function OwnPower({ setting, power, game, boostOwner }: OwnPowerProps) {
       {boostOwner !== null ? (
         <BoostOwnedBy owner={boostOwner} />
       ) : (
-        <BoostRow power={shownPower} general={general} readings={applied ? power : null} onChange={save} />
+        <BoostCard
+          power={shownPower}
+          general={general}
+          readings={applied ? power : null}
+          cpu={cpu}
+          onChange={save}
+        />
       )}
     </>
   );
@@ -367,21 +378,65 @@ function HeadroomCard({ power, general, limits, onChange }: PowerCardProps & { l
   );
 }
 
-/** The CPU boost as chosen, or as it is until the user chooses. */
-function BoostRow({ power, general, readings, onChange }: PowerCardProps & { readings: PowerReadings | null }) {
+interface BoostCardProps extends PowerCardProps {
+  readings: PowerReadings | null;
+  cpu: CpuRange | null;
+}
+
+/** No cap: each core runs up to its own top. */
+const NO_CAP = "max";
+
+/**
+ * The CPU boost as chosen, or as it is until the user chooses. On, the card has the frequency the
+ * cores are capped at: the whole top of the boost is hot, and a part of it is often enough. Where the
+ * CPU does not tell its range there is no cap to offer, and the boost is a row with its switch alone.
+ */
+function BoostCard({ power, general, readings, cpu, onChange }: BoostCardProps) {
   const t = useMessages();
   const boost = power.cpuBoost ?? readings?.cpuBoost ?? false;
+  const caps = capChoices(cpu);
+  const differs =
+    general !== null && (general.cpuBoost !== power.cpuBoost || (boost && general.cpuMaxMhz !== power.cpuMaxMhz));
+  const badge = differs ? t.power.differs() : undefined;
+  const subtitle = boost ? t.power.cpuBoostOn : t.power.cpuBoostOff;
+  const toggle = (cpuBoost: boolean) => {
+    onChange({ ...power, cpuBoost });
+  };
+  if (cpu === null || caps.length === 0) {
+    return (
+      <ToggleRow
+        title={t.power.cpuBoost}
+        badge={badge}
+        subtitle={subtitle}
+        value={boost}
+        action={t.actions.toggle}
+        onChange={toggle}
+      />
+    );
+  }
+  const gigahertz = (mhz: number) => formatNumber(mhz / 1000, t.locale, 1);
   return (
-    <ToggleRow
+    <Card
       title={t.power.cpuBoost}
-      badge={general !== null && general.cpuBoost !== power.cpuBoost ? t.power.differs() : undefined}
-      subtitle={boost ? t.power.cpuBoostOn : t.power.cpuBoostOff}
-      value={boost}
-      action={t.actions.toggle}
-      onChange={(cpuBoost) => {
-        onChange({ ...power, cpuBoost });
-      }}
-    />
+      badge={badge}
+      subtitle={subtitle}
+      toggle={{ value: boost, action: t.actions.toggle, onChange: toggle }}
+    >
+      <span className="og-card__label">{t.power.cpuCap}</span>
+      <ChoiceGroup
+        label={t.power.cpuCap}
+        choices={[
+          ...caps.map((mhz) => ({ value: String(mhz), label: gigahertz(mhz), detail: t.units.gigahertz })),
+          { value: NO_CAP, label: t.power.cpuCapMax, detail: gigahertz(cpu.topMhz) },
+        ]}
+        value={power.cpuMaxMhz === null ? NO_CAP : String(power.cpuMaxMhz)}
+        action={t.actions.select}
+        onChange={(value) => {
+          // A cap is for the boost ORIGAMI holds: choosing one chooses the boost too.
+          onChange({ ...power, cpuBoost: true, cpuMaxMhz: value === NO_CAP ? null : Number(value) });
+        }}
+      />
+    </Card>
   );
 }
 

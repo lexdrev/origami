@@ -20,7 +20,7 @@ export const fr: Messages = {
     check: "Vérifier",
     update: "Mettre à jour",
   },
-  units: { watts: "W", rpm: "tr/min", celsius: "°C", mb: "Mo", gb: "Go" },
+  units: { watts: "W", rpm: "tr/min", celsius: "°C", mb: "Mo", gb: "Go", gigahertz: "GHz" },
   main: {
     settings: "Paramètres",
     tiles: {
@@ -134,6 +134,8 @@ export const fr: Messages = {
     cpuBoost: "Boost de fréquence CPU",
     cpuBoostOn: "CPU plus rapide · plus chaud et plus bruyant",
     cpuBoostOff: "Plus calme, plus frais · économise la batterie",
+    cpuCap: "Limite de fréquence",
+    cpuCapMax: "Max",
     batteryHigh: "Jusqu'à 35\u00a0W sur batterie",
     batteryHighOn: "Plus de puissance · la batterie se vide plus vite",
     batteryHighOff: "Économise la batterie",
@@ -508,6 +510,7 @@ export const fr: Messages = {
     labels: {
       "power.tdp": "Limite de TDP · processeur",
       "power.cpu_boost": "Boost CPU · processeur",
+      "power.cpu_cap": "Limite de fréquence CPU · processeur",
       "fans.curve": "Courbe des ventilateurs · firmware",
       "display.saturation": "Saturation · gamescope",
       "lighting.rings": "Éclairage des sticks · contrôleur",

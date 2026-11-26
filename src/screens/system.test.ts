@@ -28,6 +28,7 @@ const info: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  cpu: null,
 };
 
 const steamos: Info = {
@@ -45,6 +46,7 @@ const steamos: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  cpu: null,
 };
 
 const noOs = { id: null, name: null, versionId: null, imageVersion: null, buildId: null };

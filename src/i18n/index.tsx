@@ -63,7 +63,7 @@ export interface Messages {
     check: string;
     update: string;
   };
-  units: { watts: string; rpm: string; celsius: string; mb: string; gb: string };
+  units: { watts: string; rpm: string; celsius: string; mb: string; gb: string; gigahertz: string };
   main: {
     settings: string;
     tiles: { power: string; fans: string; display: string; gamepad: string; sound: string; service: string };
@@ -196,6 +196,10 @@ export interface Messages {
     cpuBoost: string;
     cpuBoostOn: string;
     cpuBoostOff: string;
+    /** Over the strip inside the boost's card: how fast the cores may run with it. */
+    cpuCap: string;
+    /** The strip's last cell: no cap, each core up to its own top. */
+    cpuCapMax: string;
     batteryHigh: string;
     batteryHighOn: string;
     batteryHighOff: string;

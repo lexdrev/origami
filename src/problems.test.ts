@@ -23,7 +23,7 @@ const fresh: Settings = {
   armouryCrate: null,
   armouryCrateHold: null,
   manageTdp: true,
-  power: { tdp: 17, headroom: true, cpuBoost: null },
+  power: { tdp: 17, headroom: true, cpuBoost: null, cpuMaxMhz: null },
   batteryHighTdp: false,
   gamePower: [],
   gameSound: [],

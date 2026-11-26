@@ -20,7 +20,7 @@ export const zh: Messages = {
     check: "检查",
     update: "更新",
   },
-  units: { watts: "W", rpm: "rpm", celsius: "°C", mb: "MB", gb: "GB" },
+  units: { watts: "W", rpm: "rpm", celsius: "°C", mb: "MB", gb: "GB", gigahertz: "GHz" },
   main: {
     settings: "设置",
     tiles: {
@@ -134,6 +134,8 @@ export const zh: Messages = {
     cpuBoost: "CPU 睿频",
     cpuBoostOn: "CPU 更快 · 更热、更吵",
     cpuBoostOff: "更安静、更凉爽 · 省电",
+    cpuCap: "频率上限",
+    cpuCapMax: "最高",
     batteryHigh: "电池供电时最高 35\u00a0W",
     batteryHighOn: "性能更强 · 耗电更快",
     batteryHighOff: "节省电量",
@@ -509,6 +511,7 @@ export const zh: Messages = {
     labels: {
       "power.tdp": "TDP 上限 · 处理器",
       "power.cpu_boost": "CPU 睿频 · 处理器",
+      "power.cpu_cap": "CPU 频率上限 · 处理器",
       "fans.curve": "风扇曲线 · 固件",
       "display.saturation": "饱和度 · gamescope",
       "lighting.rings": "摇杆灯光 · 控制器",

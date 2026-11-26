@@ -72,6 +72,8 @@ const info: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  // The Z2 Extreme of the Ally X: 2.0 GHz without the boost, up to 5.1 GHz with it.
+  cpu: { nominalMhz: 2000, topMhz: 5091 },
 };
 const query = new URLSearchParams(location.search);
 // "?nohold" is a console whose fans hold no temperature: the Fans screen has the curve alone.
@@ -82,7 +84,11 @@ const atFloor = query.get("ally") === "floor";
 if (ally) {
   info.device = { board: "RC71L", product: "ROG Ally RC71L_RC71L", model: "ROG Ally" };
   info.fanHold = ROG_ALLY;
+  // Its Z1 Extreme runs at 3.3 GHz without the boost.
+  info.cpu = { nominalMhz: 3301, topMhz: 5135 };
 }
+// "?nocpu" is a CPU that does not tell its range: the Power screen has the switch of the boost alone.
+if (query.has("nocpu")) info.cpu = null;
 // "?nosharpness" is ORIGAMI without its sharpening layer: the Service screen has no sharpness.
 if (query.has("nosharpness")) info.sharpness = false;
 // "?nocleanup" is a home without Steam's folders: the Service screen has no Cleanup row.
@@ -104,17 +110,17 @@ let settings: Settings = {
   armouryCrate: null,
   armouryCrateHold: null,
   manageTdp: true,
-  power: { tdp: 17, headroom: true, cpuBoost: null },
+  power: { tdp: 17, headroom: true, cpuBoost: null, cpuMaxMhz: null },
   batteryHighTdp: false,
   gamePower: [
     {
       appId: 1920490,
       name: "The Outer Worlds: Spacer's Choice Edition",
-      power: { tdp: 15, headroom: true, cpuBoost: true },
+      power: { tdp: 15, headroom: true, cpuBoost: true, cpuMaxMhz: null },
       active: true,
     },
-    { appId: 1091500, name: "Cyberpunk 2077", power: { tdp: 25, headroom: true, cpuBoost: null }, active: true },
-    { appId: 990080, name: "Hogwarts Legacy", power: { tdp: 20, headroom: false, cpuBoost: false }, active: false },
+    { appId: 1091500, name: "Cyberpunk 2077", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true },
+    { appId: 990080, name: "Hogwarts Legacy", power: { tdp: 20, headroom: false, cpuBoost: false, cpuMaxMhz: null }, active: false },
   ],
   // "?hold" starts with the fans holding a temperature.
   fans: { enabled: true, points: [0, 10, 25, 40, 55, 75, 100], hold: query.has("hold"), target: 60 },

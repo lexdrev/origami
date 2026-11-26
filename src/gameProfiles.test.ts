@@ -23,9 +23,9 @@ import { en } from "./i18n/en";
 import { ru } from "./i18n/ru";
 
 const NBSP = "\u00a0";
-const general: Power = { tdp: 17, headroom: true, cpuBoost: false };
+const general: Power = { tdp: 17, headroom: true, cpuBoost: false, cpuMaxMhz: null };
 const game = { appId: 1920490, name: "The Outer Worlds" };
-const other: GamePower = { appId: 7, name: "Other", power: { tdp: 25, headroom: true, cpuBoost: null }, active: true };
+const other: GamePower = { appId: 7, name: "Other", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true };
 
 describe("game profiles", () => {
   it("start as a copy of the general settings the first time the game is picked", () => {
@@ -35,7 +35,7 @@ describe("game profiles", () => {
   });
 
   it("wait with their values while the game runs the general settings", () => {
-    const own = { ...game, power: { tdp: 13, headroom: false, cpuBoost: true }, active: true };
+    const own = { ...game, power: { tdp: 13, headroom: false, cpuBoost: true, cpuMaxMhz: null }, active: true };
 
     const waiting = chooseOwn([own, other], game, general, false);
     expect(profileOf(waiting, game.appId)).toEqual({ ...own, active: false });
@@ -51,11 +51,13 @@ describe("game profiles", () => {
   });
 
   it("sum up a profile for the list", () => {
-    expect(summary({ tdp: 15, headroom: true, cpuBoost: true }, ru)).toBe(
+    expect(summary({ tdp: 15, headroom: true, cpuBoost: true, cpuMaxMhz: null }, ru)).toBe(
       `TDP${NBSP}15${NBSP}Вт · CPU${NBSP}буст${NBSP}вкл · буст${NBSP}TDP${NBSP}вкл`,
     );
     // A CPU boost left as it is has nothing to say.
-    expect(summary({ tdp: 25, headroom: false, cpuBoost: null }, en)).toBe(`TDP${NBSP}25${NBSP}W · TDP${NBSP}boost${NBSP}off`);
+    expect(summary({ tdp: 25, headroom: false, cpuBoost: null, cpuMaxMhz: null }, en)).toBe(
+      `TDP${NBSP}25${NBSP}W · TDP${NBSP}boost${NBSP}off`,
+    );
   });
 });
 

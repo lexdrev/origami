@@ -62,6 +62,16 @@ export interface Info {
   sharpness: boolean;
   /** Steam keeps its games in the user's home, where ORIGAMI can clean up after them. */
   cleanup: boolean;
+  /** How fast the cores may run; null where the driver does not tell the top the boost gives. */
+  cpu: CpuRange | null;
+}
+
+/** How fast the cores may run, for the caps of the boost (origami.cpu.CpuRange). */
+export interface CpuRange {
+  /** The top without the boost, in MHz; null where the firmware does not tell. */
+  nominalMhz: number | null;
+  /** The top the boost gives the fastest cores. */
+  topMhz: number;
 }
 
 export interface BatteryTelemetry {
@@ -176,6 +186,8 @@ export interface Power {
   headroom: boolean;
   /** Null until the user chooses; ORIGAMI leaves the boost flag alone until then. */
   cpuBoost: boolean | null;
+  /** The frequency the cores are capped at while the boost is on, in MHz; null leaves them their top. */
+  cpuMaxMhz: number | null;
 }
 
 /** A game's own power settings, made as a copy of the general ones (origami.power.GamePower). */

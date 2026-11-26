@@ -20,7 +20,7 @@ export const es: Messages = {
     check: "Buscar",
     update: "Actualizar",
   },
-  units: { watts: "W", rpm: "rpm", celsius: "°C", mb: "MB", gb: "GB" },
+  units: { watts: "W", rpm: "rpm", celsius: "°C", mb: "MB", gb: "GB", gigahertz: "GHz" },
   main: {
     settings: "Ajustes",
     tiles: {
@@ -134,6 +134,8 @@ export const es: Messages = {
     cpuBoost: "Boost de frecuencia de CPU",
     cpuBoostOn: "CPU más rápida · más calor y ruido",
     cpuBoostOff: "Más silencio y frío · ahorra batería",
+    cpuCap: "Límite de frecuencia",
+    cpuCapMax: "Máx",
     batteryHigh: "Hasta 35\u00a0W con batería",
     batteryHighOn: "Más potencia · la batería dura menos",
     batteryHighOff: "Ahorra batería",
@@ -513,6 +515,7 @@ export const es: Messages = {
     labels: {
       "power.tdp": "Límite de TDP · procesador",
       "power.cpu_boost": "Boost de CPU · procesador",
+      "power.cpu_cap": "Límite de frecuencia de CPU · procesador",
       "fans.curve": "Curva de ventiladores · firmware",
       "display.saturation": "Saturación · gamescope",
       "lighting.rings": "Luz de los joysticks · mando",

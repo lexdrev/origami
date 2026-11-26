@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { backend, type BatteryTelemetry, type Limits, type Power } from "./backend";
+import { backend, type BatteryTelemetry, type CpuRange, type Limits, type Power } from "./backend";
 import type { Messages } from "./i18n";
 import { formatNumber, withUnit } from "./i18n/format";
 import { readSteamTdpSlider } from "./steam";
@@ -71,6 +71,21 @@ export function limitsFor({ tdp, headroom }: Power): Limits {
     sppt: clamp(headroom ? tdp + SPPT_HEADROOM : tdp, LOWEST_SPPT, 45),
     fppt: clamp(headroom ? tdp + FPPT_HEADROOM : tdp, LOWEST_FPPT, 55),
   };
+}
+
+// With the boost on, the cores may be capped between the top they have without it and their own
+// top (origami.cpu). The caps offered are round ones well inside that range: 3.0-4.5 GHz on the
+// Ally X, whose cores run at 2.0 GHz without the boost and up to 5.1 GHz with it.
+
+const CAP_STEPS_MHZ = [3000, 3500, 4000, 4500];
+/** A cap this close to an end of the range is as good as that end. */
+const CAP_MARGIN_MHZ = 400;
+
+/** The frequency caps to offer under the boost; none where the CPU does not tell its range. */
+export function capChoices(cpu: CpuRange | null): number[] {
+  if (cpu === null) return [];
+  const floor = cpu.nominalMhz ?? 0;
+  return CAP_STEPS_MHZ.filter((mhz) => mhz >= floor + CAP_MARGIN_MHZ && mhz <= cpu.topMhz - CAP_MARGIN_MHZ);
 }
 
 export interface BatteryTexts {

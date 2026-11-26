@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { en } from "./i18n/en";
 import { ru } from "./i18n/ru";
+import type { CpuRange } from "./backend";
 import {
   batteryTakesMore,
   batteryTexts,
+  capChoices,
   highestTdp,
   limitsFor,
   presetOf,
@@ -50,14 +52,14 @@ describe("power", () => {
   });
 
   it("shows the factory's headroom above the TDP, within what the firmware takes", () => {
-    expect(limitsFor({ tdp: 17, headroom: true, cpuBoost: null })).toEqual({ spl: 17, sppt: 21, fppt: 26 });
-    expect(limitsFor({ tdp: 35, headroom: true, cpuBoost: null })).toEqual({ spl: 35, sppt: 39, fppt: 44 });
-    expect(limitsFor({ tdp: 7, headroom: true, cpuBoost: null })).toEqual({ spl: 7, sppt: 13, fppt: 19 });
+    expect(limitsFor({ tdp: 17, headroom: true, cpuBoost: null, cpuMaxMhz: null })).toEqual({ spl: 17, sppt: 21, fppt: 26 });
+    expect(limitsFor({ tdp: 35, headroom: true, cpuBoost: null, cpuMaxMhz: null })).toEqual({ spl: 35, sppt: 39, fppt: 44 });
+    expect(limitsFor({ tdp: 7, headroom: true, cpuBoost: null, cpuMaxMhz: null })).toEqual({ spl: 7, sppt: 13, fppt: 19 });
   });
 
   it("without the headroom keeps all three at the TDP above the firmware's lowest", () => {
-    expect(limitsFor({ tdp: 20, headroom: false, cpuBoost: null })).toEqual({ spl: 20, sppt: 20, fppt: 20 });
-    expect(limitsFor({ tdp: 10, headroom: false, cpuBoost: null })).toEqual({ spl: 10, sppt: 13, fppt: 19 });
+    expect(limitsFor({ tdp: 20, headroom: false, cpuBoost: null, cpuMaxMhz: null })).toEqual({ spl: 20, sppt: 20, fppt: 20 });
+    expect(limitsFor({ tdp: 10, headroom: false, cpuBoost: null, cpuMaxMhz: null })).toEqual({ spl: 10, sppt: 13, fppt: 19 });
   });
 
   it("tells the charge and the capacity, and on the battery how long it lasts and what it loses", () => {
@@ -143,5 +145,23 @@ describe("the top of the TDP scale", () => {
     expect(batteryTakesMore({ onBattery: false, tdpTopW: 30, batteryTdpTopW: 25 })).toBe(false);
     expect(highestTdp(rogAlly, false)).toBe(25);
     expect(batteryTakesMore({ onBattery: false, tdpTopW: 35, batteryTdpTopW: null })).toBe(true);
+  });
+});
+
+// The Z2 Extreme of the Ally X, and the Z1 Extreme of the first ROG Ally.
+const z2: CpuRange = { nominalMhz: 2000, topMhz: 5091 };
+const z1: CpuRange = { nominalMhz: 3301, topMhz: 5135 };
+
+describe("the frequency caps under the boost", () => {
+  it("are round ones well inside the range the boost adds", () => {
+    expect(capChoices(z2)).toEqual([3000, 3500, 4000, 4500]);
+    // The ROG Ally runs at 3.3 GHz without the boost: a cap of 3.5 GHz would change nothing.
+    expect(capChoices(z1)).toEqual([4000, 4500]);
+    // Without the nominal frequency every cap under the top is offered.
+    expect(capChoices({ nominalMhz: null, topMhz: 4000 })).toEqual([3000, 3500]);
+  });
+
+  it("are none where the CPU does not tell its range", () => {
+    expect(capChoices(null)).toEqual([]);
   });
 });

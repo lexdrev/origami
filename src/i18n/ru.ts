@@ -20,7 +20,7 @@ export const ru: Messages = {
     check: "Проверить",
     update: "Обновить",
   },
-  units: { watts: "Вт", rpm: "об/мин", celsius: "°C", mb: "МБ", gb: "ГБ" },
+  units: { watts: "Вт", rpm: "об/мин", celsius: "°C", mb: "МБ", gb: "ГБ", gigahertz: "ГГц" },
   main: {
     settings: "Настройки",
     tiles: {
@@ -138,6 +138,8 @@ export const ru: Messages = {
     cpuBoost: "Буст частоты CPU",
     cpuBoostOn: "Процессор быстрее · горячее и\u00a0громче",
     cpuBoostOff: "Тише, холоднее · бережёт батарею",
+    cpuCap: "Предел частоты",
+    cpuCapMax: "Макс",
     batteryHigh: "До 35\u00a0Вт от\u00a0батареи",
     batteryHighOn: "Мощнее · батарея садится быстрее",
     batteryHighOff: "Бережёт батарею",
@@ -513,6 +515,7 @@ export const ru: Messages = {
     labels: {
       "power.tdp": "Предел TDP · процессор",
       "power.cpu_boost": "Буст CPU · процессор",
+      "power.cpu_cap": "Предел частоты CPU · процессор",
       "fans.curve": "Кривая вентиляторов · прошивка",
       "display.saturation": "Насыщенность · gamescope",
       "lighting.rings": "Подсветка стиков · контроллер",
