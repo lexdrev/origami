@@ -507,3 +507,110 @@ def test_new_tdp_settings_leave_the_cpu_cap_alone(console: Console) -> None:
     hold(console, Power(25, cpu_boost=False))
     console.tick(0.5)
     assert console.tick(1) == "after a change"
+
+
+def test_the_cpu_settings_are_parsed_and_checked() -> None:
+    power = Power.from_json({"cpu_boost": True, "cpu_max_mhz": 3500})
+
+    assert power == Power(cpu_boost=True, cpu_max_mhz=3500)
+    assert Power.from_json(power.to_json()) == power
+    assert power.left_to_the_system() == Power()
+    for bad in ({"cpu_max_mhz": 999}, {"cpu_max_mhz": True}, {"cpu_max_mhz": "3.5"}):
+        with pytest.raises(ValueError, match="cpu_max_mhz"):
+            Power.from_json(bad)
+
+
+@pytest.fixture
+def cpus(hybrid: FakeRoot) -> Console:
+    """The console with a cpufreq policy for each of its sixteen CPUs."""
+    return Console(hybrid)
+
+
+def boosted_caps(console: Console) -> set[int]:
+    """Every core's cap once the boost is on and the kernel shows its top."""
+    return {
+        int((policy / "scaling_max_freq").read_text(encoding="utf-8"))
+        for policy in (console.root.path / CPUFREQ).glob("policy*")
+    }
+
+
+def test_with_the_boost_on_the_cores_are_capped_as_chosen(
+    cpus: Console, info: pytest.LogCaptureFixture
+) -> None:
+    power = Power(cpu_boost=True, cpu_max_mhz=3500)
+    cpus.keeper.hold(PowerTarget(power, tdp=False, cap_khz=3_500_000))
+
+    cpus.tick()
+    assert cpus.boost() == "1\n"
+    for policy in (cpus.root.path / CPUFREQ).glob("policy*"):
+        cpus.root.write(f"{CPUFREQ}/{policy.name}/cpuinfo_max_freq", 5_090_910)
+
+    # The cap goes to every core, a dense one keeps its lower top, and it is programmed at once.
+    assert cpus.tick() == "after a change"
+    assert boosted_caps(cpus) == {3_500_000, 3_324_676}
+    assert "CPU cores capped at 3500 MHz" in info.text
+    assert cpus.tick() is None
+
+    # A core that runs over the cap gets it programmed again, as with the boost off.
+    cpus.core(4_600_000)
+    cpus.tick(3)
+    assert cpus.tick(3) == "a core ran at 4600 MHz over the 3500 MHz cap"
+
+
+def test_a_cap_someone_takes_away_is_written_again(cpus: Console) -> None:
+    cpus.root.write(f"{CPUFREQ}/boost", 1)
+    cpus.keeper.hold(
+        PowerTarget(Power(cpu_boost=True, cpu_max_mhz=3000), tdp=False, cap_khz=3_000_000)
+    )
+    cpus.tick()
+    assert boosted_caps(cpus) == {3_000_000}
+
+    cpus.root.write(f"{CPUFREQ}/policy0/scaling_max_freq", 5_090_910)
+    cpus.tick()
+
+    assert boosted_caps(cpus) == {3_000_000}
+
+
+def test_cores_that_come_back_follow_the_boost_flag_they_missed(
+    cpus: Console, info: pytest.LogCaptureFixture
+) -> None:
+    # Switched off while the boost went on, two cores kept their own flag off (seen on the console).
+    cpus.root.write(f"{CPUFREQ}/boost", 1)
+    for cpu in range(16):
+        cpus.root.write(f"{CPUFREQ}/policy{cpu}/boost", int(cpu not in (5, 13)))
+    power = Power(cpu_boost=True, cpu_max_mhz=3500)
+    cpus.keeper.hold(PowerTarget(power, tdp=False, cap_khz=3_500_000))
+
+    cpus.tick()
+
+    flags = {
+        (cpus.root.path / CPUFREQ / f"policy{cpu}" / "boost").read_text(encoding="utf-8")
+        for cpu in range(16)
+    }
+    assert flags == {"1\n"}
+    assert "CPU boost on on 2 cores that came back" in info.text
+
+    # A cap is told once, however often a core makes ORIGAMI write it again.
+    for _ in range(3):
+        cpus.root.write(f"{CPUFREQ}/policy5/scaling_max_freq", 2_000_000)
+        cpus.tick()
+    assert info.text.count("CPU cores capped at 3500 MHz") == 1
+
+
+def test_the_cores_flags_of_a_boost_nobody_chose_are_left_alone(cpus: Console) -> None:
+    cpus.root.write(f"{CPUFREQ}/boost", 1)
+    cpus.root.write(f"{CPUFREQ}/policy5/boost", 0)
+    hold(cpus, Power(20))
+
+    cpus.tick()
+
+    assert (cpus.root.path / CPUFREQ / "policy5" / "boost").read_text(encoding="utf-8") == "0\n"
+
+
+def test_a_boost_without_a_cap_leaves_the_cores_their_top(cpus: Console) -> None:
+    cpus.root.write(f"{CPUFREQ}/boost", 1)
+    hold(cpus, Power(cpu_boost=True))
+
+    assert cpus.tick() is None
+
+    assert boosted_caps(cpus) == {2_000_000}

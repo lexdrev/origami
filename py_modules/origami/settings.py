@@ -81,7 +81,8 @@ class Settings:
     None after "restore everything" until the user decides: off all the same, but a problem, as
     an unset fix is."""
     power: Power = field(default_factory=Power)
-    """TDP, its headroom and the CPU boost; the factory's limits until the user changes them."""
+    """TDP, its headroom and the CPU boost with its frequency cap; the factory's limits and the
+    system's CPU until the user changes them."""
     battery_high_tdp: bool = False
     """The TDP may go over 25 W on the battery too."""
     game_power: tuple[GamePower, ...] = ()
@@ -125,9 +126,9 @@ class Settings:
         The fixes and all ORIGAMI drives are unset again, so the screens show the bugs as problems,
         and Steam sets the TDP, which is a problem too until the user decides. The interface and the
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
-        manages it, without their CPU boost: that flag is the system's again. The games' sounds
-        and sharpness stay too, but waiting: none of them applies until its game's switch goes
-        on again.
+        manages it, without their CPU boost and its frequency cap: the CPU is the system's
+        again. The games' sounds and sharpness stay too, but waiting: none of them applies until
+        its game's switch goes on again.
         """
         return Settings(
             language=self.language,
@@ -136,10 +137,10 @@ class Settings:
             update_check=self.update_check,
             vibration=None,
             manage_tdp=None,
-            power=replace(self.power, cpu_boost=None),
+            power=self.power.left_to_the_system(),
             battery_high_tdp=self.battery_high_tdp,
             game_power=tuple(
-                replace(profile, power=replace(profile.power, cpu_boost=None))
+                replace(profile, power=profile.power.left_to_the_system())
                 for profile in self.game_power
             ),
             game_sound=tuple(replace(profile, active=False) for profile in self.game_sound),

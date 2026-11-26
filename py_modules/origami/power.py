@@ -23,17 +23,18 @@ import math
 import threading
 import time
 from collections.abc import AsyncGenerator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
 from origami.cpu import (
     cores_under_top,
-    fastest_core,
-    frequency_cap,
+    over_cap,
     read_boost,
     renew_thermal_caps,
+    spread_boost,
     write_boost,
+    write_caps,
 )
 from origami.games import parse_game
 from origami.jsonio import JsonValue, expect_bool
@@ -94,6 +95,9 @@ ESCAPES_TO_PROGRAM = 2
 """Looks in a row with a core over its cap; one alone may be a core changing speed."""
 CAP_INTERVAL_SECONDS = 5.0
 MIN_LOOK_SECONDS = 0.05
+MIN_CPU_MHZ = 1000
+MAX_CPU_MHZ = 10_000
+"""The range a frequency cap is taken from; a core never runs over its own top anyway."""
 
 
 def time_asleep() -> float:
@@ -123,6 +127,8 @@ class Power:
     """Short boosts above the TDP, as from the factory; off, all three limits are the TDP."""
     cpu_boost: bool | None = None
     """The CPU's frequency boost; None until the user chooses, and ORIGAMI leaves the flag alone."""
+    cpu_max_mhz: int | None = None
+    """The frequency the cores are capped at while the boost is on; None leaves them their top."""
 
     @classmethod
     def from_json(cls, value: object) -> Power:
@@ -135,14 +141,31 @@ class Power:
         if not isinstance(tdp, int) or isinstance(tdp, bool) or not MIN_TDP <= tdp <= MAX_TDP:
             raise ValueError(f"tdp must be watts from {MIN_TDP} to {MAX_TDP}")
         boost = data.get("cpu_boost", defaults.cpu_boost)
+        cap = data.get("cpu_max_mhz", defaults.cpu_max_mhz)
+        if cap is not None and (
+            not isinstance(cap, int)
+            or isinstance(cap, bool)
+            or not MIN_CPU_MHZ <= cap <= MAX_CPU_MHZ
+        ):
+            raise ValueError(f"cpu_max_mhz must be MHz from {MIN_CPU_MHZ} to {MAX_CPU_MHZ}")
         return cls(
             tdp=tdp,
             headroom=expect_bool("headroom", data.get("headroom", defaults.headroom)),
             cpu_boost=None if boost is None else expect_bool("cpu_boost", boost),
+            cpu_max_mhz=cap,
         )
 
     def to_json(self) -> dict[str, JsonValue]:
-        return {"tdp": self.tdp, "headroom": self.headroom, "cpu_boost": self.cpu_boost}
+        return {
+            "tdp": self.tdp,
+            "headroom": self.headroom,
+            "cpu_boost": self.cpu_boost,
+            "cpu_max_mhz": self.cpu_max_mhz,
+        }
+
+    def left_to_the_system(self) -> Power:
+        """These settings with the CPU left as the system has it: the TDP and its headroom stay."""
+        return replace(self, cpu_boost=None, cpu_max_mhz=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +206,8 @@ class PowerTarget:
     """ORIGAMI writes the TDP; off, it keeps only the CPU boost and its cap."""
     cpu: bool = True
     """ORIGAMI keeps the CPU boost and its frequency cap; off, another plugin holds them."""
+    cap_khz: int | None = None
+    """The cap ORIGAMI keeps on the cores while the boost it switched on is on; None keeps none."""
     battery_high_tdp: bool = False
     """The TDP may go over BATTERY_TDP on the battery too."""
     steam_slider: bool = False
@@ -252,6 +277,8 @@ class PowerKeeper:
         self._last_cap = -math.inf
         self._caps_renewed = False
         """Whether the CPU's cooling caps were renewed since the boost went on, or since a wake."""
+        self._cap_told: int | None = None
+        """The cap of ORIGAMI's own the log told of last."""
         self._held = HeldPower(None, battery_capped=False, contested=False)
 
     def hold(self, target: PowerTarget | None) -> None:
@@ -264,14 +291,17 @@ class PowerKeeper:
             self._foreign.clear()
             now = self._clock()
             self._due.append((now, "settings"))
-            # The cap needs programming when the keeper starts and when the boost goes off.
+            # The cap needs programming when the keeper starts, when the boost goes off and when
+            # ORIGAMI's own cap changes.
             if (
                 before is None
                 or target is None
                 or before.power.cpu_boost != target.power.cpu_boost
                 or before.cpu != target.cpu
+                or before.cap_khz != target.cap_khz
             ):
                 self._cap_due = now
+                self._cap_told = None
             if target is None or not target.tdp:
                 self._held = HeldPower(None, battery_capped=False, contested=False)
 
@@ -433,11 +463,25 @@ class PowerKeeper:
             # Switched on, write_boost renewed the cooling caps itself.
             self._caps_renewed = wanted
             return None
+        if wanted is not None:
+            # A core someone switched off and on again missed the boost flag's last change.
+            behind = spread_boost(self._root, on=boost)
+            if behind:
+                log.info(
+                    "CPU boost %s on %d cores that came back", "on" if boost else "off", behind
+                )
+                self._cap_due = now + CAP_SETTLE_SECONDS
         if boost:
-            self._cap_due = None
             self._renew_caps_under_top()
-            return None
-        self._caps_renewed = False
+            if target.cap_khz is None:
+                self._cap_due = None
+                return None
+            if write_caps(self._root, target.cap_khz) and self._cap_told != target.cap_khz:
+                # Told once: a cap a core does not take is written at every look.
+                self._cap_told = target.cap_khz
+                log.info("CPU cores capped at %d MHz", target.cap_khz // 1000)
+        else:
+            self._caps_renewed = False
         reason = self._cap_reason(now)
         if reason is not None:
             self._cap_due = None
@@ -462,11 +506,12 @@ class PowerKeeper:
     def _cap_reason(self, now: float) -> str | None:
         if self._cap_due is not None and self._cap_due <= now:
             return "after a change"
-        cap, fastest = frequency_cap(self._root), fastest_core(self._root)
-        if cap is None or fastest is None or fastest <= cap + ESCAPE_KHZ:
+        escaped = over_cap(self._root, ESCAPE_KHZ)
+        if escaped is None:
             self._escapes = 0
             return None
         self._escapes += 1
         if self._escapes < ESCAPES_TO_PROGRAM or now - self._last_cap < CAP_INTERVAL_SECONDS:
             return None
+        fastest, cap = escaped
         return f"a core ran at {fastest // 1000} MHz over the {cap // 1000} MHz cap"

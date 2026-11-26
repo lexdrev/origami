@@ -86,6 +86,13 @@ def powered(ally_x: FakeRoot) -> FakeRoot:
 
 
 @pytest.fixture
+def hybrid(powered: FakeRoot) -> FakeRoot:
+    """The powered Ally X with all its cores: three fast and five dense, sixteen threads."""
+    powered.cpus()
+    return powered
+
+
+@pytest.fixture
 def display(fake_root: FakeRoot, monkeypatch: pytest.MonkeyPatch) -> FakeDisplay:
     """gamescope's display; its socket belongs to another user than the plugin's root."""
     fake_root.write("tmp/.X11-unix/X0", "")

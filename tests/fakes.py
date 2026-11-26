@@ -80,6 +80,21 @@ class FakeRoot:
         self.hidraw(1, driver="asus", phys=f"{phys}1", hid_id=2)
         return self.hidraw(2, driver="asus_rog_ally", phys=f"{phys}2", hid_id=3)
 
+    def cpus(self, fast: int = 3, dense: int = 5, *, dense_top: int = 3_324_676) -> None:
+        """The cores as the Ally X has them: the fast ones first, two threads a core, the second
+        threads numbered after all the first ones, each CPU with a cpufreq policy. The boost is off.
+        """
+        count = fast + dense
+        base = "sys/devices/system/cpu"
+        self.write(f"{base}/cpu0/acpi_cppc/nominal_freq", 2000)
+        for core in range(count):
+            for cpu in (core, core + count):
+                policy = f"{base}/cpufreq/policy{cpu}"
+                self.write(f"{policy}/scaling_max_freq", 2_000_000)
+                self.write(f"{policy}/cpuinfo_max_freq", 2_000_000)
+                self.write(f"{policy}/amd_pstate_max_freq", 5_090_910 if core < fast else dense_top)
+                self.write(f"{policy}/scaling_cur_freq", 1_990_000)
+
     def home(self) -> Path:
         """Add the user's home; returns it."""
         home = self.path / "home" / "user"

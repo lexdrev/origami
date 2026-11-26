@@ -23,6 +23,7 @@ from origami.blocks.power import PowerBlock, power_settings_changed
 from origami.blocks.sharpness import VKBASALT_DIR, SharpnessBlock, SharpnessState
 from origami.blocks.sound import LV2_DIR, SoundBlock, SoundState
 from origami.buttons import Button, layout_for
+from origami.cpu import CpuRange, read_range
 from origami.decky_plugins import SHARPNESS_COMPANION, Conflicts, describe, read_conflicts
 from origami.device import Device, read_device
 from origami.fans import HoldFans, hold_fans
@@ -84,6 +85,8 @@ class Info:
     """ORIGAMI has its layer to sharpen the games with, and the user a home for its files."""
     cleanup: bool
     """Steam keeps its games in the user's home, where ORIGAMI can clean up after them."""
+    cpu: CpuRange | None = None
+    """How fast the cores may run, for the caps of the boost; None where the driver tells no top."""
 
 
 class Origami:
@@ -164,6 +167,7 @@ class Origami:
                 overlay_menu=await asyncio.to_thread(overlay_offered, self._env.root),
                 sharpness=await asyncio.to_thread(self._sharpness.supported),
                 cleanup=await asyncio.to_thread(self._cleanup.supported),
+                cpu=await asyncio.to_thread(read_range, self._env.root),
             )
             log.info("ORIGAMI %s started, board %s", self._env.version, device.board)
         except Exception as error:
@@ -409,7 +413,8 @@ class Origami:
 
         Decky also removes and installs the plugin to update it. Nothing here may wait (see stop),
         so InputPlumber is not restarted: it takes the stock axes when it starts next. The firmware
-        gets its platform profile's own power back, and the CPU boost what it was before ORIGAMI;
+        gets its platform profile's own power back, and the CPU boost what it was before ORIGAMI,
+        without ORIGAMI's cap;
         gamescope gets its saturation back through a blocking xprop, as the magnifier is switched
         off. What another plugin drives now stays as it set it. A part that fails is logged, and
         the rest is given back all the same.
@@ -419,6 +424,7 @@ class Origami:
         self._fans.give_back(owners.fans)
         self._power.give_back_tdp(owners.power)
         self._power.give_back_boost(owners.boost)
+        self._power.give_back_cap(owners.boost)
         self._give_back_controller(owners)
         self._display.give_back_saturation_now(owners.saturation)
         self._sharpness.give_back()

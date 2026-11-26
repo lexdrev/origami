@@ -27,6 +27,7 @@ from origami.blocks.sharpness import CONFIG as SHARPNESS_CONFIG
 from origami.blocks.sharpness import MANIFEST as SHARPNESS_MANIFEST
 from origami.blocks.sharpness import VKBASALT_DIR
 from origami.buttons import Button, ButtonAction
+from origami.cpu import CpuRange
 from origami.decky_plugins import (
     BOOST_OWNERS,
     FAN_OWNERS,
@@ -2458,5 +2459,103 @@ def test_the_cleanup_is_offered_where_steam_keeps_its_games(
         assert not cache.exists()
         assert (await again.scan_cleanup()).items == ()
         again.stop()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.usefixtures("quick_power")
+def test_the_frequency_cap_follows_the_boost_and_goes_with_it(
+    hybrid: FakeRoot, tmp_path: Path
+) -> None:
+    cpufreq = hybrid.path / "sys/devices/system/cpu/cpufreq"
+
+    def caps() -> set[int]:
+        return {
+            int((policy / "scaling_max_freq").read_text(encoding="utf-8"))
+            for policy in cpufreq.glob("policy*")
+        }
+
+    async def scenario() -> None:
+        app = make_app(hybrid, tmp_path)
+        await app.start()
+        await app.update_settings({"power": {"cpu_boost": True, "cpu_max_mhz": 3500}})
+        await asyncio.sleep(0.05)
+        assert (cpufreq / "boost").read_text(encoding="utf-8") == "1\n"
+        assert caps() == {3_500_000, 3_324_676}
+        assert Change("power", "cpu_cap", None) in await app.changes()
+
+        # Without the cap every core may reach the top the boost gives it.
+        await app.update_settings({"power": {"cpu_boost": True}})
+        assert caps() == {5_090_910, 3_324_676}
+        assert Change("power", "cpu_cap", None) not in await app.changes()
+
+        # A boost nobody chose keeps its own top: the cap waits for the switch.
+        await app.update_settings({"power": {"cpu_max_mhz": 3000}})
+        await asyncio.sleep(0.05)
+        assert caps() == {5_090_910, 3_324_676}
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_cores_range_is_told_for_the_caps(hybrid: FakeRoot, tmp_path: Path) -> None:
+    async def scenario() -> None:
+        app = make_app(hybrid, tmp_path)
+        await app.start()
+        assert (await app.info()).cpu == CpuRange(nominal_mhz=2000, top_mhz=5091)
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_without_the_boosted_top_there_is_no_range(ally_x: FakeRoot, tmp_path: Path) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        assert (await app.info()).cpu is None
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.usefixtures("quick_power")
+def test_restoring_everything_and_uninstalling_take_the_cap_away(
+    hybrid: FakeRoot, tmp_path: Path
+) -> None:
+    cpufreq = hybrid.path / "sys/devices/system/cpu/cpufreq"
+    capped = {"power": {"cpu_boost": True, "cpu_max_mhz": 3000}}
+
+    def caps() -> set[int]:
+        return {
+            int((policy / "scaling_max_freq").read_text(encoding="utf-8"))
+            for policy in cpufreq.glob("policy*")
+        }
+
+    async def scenario() -> None:
+        app = make_app(hybrid, tmp_path)
+        await app.start()
+        await app.update_settings(
+            {**capped, "game_power": [{"app_id": 7, "name": "Game", **capped}]}
+        )
+        await asyncio.sleep(0.05)
+        assert caps() == {3_000_000}
+
+        restored = await app.restore_all()
+
+        assert caps() == {5_090_910, 3_324_676}
+        assert (restored.power.cpu_boost, restored.power.cpu_max_mhz) == (None, None)
+        assert restored.game_power[0].power.cpu_max_mhz is None
+        assert await app.changes() == []
+
+        await app.update_settings({"manage_tdp": True, **capped})
+        await asyncio.sleep(0.05)
+        assert caps() == {3_000_000}
+        app.stop()
+        # Unloaded, the plugin leaves the cap as it leaves the boost; removed, it takes both away.
+        assert caps() == {3_000_000}
+
+        assert app.uninstall() is None
+        assert caps() == {5_090_910, 3_324_676}
+        assert Change("power", "cpu_cap", None) not in await app.changes()
 
     asyncio.run(scenario())

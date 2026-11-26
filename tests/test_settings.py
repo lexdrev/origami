@@ -412,7 +412,7 @@ def test_a_change_is_told_with_its_new_value_only() -> None:
     after = before.updated({"saturation": 150, "power": {"tdp": 20}})
 
     assert describe_changes(before, after) == (
-        'saturation 150; power {"tdp":20,"headroom":true,"cpu_boost":null}'
+        'saturation 150; power {"tdp":20,"headroom":true,"cpu_boost":null,"cpu_max_mhz":null}'
     )
 
 
@@ -425,5 +425,6 @@ def test_a_game_profile_is_told_by_itself() -> None:
 
     assert describe_changes(before, after) == (
         'game 1920490 {"app_id":1920490,"name":"The Outer Worlds",'
-        '"power":{"tdp":15,"headroom":true,"cpu_boost":null},"active":true}; game 1245620 removed'
+        '"power":{"tdp":15,"headroom":true,"cpu_boost":null,"cpu_max_mhz":null},'
+        '"active":true}; game 1245620 removed'
     )

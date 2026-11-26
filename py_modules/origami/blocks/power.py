@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Power tile: the TDP and the CPU boost held as set, for the running game's own profile too."""
+"""The Power tile: the TDP and the CPU boost with its cap held as set, for the running game's own
+profile too."""
 
 import asyncio
 import logging
@@ -9,7 +10,7 @@ from contextlib import aclosing, suppress
 from dataclasses import replace
 
 from origami.blocks import Context
-from origami.cpu import program_cap, read_boost, write_boost
+from origami.cpu import clear_caps, program_cap, read_boost, write_boost
 from origami.power import POLL_SECONDS, HeldPower, PowerKeeper, PowerTarget
 from origami.settings import Settings
 from origami.tasks import BackgroundTask
@@ -87,6 +88,7 @@ class PowerBlock:
         With neither the TDP nor the boost left to ORIGAMI, after "restore everything" for one, the
         keeper holds nothing, and the CPU's frequency cap is not ORIGAMI's to program either. A
         plugin that holds the boost alone leaves ORIGAMI the TDP, and the boost and the cap to it.
+        A cap of ORIGAMI's own that it no longer holds goes off the cores.
         """
         power = settings.power_for(self._game)
         owners = await self._context.conflicts()
@@ -98,15 +100,21 @@ class PowerBlock:
         ):
             target = None
         else:
+            # The cap is for the boost ORIGAMI switched on; a boost left alone keeps its own top.
+            cap_mhz = power.cpu_max_mhz if power.cpu_boost is True else None
             target = PowerTarget(
                 power,
                 tdp=settings.manage_tdp is True,
                 cpu=own_cpu,
+                cap_khz=None if cap_mhz is None else cap_mhz * 1000,
                 battery_high_tdp=settings.battery_high_tdp,
                 steam_slider=self._steam_tdp_limit,
             )
             await asyncio.to_thread(self._record, target)
+        # The keeper lets go first: a look still running would write the cap again.
         self._keeper.hold(target)
+        if target is None or target.cap_khz is None:
+            await asyncio.to_thread(self.give_back_cap, owners.boost)
         self._look_now.set()
         await self._hold.run_while(on=target is not None)
 
@@ -139,6 +147,19 @@ class PowerBlock:
                 return
         journal.forget("power", "cpu_boost")
 
+    def give_back_cap(self, owner: str | None) -> None:
+        """Every core up to the top the boost allows it, unless a plugin holds the boost now."""
+        journal = self._context.journal
+        if not journal.recorded("power", "cpu_cap"):
+            return
+        if owner is None:
+            try:
+                clear_caps(self._context.root)
+            except OSError as error:
+                log.warning("CPU frequency cap not given back: %s", error)
+                return
+        journal.forget("power", "cpu_cap")
+
     def stop(self) -> None:
         self._hold.cancel()
         self._supplies.cancel()
@@ -152,6 +173,9 @@ class PowerBlock:
             journal.record("power", "tdp", None)
         if target.power.cpu_boost is not None and not journal.recorded("power", "cpu_boost"):
             journal.record("power", "cpu_boost", read_boost(root))
+        if target.cap_khz is not None:
+            # Before ORIGAMI no core is capped: there is nothing to keep but the fact.
+            journal.record("power", "cpu_cap", None)
 
     async def _hold_power(self) -> None:
         """Let the keeper look when it asks to, and at once when something changes."""

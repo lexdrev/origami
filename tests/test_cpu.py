@@ -6,7 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from origami.cpu import fastest_core, frequency_cap, program_cap, read_boost, write_boost
+from origami.cpu import (
+    CpuRange,
+    clear_caps,
+    fastest_core,
+    frequency_cap,
+    over_cap,
+    program_cap,
+    read_boost,
+    read_range,
+    spread_boost,
+    write_boost,
+    write_caps,
+)
 
 from fakes import FakeRoot
 
@@ -91,3 +103,71 @@ def test_a_cap_someone_chose_comes_back_as_it_was(powered: FakeRoot) -> None:
     assert (powered.path / CPUFREQ / "policy3" / "scaling_max_freq").read_text(
         encoding="utf-8"
     ) == "1600000\n"
+
+
+def caps(root: FakeRoot) -> list[int]:
+    return [
+        int(cap.read_text(encoding="utf-8"))
+        for cap in sorted((root.path / CPUFREQ).glob("policy*/scaling_max_freq"))
+    ]
+
+
+def test_a_cap_goes_to_every_core_no_higher_than_its_own_top(powered: FakeRoot) -> None:
+    # A dense core tops out under the cap, and a core that is offline has nothing to read.
+    powered.write(f"{CPUFREQ}/policy2/amd_pstate_max_freq", 3_324_676)
+    (powered.path / CPUFREQ / "policy3" / "scaling_max_freq").unlink()
+
+    assert write_caps(powered.path, 3_500_000) is True
+    assert caps(powered) == [3_500_000, 3_500_000, 3_324_676]
+    # Capped already, nothing is written.
+    assert write_caps(powered.path, 3_500_000) is False
+
+    clear_caps(powered.path)
+    assert caps(powered) == [5_090_910, 5_090_910, 3_324_676]
+
+
+def test_a_core_is_over_the_cap_only_over_its_own(powered: FakeRoot) -> None:
+    for cpu in range(4):
+        powered.write(f"{CPUFREQ}/policy{cpu}/cpuinfo_max_freq", 5_090_910)
+    powered.write(f"{CPUFREQ}/policy2/amd_pstate_max_freq", 3_324_676)
+    write_caps(powered.path, 3_500_000)
+    powered.write(f"{CPUFREQ}/policy0/scaling_cur_freq", 3_490_000)
+    powered.write(f"{CPUFREQ}/policy2/scaling_cur_freq", 3_320_000)
+
+    assert over_cap(powered.path, 150_000) is None
+
+    # The dense core runs as fast as the fast ones may: over its own cap.
+    powered.write(f"{CPUFREQ}/policy2/scaling_cur_freq", 3_500_000)
+    powered.write(f"{CPUFREQ}/policy1/scaling_cur_freq", 4_800_000)
+
+    assert over_cap(powered.path, 150_000) == (4_800_000, 3_500_000)
+
+
+def test_the_range_runs_from_the_nominal_frequency_to_the_fastest_cores_top(
+    powered: FakeRoot,
+) -> None:
+    assert read_range(powered.path) == CpuRange(nominal_mhz=None, top_mhz=5091)
+
+    powered.cpus()
+    assert read_range(powered.path) == CpuRange(nominal_mhz=2000, top_mhz=5091)
+
+
+def test_no_range_without_the_boosted_top(ally_x: FakeRoot) -> None:
+    assert read_range(ally_x.path) is None
+
+
+def test_cores_follow_the_boost_flag_they_missed(powered: FakeRoot) -> None:
+    # A core without a flag of its own, as with another cpufreq driver, is left alone.
+    for cpu, flag in ((0, 1), (1, 0), (2, 0)):
+        powered.write(f"{CPUFREQ}/policy{cpu}/boost", flag)
+
+    assert spread_boost(powered.path, on=True) == 2
+    assert spread_boost(powered.path, on=True) == 0
+    assert spread_boost(powered.path, on=False) == 3
+
+    flags = [
+        (powered.path / CPUFREQ / f"policy{cpu}" / "boost").read_text(encoding="utf-8")
+        for cpu in range(3)
+    ]
+    assert flags == ["0\n", "0\n", "0\n"]
+    assert not (powered.path / CPUFREQ / "policy3" / "boost").exists()
