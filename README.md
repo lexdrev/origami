@@ -39,8 +39,9 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 [Tested on](#tested-on).
 
 - **Power:** TDP from 7 to 35 W with Eco, Balance and Turbo presets, held through sleep, the charger and game
-  starts. Power headroom for short bursts, CPU frequency boost, up to 35 W on battery when you allow it, and
-  profiles for single games. On battery it shows how long the charge lasts and what the whole console draws.
+  starts. Power headroom for short bursts, CPU frequency boost with a cap from 3.0 to 4.5 GHz if you want one,
+  up to 35 W on battery when you allow it, and profiles for single games. On battery it shows how long the
+  charge lasts and what the whole console draws.
 - **Fans:** one curve for both fans: Quiet, Balanced, Strong or your own points. Or a temperature to hold: you
   choose it, and the fans run as quietly as it allows. From 80 °C the fans run at least at 50%, at 100 °C
   always at 100%.
