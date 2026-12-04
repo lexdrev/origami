@@ -11,6 +11,7 @@ from origami import fsr4
 from origami.fsr4 import (
     Game,
     Run,
+    assigned_builds,
     carried,
     clear_prefix,
     find_builds,
@@ -128,6 +129,32 @@ def test_what_steam_leaves_in_a_build_does_not_make_it_new(tmp_path: Path) -> No
     assert found is not None
     assert folder.stat().st_ctime > unpacked.appeared
     assert found.appeared == (folder / "compatibilitytool.vdf").stat().st_ctime <= unpacked.appeared
+
+
+def test_a_build_origami_unpacked_carries_its_mark(tmp_path: Path) -> None:
+    steam = FakeSteam(tmp_path / "home").folder
+    theirs = proton_build(steam, "GE-Proton11-16-x86_64", "GE-Proton11-16-x86_64", "1796087067 GE")
+    ours = proton_build(steam, "GE-Proton11-17-x86_64", "GE-Proton11-17-x86_64", "1797000000 GE")
+    (ours / ".origami").touch()
+    # A link to ORIGAMI's build is the user's: removing it would leave the build itself.
+    (steam / "compatibilitytools.d" / "Latest").symlink_to(ours, target_is_directory=True)
+
+    found = {item.folder: item.own for item in find_builds(steam)}
+
+    assert found == {theirs.name: False, ours.name: True, "Latest": False}
+
+
+def test_the_builds_steam_gave_to_games_are_read_from_its_settings(tmp_path: Path) -> None:
+    fake = FakeSteam(tmp_path / "home")
+    with pytest.raises(OSError):
+        assigned_builds(fake.folder)
+
+    fake.assign({1817070: "GE-Proton11-16-x86_64", 620: "proton_11", 730: "GE-Proton11-16-x86_64"})
+
+    assert assigned_builds(fake.folder) == {"GE-Proton11-16-x86_64", "proton_11"}
+    (fake.folder / "config" / "config.vdf").write_text('"InstallConfigStore"\n{\n}\n', "utf-8")
+    with pytest.raises(ValueError, match="software"):
+        assigned_builds(fake.folder)
 
 
 def test_steam_without_own_builds_has_none(tmp_path: Path) -> None:

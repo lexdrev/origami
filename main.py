@@ -131,6 +131,11 @@ class Plugin:
     async def fetch_fsr4_build(self, release: object) -> None:
         await self._app.fetch_fsr4_build(Release.from_json(release))
 
+    async def remove_fsr4_build(self, name: object) -> None:
+        if not isinstance(name, str):
+            raise TypeError("A Proton build is its name")
+        await self._app.remove_fsr4_build(name)
+
     async def fsr4_enabled(self, app_id: object, tool: object = None) -> None:
         if not _app_id(app_id):
             raise TypeError("The game is a Steam app id")

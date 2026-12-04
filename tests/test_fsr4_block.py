@@ -158,7 +158,10 @@ def test_the_games_and_the_builds_are_told_once_looked_for(console: Console) -> 
 
         found = await console.block.scan()
         assert found.games == (Game(1817070, "Spider-Man", False),)
-        assert found.builds == (ProtonBuild(BUILD, f"{BUILD} title", seen=True),)
+        # Nothing tells which builds the games run, so the build counts as used.
+        assert found.builds == (
+            ProtonBuild(BUILD, f"{BUILD} title", seen=True, own=False, used=True, size=0),
+        )
         assert (await console.block.state()).games == found.games
 
     asyncio.run(scenario())
@@ -250,12 +253,16 @@ def test_a_release_is_unpacked_beside_the_user_s_builds(
         assert await settled(console.block, lambda state: state.build_fetch) == Fetch()
         state = await console.block.state()
         # Steam has not started since: it does not know the build yet.
-        assert state.builds == (ProtonBuild(BUILD, f"{BUILD} title", seen=False),)
+        # And it is ORIGAMI's own: the mark is in its folder.
+        assert state.builds == (
+            ProtonBuild(BUILD, f"{BUILD} title", seen=False, own=True, used=True, size=0),
+        )
 
     asyncio.run(scenario())
 
     assert steps == [RELEASE.size]
     assert sorted(path.name for path in tools.iterdir()) == ["GE-Proton11-11", BUILD]
+    assert (tools / BUILD / ".origami").is_file()
     assert not list((console.data / "fsr4").iterdir())
     # Everything in the user's folder is done as the user.
     owner = console.home.stat()
@@ -316,6 +323,89 @@ def test_a_failing_program_leaves_no_half_of_a_build(
     asyncio.run(scenario())
 
     assert sorted(path.name for path in tools.iterdir()) == [BUILD]
+
+
+NEWER = "GE-Proton11-17-x86_64"
+
+
+def two_builds(console: Console, *, own: bool = True) -> Path:
+    """A newer build beside an older one, which ORIGAMI unpacked if `own`; returns the older."""
+    older = proton_build(console.steam.folder, BUILD, BUILD, "1796087067 GE-Proton11-16")
+    proton_build(console.steam.folder, NEWER, NEWER, "1797000000 GE-Proton11-17")
+    # Big enough for the disk to count blocks for it.
+    (older / "files" / "wine.bin").write_bytes(b"w" * 100_000)
+    if own:
+        (older / ".origami").touch()
+    return older
+
+
+def test_an_older_build_of_origami_s_own_that_no_game_runs_is_removed(console: Console) -> None:
+    older = two_builds(console)
+    console.steam.assign({1817070: NEWER, 620: "proton_11"})
+
+    async def scenario() -> None:
+        newest, old = (await console.block.scan()).builds
+        assert (newest.name, newest.own, newest.used, newest.size) == (NEWER, False, True, 0)
+        # Only the older one is weighed: it is the one that may go.
+        assert (old.name, old.own, old.used) == (BUILD, True, False)
+        assert old.size > 0
+
+        await console.block.remove_build(BUILD)
+
+        assert [item.name for item in (await console.block.state()).builds] == [NEWER]
+
+    asyncio.run(scenario())
+
+    assert not older.exists()
+    owner = console.home.stat()
+    assert set(console.user.users) == {(owner.st_uid, owner.st_gid)}
+
+
+NOT_FREE: list[tuple[bool, dict[int, str] | None, int | None, str, str]] = [
+    # ORIGAMI's own or not, what Steam gave to games, the game that runs, the build, the reason.
+    (False, {1817070: NEWER}, None, BUILD, "not a build ORIGAMI unpacked"),
+    (True, {1817070: NEWER}, None, "GE-Proton10-1", "not a build ORIGAMI unpacked"),
+    (True, {1817070: NEWER, 620: BUILD}, None, BUILD, f"given {BUILD} to a game"),
+    # Steam's settings are not there: nothing tells that the build is free.
+    (True, None, None, BUILD, f"given {BUILD} to a game"),
+    (True, {1817070: NEWER}, 620, BUILD, "A game runs"),
+]
+
+
+@pytest.mark.parametrize("case", NOT_FREE)
+def test_a_build_that_is_not_free_stays(
+    console: Console, case: tuple[bool, dict[int, str] | None, int | None, str, str]
+) -> None:
+    own, assigned, game, name, reason = case
+    older = two_builds(console, own=own)
+    if assigned is not None:
+        console.steam.assign(assigned)
+
+    async def scenario() -> None:
+        await console.block.scan()
+        await console.block.set_game(game)
+        with pytest.raises(ValueError, match=reason):
+            await console.block.remove_build(name)
+
+    asyncio.run(scenario())
+
+    assert older.is_dir()
+    assert not console.user.calls
+
+
+def test_the_newest_build_is_never_removed(console: Console) -> None:
+    proton_build(console.steam.folder, BUILD, BUILD, "1796087067 GE-Proton11-16")
+    newest = proton_build(console.steam.folder, NEWER, NEWER, "1797000000 GE-Proton11-17")
+    (newest / ".origami").touch()
+    console.steam.assign({620: "proton_11"})
+
+    async def scenario() -> None:
+        with pytest.raises(ValueError, match="newest build"):
+            await console.block.remove_build(NEWER)
+
+    asyncio.run(scenario())
+
+    assert newest.is_dir()
 
 
 def test_a_release_is_not_fetched_onto_a_full_disk(

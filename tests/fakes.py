@@ -295,6 +295,21 @@ class FakeSteam:
         (apps / f"appmanifest_{app_id}.acf").write_text(text, encoding="utf-8")
         self.game_folder(folder, library)
 
+    def assign(self, builds: dict[int, str]) -> None:
+        """Steam's settings with the Proton builds given to games by hand."""
+        games = "".join(
+            f'\t\t\t\t\t"{app}"\n\t\t\t\t\t{{\n\t\t\t\t\t\t"name"\t\t"{name}"\n'
+            '\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n'
+            for app, name in builds.items()
+        )
+        text = (
+            '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n'
+            f'\t\t\t\t"CompatToolMapping"\n\t\t\t\t{{\n{games}\t\t\t\t}}\n'
+            "\t\t\t}\n\t\t}\n\t}\n}\n"
+        )
+        (self.folder / "config").mkdir(exist_ok=True)
+        (self.folder / "config" / "config.vdf").write_text(text, encoding="utf-8")
+
     def game_folder(self, name: str, library: Path | None = None, size: int = 5000) -> Path:
         folder = (library or self.folder) / "steamapps" / "common" / name
         folder.mkdir(parents=True, exist_ok=True)

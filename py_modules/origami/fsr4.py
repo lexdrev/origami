@@ -58,6 +58,11 @@ MODEL_PICKER = Path("files/lib/wine/x86_64-unix/win32u.so")
 MODEL_VARIABLE = b"FSR4_MODEL"
 """The part of Wine that names the graphics chip to AMD's library reads this variable; a build
 without the word in that file cannot pick the model."""
+OWN_MARK = ".origami"
+"""A file ORIGAMI leaves in a build it unpacked itself: only such a build is its to remove."""
+ASSIGNED = Path("config/config.vdf")
+"""Where Steam keeps the Proton build of every game that was given one by hand."""
+ASSIGNED_BLOCKS = ("installconfigstore", "software", "valve", "steam", "compattoolmapping")
 PREFIX_LIBRARY = Path("pfx/drive_c/windows/system32") / LIBRARY
 PREFIX_RECORD = "upscaler_files"
 PREFIX_RECORD_PART = "fsr4_files"
@@ -91,6 +96,10 @@ class Build:
     """When it was built, as its "version" file says; 0 where it says nothing."""
     appeared: float
     """When it came to stand where Steam looks for it, in seconds of the clock."""
+    folder: str
+    """Its folder among Steam's builds."""
+    own: bool
+    """ORIGAMI unpacked it, so ORIGAMI may remove it."""
 
 
 class Run(StrEnum):
@@ -169,7 +178,10 @@ def read_build(folder: Path) -> Build | None:
     if not name or not isinstance(tool, dict):
         return None
     title = child(tool, "display_name")
-    return Build(name, title if isinstance(title, str) else name, _built(folder), appeared)
+    # A link to a build is not the build: removing it would leave the build where it lies.
+    own = not folder.is_symlink() and (folder / OWN_MARK).is_file()
+    shown = title if isinstance(title, str) else name
+    return Build(name, shown, _built(folder), appeared, folder.name, own)
 
 
 def _appeared(folder: Path) -> float:
@@ -193,6 +205,19 @@ def _built(folder: Path) -> int:
     except OSError, IndexError:
         return 0
     return int(stamp) if stamp.isdecimal() else 0
+
+
+def assigned_builds(steam: Path) -> frozenset[str]:
+    """The Proton builds Steam has given to games, by the names it knows them by.
+
+    Raise OSError or ValueError when Steam's settings do not tell: then no build is known to
+    be free.
+    """
+    games = parse_vdf((steam / ASSIGNED).read_text(encoding="utf-8", errors="replace"))
+    for name in ASSIGNED_BLOCKS:
+        games = block(games, name)
+    names = (child(game, "name") for game in games.values() if isinstance(game, dict))
+    return frozenset(name for name in names if isinstance(name, str))
 
 
 def carried(library: Path) -> bool:

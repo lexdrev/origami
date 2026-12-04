@@ -354,6 +354,11 @@ class Origami:
         await self._started()
         self._fsr4.fetch_build(release)
 
+    async def remove_fsr4_build(self, name: str) -> None:
+        """Remove an older GE-Proton that ORIGAMI unpacked and no game runs."""
+        await self._started()
+        await self._fsr4.remove_build(name)
+
     async def fsr4_enabled(self, app_id: int, tool: str | None) -> None:
         """The frontend switched FSR 4 on in a game; `tool` is the build to give it back."""
         await self._started()

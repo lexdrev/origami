@@ -13,14 +13,17 @@ from pathlib import Path
 from typing import Protocol
 
 from origami.blocks import Context
+from origami.cleanup import disk_usage
 from origami.fsr4 import (
     BOARDS,
     LIBRARY,
     LIBRARY_SIZE,
+    OWN_MARK,
     TOOLS,
     Build,
     Game,
     Run,
+    assigned_builds,
     carried,
     clear_prefix,
     find_builds,
@@ -115,6 +118,12 @@ class ProtonBuild:
     title: str
     seen: bool
     """Steam started after the build appeared, so it has it in its list."""
+    own: bool
+    """ORIGAMI unpacked it, so ORIGAMI may remove it."""
+    used: bool
+    """Steam has given it to a game, as of the last look; also when nothing tells."""
+    size: int
+    """Bytes it takes on the disk, weighed for an older build of ORIGAMI's own; else 0."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +161,16 @@ class Fsr4State:
     build_fetch: Fetch
 
 
+@dataclass(frozen=True, slots=True)
+class _Builds:
+    """What a look at Steam's folder of builds found."""
+
+    found: tuple[Build, ...] = ()
+    assigned: frozenset[str] | None = None
+    """The builds Steam has given to games; None when its settings do not tell."""
+    sizes: tuple[tuple[str, int], ...] = ()
+
+
 class NoSpaceError(Exception):
     """The disk has no room for a build."""
 
@@ -167,6 +186,10 @@ class Fsr4Block:
     The switch itself is the frontend's: a game's Proton build and launch options are Steam's, and
     only Steam's own interface can set them. ORIGAMI is told of every switch and keeps the game's
     former build in the journal, to give it back.
+
+    A newer release of GE-Proton is unpacked beside the older build, and the frontend moves the
+    games over once Steam knows it. The older build is removed when the user says so, and only
+    if ORIGAMI unpacked it and Steam has given it to no game.
 
     A build is unpacked into the user's folder by a program run as the user, as ORIGAMI itself
     runs as root: it can write there only what the user can, whatever the archive holds.
@@ -186,7 +209,7 @@ class Fsr4Block:
         self._library = self._folder / LIBRARY
         self._run: Runner = run_blocking if runner is None else runner
         self._games: tuple[Game, ...] | None = None
-        self._builds: tuple[Build, ...] = ()
+        self._builds = _Builds()
         self._library_fetch = Fetch(size=PIECE_SIZE)
         self._build_fetch = Fetch()
         self._release: Release | None = None
@@ -218,6 +241,15 @@ class Fsr4Block:
         async with self._lock:
             self._games, self._builds = await asyncio.to_thread(self._look)
         return await self.state()
+
+    async def remove_build(self, name: str) -> None:
+        """Remove an older build that ORIGAMI unpacked and no game runs.
+
+        Raise ValueError when the build is not ORIGAMI's to remove or a game may run it, and
+        CommandError or TimeoutError when removing fails.
+        """
+        async with self._lock:
+            self._builds = await asyncio.to_thread(self._remove, name)
 
     def fetch_library(self) -> None:
         """Start fetching AMD's library, unless it is on its way."""
@@ -266,11 +298,47 @@ class Fsr4Block:
         self._build_task.cancel()
         self._watch.cancel()
 
-    def _look(self) -> tuple[tuple[Game, ...], tuple[Build, ...]]:
+    def _look(self) -> tuple[tuple[Game, ...], _Builds]:
+        steam = self._steam()
+        return tuple(find_games(steam)), self._look_at_builds(steam)
+
+    def _steam(self) -> Path:
         steam = steam_folder(self._home)
         if steam is None:
             raise ValueError("Steam's folder is not in the user's home")
-        return tuple(find_games(steam)), tuple(find_builds(steam))
+        return steam
+
+    def _look_at_builds(self, steam: Path) -> _Builds:
+        found = tuple(find_builds(steam))
+        try:
+            assigned = assigned_builds(steam)
+        except OSError, ValueError:
+            assigned = None
+        # Only what may be offered for removal is weighed: an older build of ORIGAMI's own.
+        sizes = tuple(
+            (build.name, disk_usage(steam / TOOLS / build.folder))
+            for build in found[1:]
+            if build.own
+        )
+        return _Builds(found, assigned, sizes)
+
+    def _remove(self, name: str) -> _Builds:
+        steam = self._steam()
+        builds = self._look_at_builds(steam)
+        build = next((item for item in builds.found if item.name == name), None)
+        if build is None or not build.own:
+            raise ValueError(f"{name} is not a build ORIGAMI unpacked")
+        if build is builds.found[0]:
+            raise ValueError(f"{name} is the newest build: the games with FSR 4 run it")
+        if builds.assigned is None or name in builds.assigned:
+            raise ValueError(f"Steam has given {name} to a game")
+        if self._game is not None:
+            # Steam may have moved the game off the build since it started.
+            raise ValueError("A game runs, and it may run this build")
+        folder = steam / TOOLS / build.folder
+        self._run(*REMOVE, str(folder), timeout=TIDY_SECONDS, user=self._user())
+        log.info("%s is removed: no game ran it", name)
+        return self._look_at_builds(steam)
 
     def _note(self, running: dict[int, Run]) -> None:
         journal = self._context.journal
@@ -280,6 +348,8 @@ class Fsr4Block:
 
     def _describe(self, running: dict[int, Run]) -> Fsr4State:
         started = steam_started(self._context.root, self._home)
+        builds = self._builds
+        sizes = dict(builds.sizes)
         enabled = [
             Enabled(int(change.key), change.original if isinstance(change.original, str) else None)
             for change in self._context.journal.entries()
@@ -288,8 +358,15 @@ class Fsr4Block:
         return Fsr4State(
             games=self._games,
             builds=tuple(
-                ProtonBuild(build.name, build.title, started is None or build.appeared <= started)
-                for build in self._builds
+                ProtonBuild(
+                    build.name,
+                    build.title,
+                    seen=started is None or build.appeared <= started,
+                    own=build.own,
+                    used=builds.assigned is None or build.name in builds.assigned,
+                    size=sizes.get(build.name, 0),
+                )
+                for build in builds.found
             ),
             library=library_ready(self._library),
             library_path=str(self._library),
@@ -380,11 +457,9 @@ class Fsr4Block:
             return
         self._build_fetch = Fetch(Step.FAILED, 0, release.size, failure)
 
-    def _install(self, release: Release) -> tuple[Build, ...]:
+    def _install(self, release: Release) -> _Builds:
         """Fetch a release and unpack it; returns the builds that are there then."""
-        steam = steam_folder(self._home)
-        if steam is None:
-            raise ValueError("Steam's folder is not in the user's home")
+        steam = self._steam()
         if free_space(steam) < release.size * SPACE_FACTOR:
             raise NoSpaceError(f"less than {release.size * SPACE_FACTOR} bytes are free")
 
@@ -398,7 +473,7 @@ class Fsr4Block:
             self._unpack(archive, steam / TOOLS)
         finally:
             archive.unlink(missing_ok=True)
-        return tuple(find_builds(steam))
+        return self._look_at_builds(steam)
 
     def _unpack(self, archive: Path, tools: Path) -> None:
         """Unpack a build beside the user's own; raise ValueError when it is not a build that can
@@ -420,6 +495,9 @@ class Fsr4Block:
             build = tools / folders[0].name
             if os.path.lexists(build):
                 raise ValueError(f"{build.name} is there already")
+            # dd makes the file from the input it was started with: here an empty one.
+            mark = f"of={folders[0] / OWN_MARK}"
+            self._run("dd", mark, "status=none", timeout=WRITE_SECONDS, user=user, feed="")
             self._run(
                 "mv", "-T", "--", str(folders[0]), str(build), timeout=TIDY_SECONDS, user=user
             )
