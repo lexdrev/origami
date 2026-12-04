@@ -4,6 +4,7 @@
 import os
 import tempfile
 from pathlib import Path
+from typing import BinaryIO
 
 READABLE = 0o644
 """Readable by everyone, written by root only: ORIGAMI's files hold no secrets, and the user and the
@@ -32,6 +33,20 @@ def atomic_write_text(path: Path, text: str) -> None:
         temp.unlink(missing_ok=True)
         raise
     _fsync_directory(path.parent)
+
+
+def open_new(path: Path) -> BinaryIO:
+    """Open a new file for writing in place of whatever has the name, READABLE from the start.
+
+    For a file too big to hold in memory. A link left at the name is removed, not written
+    through: the file is created with O_EXCL | O_NOFOLLOW, as atomic_write_text's is.
+    """
+    path.unlink(missing_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, READABLE)
+    # The mode asked for above is cut by the process's umask.
+    os.fchmod(fd, READABLE)
+    return os.fdopen(fd, "wb")
 
 
 def set_aside(path: Path) -> Path:

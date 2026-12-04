@@ -4,6 +4,7 @@
 [dependency-groups]
 dev = [
     "bandit>=1.8",
+    "certifi", # bundled with Decky; the tests import the module that uses it
     "pyright>=1.1.400",
     "pytest>=8.4",
     "ruff>=0.12",
@@ -35,15 +36,18 @@ known-local-folder = ["fakes"]
 "tests/**" = ["S101", "PLR2004", "FBT"]
 # The build script downloads the LSP package for the zip; the plugin itself makes no requests.
 "scripts/fetch_lsp.py" = ["TID251", "S310"]
+# The only requests of the backend: AMD's FSR 4 library and GE-Proton, when the user asks for them.
+"py_modules/origami/fsr4_fetch.py" = ["TID251", "S310"]
+"tests/test_fsr4_fetch.py" = ["TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"urllib".msg = "ORIGAMI makes no network requests."
-"urllib.request".msg = "ORIGAMI makes no network requests."
-"http".msg = "ORIGAMI makes no network requests."
-"http.client".msg = "ORIGAMI makes no network requests."
-"ssl".msg = "ORIGAMI makes no network requests."
-"asyncio.open_connection".msg = "ORIGAMI makes no network requests."
-"socket.create_connection".msg = "ORIGAMI makes no network requests."
+"urllib".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"urllib.request".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"http".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"http.client".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"ssl".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"asyncio.open_connection".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
+"socket.create_connection".msg = "ORIGAMI goes to the network in fsr4_fetch.py alone."
 "time.sleep".msg = "Blocking sleep stalls Decky's event loop; use asyncio.sleep."
 "os.system".msg = "Run programs with origami.proc.run, without a shell."
 "os.popen".msg = "Run programs with origami.proc.run, without a shell."
