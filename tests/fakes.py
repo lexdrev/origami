@@ -3,6 +3,7 @@
 
 import os
 import shutil
+import tarfile
 from pathlib import Path
 
 from origami.proc import CommandError
@@ -219,8 +220,22 @@ class FakeUser:
             case ("head", "-c", _, source):
                 return Path(source).read_text(encoding="utf-8")
             case _:
-                raise AssertionError(f"Unexpected command: {args}")
+                assert self._unpacks(args), f"Unexpected command: {args}"
         return ""
+
+    @staticmethod
+    def _unpacks(args: tuple[str, ...]) -> bool:
+        """Do what unpacks a Proton build; False for any other program."""
+        match args:
+            case ("setpriv", "--pdeathsig", "TERM", "tar", "--no-same-owner", "-xzf", archive, *to):
+                assert to[0] == "-C"
+                with tarfile.open(archive) as packed:
+                    packed.extractall(to[1], filter="data")
+            case ("mv", "-T", "--", source, target):
+                Path(source).rename(target)
+            case _:
+                return False
+        return True
 
 
 def own_layer(folder: Path) -> Path:
@@ -322,3 +337,47 @@ class FakeSteam:
         text += "}\n"
         (self.folder / "steamapps").mkdir(parents=True, exist_ok=True)
         (self.folder / "steamapps" / "libraryfolders.vdf").write_text(text, encoding="utf-8")
+
+
+def proton_build(steam: Path, folder: str, name: str, version: str, *, picks: bool = True) -> Path:
+    """A Proton build in Steam's folder; one that `picks` knows the variable of FSR 4's model."""
+    tool = steam / "compatibilitytools.d" / folder
+    wine = tool / "files" / "lib" / "wine" / "x86_64-unix"
+    wine.mkdir(parents=True)
+    words = b"\0FSR4_UPGRADE\0FSR4_MODEL\0int8_lite\0" if picks else b"\0FSR4_UPGRADE\0"
+    (wine / "win32u.so").write_bytes(b"\x7fELF" + words)
+    (tool / "version").write_text(version, encoding="utf-8")
+    (tool / "compatibilitytool.vdf").write_text(
+        '"compatibilitytools"\n{\n  "compat_tools"\n  {\n'
+        f'    "{name}" // Internal name of this tool\n    {{\n'
+        f'      "install_path" "."\n      "display_name" "{name} title"\n    }}\n  }}\n}}\n',
+        encoding="utf-8",
+    )
+    return tool
+
+
+def steam_game_process(root: Path, pid: int, *variables: str, maps: str = "") -> None:
+    """A process as /proc shows it, with its environment and the files it has mapped."""
+    folder = root / "proc" / str(pid)
+    folder.mkdir(parents=True)
+    (folder / "environ").write_bytes(b"\0".join(item.encode() for item in variables) + b"\0")
+    (folder / "maps").write_text(maps, encoding="utf-8")
+
+
+STEAM_PROCESS = 4321
+
+
+def steam_client(root: Path, home: Path, *, name: str, ticks: int, boot: int) -> None:
+    """Steam as /proc shows it, started `ticks` of the clock after the system booted at `boot`.
+
+    `name` is the program that has the number Steam wrote down: "steam" while Steam runs.
+    """
+    (home / ".steam").mkdir(parents=True, exist_ok=True)
+    (home / ".steam" / "steam.pid").write_text(f"{STEAM_PROCESS}\n", encoding="ascii")
+    folder = root / "proc" / str(STEAM_PROCESS)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "comm").write_text(f"{name}\n", encoding="utf-8")
+    before = "S 1 2 2 0 -1 4194560 100 0 0 0 5 6 0 0 20 0 30 0"
+    stat = f"{STEAM_PROCESS} (st (e) am) {before} {ticks} 1000\n"
+    (folder / "stat").write_text(stat, encoding="utf-8")
+    (root / "proc" / "stat").write_text(f"cpu 1 2 3\nbtime {boot}\nprocesses 5\n", encoding="ascii")
