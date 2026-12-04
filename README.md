@@ -53,8 +53,10 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   wider stereo and clearer dialogue. Each game can have its own sound settings. It works on the built-in
   speakers and pauses while headphones are plugged in.
 - **Service:** sharpness for the games, the same sharpening as Radeon Image Sharpening on Windows, with one
-  switch, a strength you choose and settings for single games; and a cleanup of the disk: the shader caches
-  of installed games and what removed games left behind.
+  switch, a strength you choose and settings for single games; FSR 4.1.2 Lite, AMD's new upscaler, with one
+  switch for each game that has FSR 3.1: ORIGAMI finds these games and downloads what FSR 4 takes, a
+  GE-Proton build and AMD's library; and a cleanup of the disk: the shader caches of installed games and
+  what removed games left behind.
 - **Quick access tab:** the fox in Steam's quick access column at the place you choose, or ORIGAMI only inside the
   Decky tab.
 - **Languages:** English, Russian, German, Spanish, French and Simplified Chinese. ORIGAMI follows Steam's
@@ -133,6 +135,12 @@ values, removes ORIGAMI's files and switches its fixes, the sound processing and
 the TDP again. Removing the plugin in Decky does the same first. What the cleanup removed is the one thing that
 does not come back.
 
+A game with FSR 4.1.2 Lite runs on GE-Proton and has ORIGAMI's variables in its launch options. Switching
+FSR 4 off in the game, or **Restore everything**, gives the game its own Proton build and launch options
+back; the GE-Proton build and AMD's library stay on the disk. Only Steam's own interface can change a game's
+launch options, so switch FSR 4 off before you remove the plugin in Decky: a game left with it keeps
+GE-Proton and those variables until you change them in the game's properties in Steam.
+
 While the gyro fix is on, ORIGAMI keeps one file outside its folders:
 `/etc/inputplumber/devices.d/50-rog_xbox_ally.yaml`. While a game runs with the sharpness on, it keeps three
 more in your home folder: two in `~/.local/share/vulkan/implicit_layer.d/` and `~/.config/vkBasalt/vkBasalt.conf`.
@@ -144,9 +152,12 @@ that processes the speakers' sound, and for a game whose launch options set the 
 
 ## Privacy
 
-ORIGAMI goes online only for updates: when you choose **Check** in its settings, or once a day if you switch on
-the daily check, which is off at first. Each time it asks GitHub once for the latest release. It collects nothing.
-It runs as root, because the power, fan and lighting settings need it.
+ORIGAMI goes online for two things. Updates: when you choose **Check** in its settings, or once a day if you
+switch on the daily check, which is off at first; each time it asks GitHub once for the latest release.
+FSR 4.1.2 Lite: while no GE-Proton build that can switch it on is installed, the FSR 4 screen asks GitHub for
+the latest GE-Proton release as it opens, and the two download buttons fetch that release from GitHub and
+AMD's library from AMD's server. It collects nothing. It runs as root, because the power, fan and lighting
+settings need it.
 
 ## Feedback
 
