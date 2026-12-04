@@ -365,6 +365,12 @@ export interface ProtonBuild {
   title: string;
   /** Steam started after the build appeared, so it has it in its list. */
   seen: boolean;
+  /** ORIGAMI unpacked it, so ORIGAMI may remove it. */
+  own: boolean;
+  /** Steam has given it to a game, as of the last look; also when nothing tells. */
+  used: boolean;
+  /** Bytes it takes on the disk, weighed for an older build of ORIGAMI's own; else 0. */
+  size: number;
 }
 
 /** What FSR 4 does in a running game (origami.fsr4.Run). */
@@ -523,6 +529,7 @@ export const backend = {
   scanFsr4: callable<[], Fsr4State>("scan_fsr4"),
   fetchFsr4Library: callable("fetch_fsr4_library"),
   fetchFsr4Build: callable<[release: ProtonRelease]>("fetch_fsr4_build"),
+  removeFsr4Build: callable<[name: string]>("remove_fsr4_build"),
   fsr4Enabled: callable<[appId: number, tool: string | null]>("fsr4_enabled"),
   fsr4Disabled: callable<[appId: number]>("fsr4_disabled"),
   setSteamTdpLimit: callable<[on: boolean]>("set_steam_tdp_limit"),

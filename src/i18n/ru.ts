@@ -336,6 +336,13 @@ export const ru: Messages = {
         "Steam читает список сборок Proton только при\u00a0запуске. Перезапустите его, чтобы он увидел новую: это около полминуты.",
       restart: "Перезапустить Steam",
       restartGame: "Сначала закройте игру",
+      check: "Проверить новую версию",
+      latest: (name) => `${name}\u00a0— последняя версия`,
+      newer: (name) => `Вышел ${name}`,
+      updateText:
+        "ORIGAMI скачает его с\u00a0GitHub и\u00a0поставит рядом с\u00a0прежним. После перезапуска Steam игры с\u00a0FSR 4 перейдут на\u00a0новую сборку.",
+      spare: (name) => `${name} больше не\u00a0нужен: игр на\u00a0нём не\u00a0осталось.`,
+      remove: (name, size) => `Удалить ${name} · ${size}`,
     },
     library: {
       title: "Библиотека AMD",

@@ -329,6 +329,13 @@ export const de: Messages = {
         "Steam liest die Liste der Proton-Builds nur beim Start. Starten Sie Steam neu, damit es das neue sieht: etwa eine halbe Minute.",
       restart: "Steam neu starten",
       restartGame: "Zuerst das Spiel beenden",
+      check: "Nach neuer Version suchen",
+      latest: (name) => `${name} ist die neueste Version`,
+      newer: (name) => `${name} ist erschienen`,
+      updateText:
+        "ORIGAMI lädt es von GitHub und legt es neben das bisherige Build. Nach dem Neustart von Steam wechseln die Spiele mit FSR 4 auf das neue Build.",
+      spare: (name) => `${name} wird nicht mehr gebraucht: Kein Spiel läuft damit.`,
+      remove: (name, size) => `${name} entfernen · ${size}`,
     },
     library: {
       title: "AMD-Bibliothek",

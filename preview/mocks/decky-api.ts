@@ -12,6 +12,7 @@ import type {
   Fetch,
   Fsr4Game,
   Fsr4State,
+  ProtonRelease,
   HeldPower,
   HoldFans,
   Info,
@@ -287,9 +288,13 @@ const routes: Record<string, (...args: never[]) => unknown> = {
     fsr4.libraryFailed = false;
     fsr4.libraryStarted = Date.now();
   },
-  fetch_fsr4_build: () => {
+  fetch_fsr4_build: (release: ProtonRelease) => {
     fsr4.buildFailed = false;
     fsr4.buildStarted = Date.now();
+    fsr4.release = release.name;
+  },
+  remove_fsr4_build: (name: string) => {
+    fsr4.builds = fsr4.builds.filter((item) => item.name !== name);
   },
   fsr4_enabled: fsr4Enabled,
   fsr4_disabled: fsr4Disabled,
@@ -301,9 +306,13 @@ const routes: Record<string, (...args: never[]) => unknown> = {
 // "?fsr4=off" all it needs and no game with it, "?fsr4=nogames" no game that fits. With "?game",
 // "?fsr4=works" and "?fsr4=other" are the running game with FSR 4 at work and with another upscaler
 // picked in it. "?fsr4fail" makes the downloads fail, and GitHub silent about the latest GE-Proton.
+// "?fsr4=update" has a newer GE-Proton out on GitHub, for the check at the foot of the screen;
+// "?fsr4=spare" has it unpacked and the games on it, and the older build left to remove.
 // "?nofsr4" is a console FSR 4 is not offered on.
 export const FSR4_LIBRARY = "/home/deck/homebrew/data/Origami/fsr4/amdxcffx64.dll";
 export const FSR4_BUILD = "GE-Proton11-16-x86_64";
+/** What the stand's GitHub names as the latest release with "?fsr4=update" and "?fsr4=spare". */
+export const FSR4_NEWER = "GE-Proton11-17";
 /** The game the stand runs with "?game" (mocks/decky-ui.tsx) comes first: FSR 4 is on in it. */
 export const FSR4_GAMES: Fsr4Game[] = [
   { appId: 1920490, name: "The Outer Worlds: Spacer's Choice Edition", anticheat: false },
@@ -316,16 +325,27 @@ const FSR4_RUNNING = 1920490;
 const fsr4Query = query.get("fsr4");
 const fsr4Fails = query.has("fsr4fail");
 /** Whether the stand starts with FSR 4 on in its first game: it has all it needs for that. */
-export const fsr4On = fsr4Query === null || fsr4Query === "works" || fsr4Query === "other";
+export const fsr4On =
+  fsr4Query === null || ["works", "other", "update", "spare"].includes(fsr4Query);
+/** The build the stand's first game runs with FSR 4 on. */
+export const fsr4Runs = fsr4Query === "spare" ? `${FSR4_NEWER}-x86_64` : FSR4_BUILD;
 const LIBRARY_PIECE = 44_843_008;
 const BUILD_ARCHIVE = 598_727_793;
 const LOAD_MS = 5000;
 const UNPACK_MS = 2500;
+const BUILD_ON_DISK = 1_720_000_000;
+/** A build as the backend tells of it; whether a game runs it is told from `assigned`. */
+const build = (name: string, seen: boolean, own: boolean) => ({ name, title: name, seen, own });
 const fsr4 = {
   builds:
     fsr4Query === "nobuild" || fsr4Query === "nothing"
       ? []
-      : [{ name: FSR4_BUILD, title: FSR4_BUILD, seen: fsr4Query !== "restart" }],
+      : fsr4Query === "spare"
+        ? [build(fsr4Runs, true, true), build(FSR4_BUILD, true, true)]
+        : [build(FSR4_BUILD, fsr4Query !== "restart", true)],
+  /** The builds Steam has given to games, by app id, as the stand's Steam tells of them. */
+  assigned: new Map<number, string>(fsr4On ? [[FSR4_RUNNING, fsr4Runs]] : []),
+  release: FSR4_BUILD,
   library: fsr4Query !== "nolibrary" && fsr4Query !== "nothing",
   enabled: fsr4On ? [{ appId: FSR4_RUNNING, tool: null as string | null }] : [],
   libraryStarted: null as number | null,
@@ -337,7 +357,13 @@ if (fsr4On) changes.push({ module: "fsr4", key: String(FSR4_RUNNING), original: 
 
 /** Steam on the stand has started anew: it knows every build that is there. */
 export function steamRestarted(): void {
-  fsr4.builds = fsr4.builds.map((build) => ({ ...build, seen: true }));
+  fsr4.builds = fsr4.builds.map((item) => ({ ...item, seen: true }));
+}
+
+/** The stand's Steam gave a game this build; an empty name is Steam's own choice. */
+export function buildAssigned(appId: number, name: string): void {
+  if (name === "") fsr4.assigned.delete(appId);
+  else fsr4.assigned.set(appId, name);
 }
 
 // A download moves with the clock: the library comes in five seconds, a build in five and unpacks
@@ -365,7 +391,8 @@ function buildFetch(now: number): Fetch {
     }
     fsr4.buildStarted = null;
     fsr4.buildFailed = fsr4Fails;
-    if (!fsr4Fails) fsr4.builds = [{ name: FSR4_BUILD, title: FSR4_BUILD, seen: false }];
+    // The release comes to stand beside the builds that are there, the newest first.
+    if (!fsr4Fails) fsr4.builds = [build(`${fsr4.release}-x86_64`, false, true), ...fsr4.builds];
   }
   if (fsr4.buildFailed) return { step: "failed", came: 0, size: BUILD_ARCHIVE, failure: "server" };
   return { step: "idle", came: 0, size: 0, failure: null };
@@ -377,7 +404,10 @@ function fsr4State(): Fsr4State {
   const run = fsr4Query === "works" ? "works" : fsr4Query === "other" ? "ready" : "absent";
   return {
     games: fsr4Query === "nogames" ? [] : FSR4_GAMES,
-    builds: fsr4.builds,
+    builds: fsr4.builds.map((item, index) => {
+      const used = [...fsr4.assigned.values()].includes(item.name);
+      return { ...item, used, size: index > 0 && item.own ? BUILD_ON_DISK : 0 };
+    }),
     library: fsr4.library,
     libraryPath: FSR4_LIBRARY,
     librarySize: 85_684_104,

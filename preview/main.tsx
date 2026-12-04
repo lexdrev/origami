@@ -29,7 +29,16 @@ import { takenNotice } from "../src/sharpness";
 import { loadAll } from "../src/state";
 import { quickAccessColumn } from "../src/tabPosition";
 import { styles } from "../src/ui/styles";
-import { FSR4_BUILD, FSR4_GAMES, FSR4_LIBRARY, fsr4On, steamRestarted } from "./mocks/decky-api";
+import {
+  buildAssigned,
+  FSR4_BUILD,
+  FSR4_GAMES,
+  FSR4_LIBRARY,
+  FSR4_NEWER,
+  fsr4On,
+  fsr4Runs,
+  steamRestarted,
+} from "./mocks/decky-api";
 
 // Steam reports its interface language through SteamClient; the stand pretends to be Russian unless
 // "?lang=english" says otherwise. Interface sounds go through Steam; the stand stays silent. Decky
@@ -65,8 +74,8 @@ if (owned !== undefined) {
 if (first !== undefined && fsr4On) {
   setups.set(first.appId, {
     strLaunchOptions: withFsr4("", FSR4_LIBRARY, false),
-    strCompatToolName: FSR4_BUILD,
-    strCompatToolDisplayName: FSR4_BUILD,
+    strCompatToolName: fsr4Runs,
+    strCompatToolDisplayName: fsr4Runs,
     nCompatToolPriority: 250,
   });
 }
@@ -117,6 +126,7 @@ Object.assign(window, {
       SpecifyCompatTool: (appId: number, name: string) => {
         const chosen = { strCompatToolName: name, strCompatToolDisplayName: name, nCompatToolPriority: 250 };
         change(appId, name === "" ? STEAMS_OWN : chosen);
+        buildAssigned(appId, name);
       },
     },
   },
@@ -128,22 +138,24 @@ Object.assign(window, {
 });
 // "?release=1.2.0" stands for the latest release on GitHub and "?release=none" for no answer; without
 // it, "Check for updates" asks GitHub itself. GE-Proton's latest release is always the stand's own:
-// 11-16, or no answer with "?fsr4fail".
+// 11-16, 11-17 with "?fsr4=update" and "?fsr4=spare", or no answer with "?fsr4fail".
 const release = params.get("release");
 const askGitHub = window.fetch.bind(window);
 window.fetch = (input, init) => {
   const address = input instanceof Request ? input.url : String(input);
   if (address === LATEST_BUILD) {
-    const archive = `${FSR4_BUILD}.tar.gz`;
+    const newer = ["update", "spare"].includes(params.get("fsr4") ?? "");
+    const tag = newer ? FSR4_NEWER : FSR4_BUILD.replace("-x86_64", "");
+    const archive = `${tag}-x86_64.tar.gz`;
     const sums = archive.replace(".tar.gz", ".sha512sum");
     const arm = archive.replace("x86_64", "aarch64");
     const digest = `sha256:${"0".repeat(64)}`;
-    const page = "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-16";
+    const page = `https://github.com/GloriousEggroll/proton-ge-custom/releases/download/${tag}`;
     return params.has("fsr4fail")
       ? Promise.reject(new TypeError("Failed to fetch"))
       : Promise.resolve(
           Response.json({
-            tag_name: "GE-Proton11-16",
+            tag_name: tag,
             assets: [
               // As GitHub lists them: the archive for ARM comes first.
               { name: arm, browser_download_url: `${page}/${arm}`, size: 682_489_250, digest },

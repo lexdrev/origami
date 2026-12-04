@@ -329,6 +329,13 @@ export const fr: Messages = {
         "Steam ne lit la liste des versions de Proton qu'à son démarrage. Redémarrez-le pour qu'il voie la nouvelle\u00a0: environ une demi-minute.",
       restart: "Redémarrer Steam",
       restartGame: "Fermez d'abord le jeu",
+      check: "Chercher une version plus récente",
+      latest: (name) => `${name} est la dernière version`,
+      newer: (name) => `${name} est sorti`,
+      updateText:
+        "ORIGAMI la télécharge depuis GitHub et la place à côté de la précédente. Après le redémarrage de Steam, les jeux avec FSR 4 passent à la nouvelle version.",
+      spare: (name) => `${name} n'est plus nécessaire\u00a0: aucun jeu ne l'utilise.`,
+      remove: (name, size) => `Supprimer ${name} · ${size}`,
     },
     library: {
       title: "Bibliothèque AMD",

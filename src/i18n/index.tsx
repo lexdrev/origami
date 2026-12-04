@@ -390,6 +390,14 @@ export interface Messages {
       restartText: string;
       restart: string;
       restartGame: string;
+      /** Once a build is there: asking GitHub for a newer one, and what it answered. */
+      check: string;
+      latest(name: string): string;
+      newer(name: string): string;
+      updateText: string;
+      /** An older build ORIGAMI unpacked, which no game runs any more. */
+      spare(name: string): string;
+      remove(name: string, size: string): string;
     };
     /** The card of AMD's library while it is not on the disk, and its line once it is. */
     library: {

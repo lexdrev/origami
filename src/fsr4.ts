@@ -108,6 +108,19 @@ export function buildNeed(builds: readonly ProtonBuild[]): BuildNeed {
   return newest === undefined ? { kind: "missing" } : { kind: "restart", build: newest };
 }
 
+/** A build unpacked since Steam started, while the games run an older one: Steam learns of it as it starts. */
+export function waitingBuild(builds: readonly ProtonBuild[]): ProtonBuild | null {
+  const [newest] = builds;
+  return newest !== undefined && !newest.seen && builds.some((build) => build.seen) ? newest : null;
+}
+
+/** The older builds ORIGAMI unpacked that Steam has given to no game: nothing needs them any more. */
+export function spareBuilds(builds: readonly ProtonBuild[]): ProtonBuild[] {
+  const need = buildNeed(builds);
+  if (need.kind !== "ready") return [];
+  return builds.slice(builds.indexOf(need.build) + 1).filter((build) => build.own && !build.used);
+}
+
 /** What a game's row says under its name. */
 export type GameStatus =
   | "off"
@@ -142,13 +155,14 @@ export function gameRow(setup: GameSetup | null, library: string, run: Fsr4Run |
   return { status: run === "absent" ? "off" : "off_restart", on };
 }
 
-/** The address GitHub tells of GE-Proton's latest release at. */
 /** AMD's page of the games its technologies work in; FSR 4 is its first list. */
 export const AMD_GAMES_PAGE =
   "https://www.amd.com/en/products/graphics/technologies/fidelityfx/supported-games.html";
 
+/** The address GitHub tells of GE-Proton's latest release at. */
 export const LATEST_BUILD = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest";
 const BUILD_TAG = /^GE-Proton(\d+)-(\d+)$/;
+const BUILD_VERSION = /^GE-Proton(\d+)-(\d+)/;
 /** The first release that picks the model. */
 const FIRST_BUILD = [11, 16] as const;
 
@@ -180,6 +194,24 @@ export function readBuildRelease(release: GitHubBuild): ProtonRelease {
   };
 }
 
+/** The numbers of a GE-Proton, a release or a build: 11 and 16 of "GE-Proton11-16-x86_64". */
+function buildVersion(name: string): number[] | null {
+  const version = BUILD_VERSION.exec(name);
+  return version === null ? null : [Number(version[1]), Number(version[2])];
+}
+
+/**
+ * Whether a release is newer than every GE-Proton that is here. Without one here there is nothing to
+ * update: the games run a build of another kind, which the user put there.
+ */
+export function isNewer(release: ProtonRelease, builds: readonly ProtonBuild[]): boolean {
+  const offered = buildVersion(release.name);
+  const here = builds.map((build) => buildVersion(build.name)).filter((version) => version !== null);
+  if (offered === null || here.length === 0) return false;
+  const [major = 0, minor = 0] = offered;
+  return here.every(([hasMajor = 0, hasMinor = 0]) => major > hasMajor || (major === hasMajor && minor > hasMinor));
+}
+
 /** A release or a build as the screen names it: "GE-Proton 11-16" for "GE-Proton11-16-x86_64". */
 export function buildTitle(name: string): string {
   const version = /^GE-Proton(\d+-\d+)/.exec(name);
@@ -199,6 +231,11 @@ export function megabyteCount(bytes: number, t: Messages): string {
 /** About what a build takes on the disk once its archive is unpacked. */
 export function unpackedSize(archive: number, t: Messages): string {
   return withUnit(formatNumber((archive * UNPACKED) / GIB, t.locale, 1), t.units.gb);
+}
+
+/** What a build on the disk weighs, as the button that removes it says. */
+export function gigabytes(bytes: number, t: Messages): string {
+  return withUnit(formatNumber(bytes / GIB, t.locale, 1), t.units.gb);
 }
 
 /** How far a fetch has come, for its bar. */

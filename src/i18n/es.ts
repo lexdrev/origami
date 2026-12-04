@@ -330,6 +330,13 @@ export const es: Messages = {
         "Steam lee la lista de versiones de Proton solo al iniciarse. Reinícialo para que vea la nueva: tarda alrededor de medio minuto.",
       restart: "Reiniciar Steam",
       restartGame: "Cierra antes el juego",
+      check: "Buscar una versión más reciente",
+      latest: (name) => `${name} es la última versión`,
+      newer: (name) => `Ha salido ${name}`,
+      updateText:
+        "ORIGAMI la descarga de GitHub y la coloca junto a la anterior. Tras reiniciar Steam, los juegos con FSR 4 pasan a la nueva versión.",
+      spare: (name) => `${name} ya no hace falta: ningún juego lo usa.`,
+      remove: (name, size) => `Eliminar ${name} · ${size}`,
     },
     library: {
       title: "Biblioteca de AMD",

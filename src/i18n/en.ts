@@ -329,6 +329,13 @@ export const en: Messages = {
         "Steam reads its list of Proton builds only as it starts. Restart it so that it sees the new one: about half a minute.",
       restart: "Restart Steam",
       restartGame: "Close the game first",
+      check: "Check for a newer version",
+      latest: (name) => `${name} is the latest version`,
+      newer: (name) => `${name} is out`,
+      updateText:
+        "ORIGAMI downloads it from GitHub and puts it beside the build you have. After Steam restarts, the games with FSR 4 move to the new build.",
+      spare: (name) => `${name} is no longer needed: no game runs it.`,
+      remove: (name, size) => `Remove ${name} · ${size}`,
     },
     library: {
       title: "AMD's library",

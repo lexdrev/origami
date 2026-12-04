@@ -3,21 +3,34 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { backend, type Fetch, type Fsr4Game, type Fsr4State } from "../backend";
+import { backend, type Fetch, type Fsr4Game, type Fsr4State, type ProtonBuild } from "../backend";
 import {
   AMD_GAMES_PAGE,
   buildNeed,
   buildTitle,
   fetchedPart,
   gameRow,
+  gigabytes,
+  isNewer,
   libraryFailure,
   megabyteCount,
   megabytes,
+  spareBuilds,
   unpackedSize,
+  waitingBuild,
   type BuildNeed,
   type GameSetup,
 } from "../fsr4";
-import { askLatestBuild, gameSetups, latestBuild, restartSteam, setMark, turnOff, turnOn } from "../fsr4Steam";
+import {
+  askLatestBuild,
+  gameSetups,
+  latestBuild,
+  moveToNewest,
+  restartSteam,
+  setMark,
+  turnOff,
+  turnOn,
+} from "../fsr4Steam";
 import { runningGame } from "../games";
 import { useMessages } from "../i18n";
 import { back } from "../navigation";
@@ -78,6 +91,18 @@ function Found({ state }: { state: Fsr4State }) {
 
   const need = buildNeed(state.builds);
   const ready = need.kind === "ready" && state.library;
+  const newest = need.kind === "ready" ? need.build.name : null;
+  // After an update of GE-Proton the games ORIGAMI had put on the older build go over to the newest.
+  useEffect(() => {
+    const shown = fsr4State.get();
+    if (newest === null || shown.status !== "ready") return;
+    void moveToNewest(shown.value).then((moved) => {
+      if (moved === 0) return;
+      void readSetups().then(setSetups);
+      // Which builds the games run is read as the builds are looked for.
+      void scanFsr4();
+    });
+  }, [newest, readSetups]);
   const mark = current.status === "ready" && current.value.fsr4Mark;
   // One switch at a time: each waits for Steam to take it.
   const act = (change: () => Promise<void>) => {
@@ -154,6 +179,12 @@ function Found({ state }: { state: Fsr4State }) {
             <Switch on={mark} />
           </Pressable>
           {mark && <span className="og-card__hint">{t.fsr4.markNote}</span>}
+        </>
+      )}
+      {need.kind === "ready" && (
+        <>
+          <span className="og-divider" aria-hidden="true" />
+          <BuildUpdate state={state} gameRuns={running !== null} busy={busy} act={act} />
         </>
       )}
     </>
@@ -317,6 +348,127 @@ function BuildCard({ need, fetch, gameRuns }: BuildCardProps) {
         </Pressable>
       )}
     </Card>
+  );
+}
+
+interface BuildUpdateProps {
+  state: Fsr4State;
+  gameRuns: boolean;
+  busy: boolean;
+  act: (change: () => Promise<void>) => void;
+}
+
+/**
+ * GE-Proton once a build is there: asking GitHub for a newer release, fetching it, the restart Steam
+ * needs to learn of it, and removing the older build that no game runs any more. One button keeps
+ * its place while its words follow the steps, as Steam cannot move the focus to a new button.
+ */
+function BuildUpdate({ state, gameRuns, busy, act }: BuildUpdateProps) {
+  const t = useMessages();
+  const texts = t.fsr4.build;
+  const latest = useStore(latestBuild);
+  const need = buildNeed(state.builds);
+  if (need.kind !== "ready") return null;
+  const fetch = state.buildFetch;
+  const waiting = waitingBuild(state.builds);
+  const offered = latest.status === "known" && isNewer(latest.release, state.builds) ? latest.release : null;
+  const loading = fetch.step === "loading" || fetch.step === "unpacking";
+  const failed = fetch.step === "failed" && fetch.failure !== null && offered !== null;
+  const have = buildTitle(need.build.name);
+
+  let subtitle = latest.status === "known" ? texts.latest(have) : texts.installed(have);
+  let step: { label: string; disabled: boolean; press: () => void } | null = {
+    label: latest.status === "failed" ? texts.ask : texts.check,
+    disabled: latest.status === "asking",
+    press: () => void askLatestBuild(),
+  };
+  if (latest.status === "asking") subtitle = texts.asking;
+  if (latest.status === "failed") subtitle = texts.unknown;
+  if (offered !== null) {
+    const size = megabytes(offered.size, t);
+    subtitle = failed && fetch.failure !== null ? texts.failed[fetch.failure] : texts.newer(buildTitle(offered.name));
+    step = {
+      label: failed ? texts.again(size) : texts.fetch(buildTitle(offered.name), size),
+      disabled: false,
+      press: () => void backend.fetchFsr4Build(offered).then(refreshFsr4),
+    };
+  }
+  if (loading) {
+    subtitle =
+      fetch.step === "unpacking"
+        ? texts.unpacking
+        : texts.loading(megabyteCount(fetch.came, t), megabytes(fetch.size, t));
+    step = null;
+  }
+  if (waiting !== null) {
+    subtitle = texts.installed(buildTitle(waiting.name));
+    step = { label: texts.restart, disabled: gameRuns, press: restartSteam };
+  }
+  const offers = waiting !== null || (offered !== null && !failed && !loading);
+  const wrong = waiting === null && !loading && (failed || (offered === null && latest.status === "failed"));
+
+  return (
+    <Card title={texts.title} subtitle={subtitle} offer={offers} failed={wrong}>
+      {(waiting !== null || offered !== null || loading) && (
+        <span className="og-card__divider" aria-hidden="true" />
+      )}
+      {waiting !== null && <span className="og-card__text">{texts.restartText}</span>}
+      {waiting !== null && gameRuns && <span className="og-card__hint">{texts.restartGame}</span>}
+      {waiting === null && (offered !== null || loading) && (
+        <>
+          <span className="og-card__text">{texts.updateText}</span>
+          <span className="og-card__hint">{texts.disk(unpackedSize(offered?.size ?? fetch.size, t))}</span>
+        </>
+      )}
+      {step === null ? (
+        <Bar part={fetchedPart(fetch)} />
+      ) : (
+        <Pressable
+          className="og-button"
+          action={t.actions.select}
+          sound={UISound.Press}
+          disabled={step.disabled}
+          onPress={step.press}
+        >
+          {step.label}
+        </Pressable>
+      )}
+      {spareBuilds(state.builds).map((build) => (
+        <SpareBuild key={build.name} build={build} blocked={gameRuns || busy} gameRuns={gameRuns} act={act} />
+      ))}
+    </Card>
+  );
+}
+
+interface SpareBuildProps {
+  build: ProtonBuild;
+  blocked: boolean;
+  gameRuns: boolean;
+  act: (change: () => Promise<void>) => void;
+}
+
+/** An older build ORIGAMI unpacked that no game runs any more, with the button that removes it. */
+function SpareBuild({ build, blocked, gameRuns, act }: SpareBuildProps) {
+  const t = useMessages();
+  const texts = t.fsr4.build;
+  const name = buildTitle(build.name);
+  return (
+    <>
+      <span className="og-card__divider" aria-hidden="true" />
+      <span className="og-card__text">{texts.spare(name)}</span>
+      {gameRuns && <span className="og-card__hint">{texts.restartGame}</span>}
+      <Pressable
+        className="og-button"
+        action={t.actions.select}
+        sound={UISound.Press}
+        disabled={blocked}
+        onPress={() => {
+          act(() => backend.removeFsr4Build(build.name));
+        }}
+      >
+        {texts.remove(name, gigabytes(build.size, t))}
+      </Pressable>
+    </>
   );
 }
 

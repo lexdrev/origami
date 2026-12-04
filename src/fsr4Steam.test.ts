@@ -3,12 +3,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Fsr4State } from "./backend";
+import type { Fsr4State, ProtonBuild } from "./backend";
 import { hasFsr4, LATEST_BUILD, withFsr4, type SetupDetails } from "./fsr4";
 import {
   askLatestBuild,
   gameSetups,
   latestBuild,
+  moveToNewest,
   restartSteam,
   setMark,
   turnOff,
@@ -28,6 +29,15 @@ const fake = vi.hoisted(() => {
   return state;
 });
 
+const build = (name: string, seen = true): ProtonBuild => ({
+  name,
+  title: name,
+  seen,
+  own: false,
+  used: false,
+  size: 0,
+});
+
 function state(more: Partial<Fsr4State> = {}): Fsr4State {
   const idle = { step: "idle", came: 0, size: 0, failure: null } as const;
   return {
@@ -35,7 +45,7 @@ function state(more: Partial<Fsr4State> = {}): Fsr4State {
       { appId: GAME, name: "Marvel's Spider-Man Remastered", anticheat: false },
       { appId: OTHER, name: "Horizon Forbidden West", anticheat: false },
     ],
-    builds: [{ name: BUILD, title: BUILD, seen: true }],
+    builds: [build(BUILD)],
     library: true,
     libraryPath: LIBRARY,
     librarySize: 85_684_104,
@@ -173,10 +183,7 @@ describe("switching FSR 4 on in a game", () => {
   it("leaves a build that picks the model already", async () => {
     const newer = "GE-Proton11-17";
     const games = steam({ [GAME]: chosen(newer) });
-    const builds = [
-      { name: newer, title: newer, seen: true },
-      { name: BUILD, title: BUILD, seen: true },
-    ];
+    const builds = [build(newer), build(BUILD)];
 
     await settled(turnOn(GAME, state({ builds }), true));
 
@@ -198,7 +205,7 @@ describe("switching FSR 4 on in a game", () => {
     steam({ [GAME]: plain() });
 
     await expect(settled(turnOn(GAME, state({ library: false }), false))).rejects.toThrow("not all it needs");
-    const unseen = [{ name: BUILD, title: BUILD, seen: false }];
+    const unseen = [build(BUILD, false)];
     await expect(settled(turnOn(GAME, state({ builds: unseen }), false))).rejects.toThrow("not all it needs");
 
     expect(fake.calls).toEqual([]);
@@ -260,6 +267,57 @@ describe("switching FSR 4 off in a game", () => {
 
     expect(games[GAME]).toEqual(chosen(BUILD));
     expect(fake.enabled).toEqual([{ appId: GAME, tool: null }]);
+  });
+});
+
+describe("after an update of GE-Proton", () => {
+  const NEWER = "GE-Proton11-17-x86_64";
+  const on = withFsr4("", LIBRARY, false);
+
+  it("moves the games ORIGAMI had put on the older build to the newest", async () => {
+    const games = steam({ [GAME]: chosen(BUILD, on), [OTHER]: chosen(BUILD, on) });
+    fake.enabled = [
+      { appId: GAME, tool: null },
+      { appId: OTHER, tool: "proton_experimental" },
+    ];
+
+    const moved = await settled(moveToNewest(state({ builds: [build(NEWER), build(BUILD)] })));
+
+    expect(moved).toBe(2);
+    expect(fake.calls).toEqual([`steam: build of ${GAME} is "${NEWER}"`, `steam: build of ${OTHER} is "${NEWER}"`]);
+    expect(games[GAME]?.strCompatToolName).toBe(NEWER);
+    // The launch options and what the game goes back to stay as they were.
+    expect(games[GAME]?.strLaunchOptions).toBe(on);
+    expect(fake.enabled[1]).toEqual({ appId: OTHER, tool: "proton_experimental" });
+  });
+
+  it("leaves a game on the build its user chose, and one that is not on a build of FSR 4", async () => {
+    steam({ [GAME]: chosen(BUILD, on), [OTHER]: chosen("proton_experimental", on) });
+    fake.enabled = [
+      // The user had this very build before FSR 4 was switched on.
+      { appId: GAME, tool: BUILD },
+      { appId: OTHER, tool: null },
+    ];
+
+    expect(await settled(moveToNewest(state({ builds: [build(NEWER), build(BUILD)] })))).toBe(0);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("moves nothing until Steam knows the newer build", async () => {
+    steam({ [GAME]: chosen(BUILD, on) });
+    fake.enabled = [{ appId: GAME, tool: null }];
+
+    expect(await settled(moveToNewest(state({ builds: [build(NEWER, false), build(BUILD)] })))).toBe(0);
+    expect(await settled(moveToNewest(state({ builds: [build(NEWER, false)] })))).toBe(0);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("does not count a game Steam did not move", async () => {
+    const games = steam({ [GAME]: chosen(BUILD, on) }, "tool");
+    fake.enabled = [{ appId: GAME, tool: null }];
+
+    expect(await settled(moveToNewest(state({ builds: [build(NEWER), build(BUILD)] })))).toBe(0);
+    expect(games[GAME]?.strCompatToolName).toBe(BUILD);
   });
 });
 

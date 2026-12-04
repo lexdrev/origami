@@ -329,6 +329,13 @@ export const zh: Messages = {
       restartText: "Steam 只在启动时读取 Proton 版本列表。请重启 Steam 以识别新版本，大约需要半分钟。",
       restart: "重启 Steam",
       restartGame: "请先关闭游戏",
+      check: "检查新版本",
+      latest: (name) => `${name} 已是最新版本`,
+      newer: (name) => `${name} 已发布`,
+      updateText:
+        "ORIGAMI 会从 GitHub 下载它，并放在现有版本旁边。重启 Steam 后，开启 FSR 4 的游戏会改用新版本。",
+      spare: (name) => `不再需要 ${name}：没有游戏使用它。`,
+      remove: (name, size) => `删除 ${name} · ${size}`,
     },
     library: {
       title: "AMD 库",

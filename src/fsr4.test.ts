@@ -3,20 +3,23 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Fetch, ProtonBuild } from "./backend";
+import type { Fetch, ProtonBuild, ProtonRelease } from "./backend";
 import {
   buildNeed,
   buildTitle,
   fetchedPart,
   gameRow,
+  isNewer,
   hasFsr4,
   libraryFailure,
   megabyteCount,
   megabytes,
   readBuildRelease,
   readSetup,
+  spareBuilds,
   setsFsr4,
   unpackedSize,
+  waitingBuild,
   withFsr4,
   withoutFsr4,
   type GameSetup,
@@ -128,7 +131,16 @@ describe("a game's setup in Steam", () => {
 });
 
 describe("the build FSR 4 needs", () => {
-  const build = (name: string, seen: boolean): ProtonBuild => ({ name, title: name, seen });
+  const build = (name: string, seen: boolean, more: Partial<ProtonBuild> = {}): ProtonBuild => ({
+    name,
+    title: name,
+    seen,
+    own: false,
+    used: true,
+    size: 0,
+    ...more,
+  });
+  const release = (name: string): ProtonRelease => ({ name, url: "", size: 1, sha256: "" });
 
   it("is missing while no build picks the model", () => {
     expect(buildNeed([])).toEqual({ kind: "missing" });
@@ -137,6 +149,45 @@ describe("the build FSR 4 needs", () => {
   it("waits for Steam to restart while Steam has not seen it", () => {
     const fresh = build("GE-Proton11-17", false);
     expect(buildNeed([fresh])).toEqual({ kind: "restart", build: fresh });
+  });
+
+  it("has a newer one waiting for Steam while the games run an older one", () => {
+    const fresh = build("GE-Proton11-17-x86_64", false);
+    const old = build("GE-Proton11-16-x86_64", true);
+
+    expect(waitingBuild([fresh, old])).toBe(fresh);
+    // Steam knows the newest: nothing waits.
+    expect(waitingBuild([build("GE-Proton11-17-x86_64", true), old])).toBeNull();
+    // The first build ever is not an update: the screen asks for the restart above the games.
+    expect(waitingBuild([fresh])).toBeNull();
+    expect(waitingBuild([])).toBeNull();
+  });
+
+  it("is updated by a release newer than every GE-Proton here", () => {
+    const here = [build("GE-Proton11-16-x86_64", true), build("proton-cachyos", true)];
+
+    expect(isNewer(release("GE-Proton11-17"), here)).toBe(true);
+    expect(isNewer(release("GE-Proton12-1"), here)).toBe(true);
+    expect(isNewer(release("GE-Proton11-16"), here)).toBe(false);
+    expect(isNewer(release("GE-Proton10-34"), here)).toBe(false);
+    // Unpacked already, though Steam has not seen it yet.
+    expect(isNewer(release("GE-Proton11-17"), [build("GE-Proton11-17-x86_64", false), ...here])).toBe(false);
+    // The games run a build of another kind: there is no GE-Proton to update.
+    expect(isNewer(release("GE-Proton11-17"), [build("proton-cachyos", true)])).toBe(false);
+  });
+
+  it("leaves spare the older builds of ORIGAMI's own that no game runs", () => {
+    const newest = build("GE-Proton11-17-x86_64", true, { own: true, used: true });
+    const spare = build("GE-Proton11-16-x86_64", true, { own: true, used: false, size: 1_700_000_000 });
+    const theirs = build("GE-Proton11-15-custom", true, { own: false, used: false });
+    const busy = build("GE-Proton11-14-x86_64", true, { own: true, used: true });
+
+    expect(spareBuilds([newest, spare, theirs, busy])).toEqual([spare]);
+    // The build the games get is never spare, whoever runs it.
+    expect(spareBuilds([{ ...newest, used: false }])).toEqual([]);
+    // Until Steam knows the new build the games run the older one.
+    expect(spareBuilds([{ ...newest, seen: false }, spare])).toEqual([]);
+    expect(spareBuilds([])).toEqual([]);
   });
 
   it("is the newest one Steam knows", () => {

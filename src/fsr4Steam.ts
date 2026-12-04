@@ -89,6 +89,27 @@ export async function turnOff(appId: number, state: Fsr4State): Promise<void> {
   await backend.fsr4Disabled(appId);
 }
 
+/**
+ * Gives the newest build Steam knows to the games ORIGAMI had put on an older one: after an update of
+ * GE-Proton they would stay where they were. A game the user had put on its build themselves keeps
+ * it. Returns how many games moved.
+ */
+export async function moveToNewest(state: Fsr4State): Promise<number> {
+  const need = buildNeed(state.builds);
+  if (need.kind !== "ready") return 0;
+  const older = state.builds.slice(state.builds.indexOf(need.build) + 1).map((build) => build.name);
+  let moved = 0;
+  for (const { appId, tool: chosen } of state.enabled) {
+    const setup = await gameSetup(appId);
+    if (setup === null || !hasFsr4(setup.options, state.libraryPath)) continue;
+    if (!older.includes(setup.tool) || setup.tool === chosen) continue;
+    window.SteamClient.Apps.SpecifyCompatTool(appId, need.build.name);
+    const newest = (details: SetupDetails) => details.strCompatToolName === need.build.name;
+    if ((await appDetailsWhen(appId, newest, CHANGE_WAIT_MS)) !== null) moved += 1;
+  }
+  return moved;
+}
+
 /** Puts AMD's mark into the launch options of the games with FSR 4, or takes it out. */
 export async function setMark(state: Fsr4State, mark: boolean): Promise<void> {
   for (const { appId } of state.games ?? []) {
