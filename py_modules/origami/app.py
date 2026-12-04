@@ -16,6 +16,7 @@ from origami.blocks.buttons import ButtonsBlock
 from origami.blocks.cleanup import Cleaned, CleanupBlock, CleanupScan, Storage
 from origami.blocks.display import DisplayBlock
 from origami.blocks.fans import FansBlock
+from origami.blocks.fsr4 import Fsr4Block, Fsr4State
 from origami.blocks.gamepad import GamepadBlock
 from origami.blocks.overlay import OverlayBlock
 from origami.blocks.overlay import offered as overlay_offered
@@ -27,6 +28,7 @@ from origami.cpu import CpuRange, read_range
 from origami.decky_plugins import SHARPNESS_COMPANION, Conflicts, describe, read_conflicts
 from origami.device import Device, read_device
 from origami.fans import HoldFans, hold_fans
+from origami.fsr4_fetch import Release
 from origami.gyro import GyroState
 from origami.hid_bpf import HidBpfProgram
 from origami.inputplumber import PASTE, NoKeyboardError, press_keys
@@ -85,6 +87,8 @@ class Info:
     """ORIGAMI has its layer to sharpen the games with, and the user a home for its files."""
     cleanup: bool
     """Steam keeps its games in the user's home, where ORIGAMI can clean up after them."""
+    fsr4: bool
+    """The console has the graphics FSR 4's light model is for, and Steam its games here."""
     cpu: CpuRange | None = None
     """How fast the cores may run, for the caps of the boost; None where the driver tells no top."""
 
@@ -149,6 +153,7 @@ class Origami:
             companion=SHARPNESS_COMPANION,
         )
         self._cleanup = CleanupBlock(environment.root, home=environment.user_home)
+        self._fsr4 = Fsr4Block(context, home=environment.user_home, data=environment.data_dir)
 
     async def start(self) -> None:
         try:
@@ -167,6 +172,7 @@ class Origami:
                 overlay_menu=await asyncio.to_thread(overlay_offered, self._env.root),
                 sharpness=await asyncio.to_thread(self._sharpness.supported),
                 cleanup=await asyncio.to_thread(self._cleanup.supported),
+                fsr4=await asyncio.to_thread(self._fsr4.supported, device.board),
                 cpu=await asyncio.to_thread(read_range, self._env.root),
             )
             log.info("ORIGAMI %s started, board %s", self._env.version, device.board)
@@ -328,6 +334,36 @@ class Origami:
         await self._started()
         return await self._cleanup.clean(keys)
 
+    async def fsr4(self) -> Fsr4State:
+        """What FSR 4 has to work with here, and what it does in the games that run."""
+        await self._started()
+        return await self._fsr4.state()
+
+    async def scan_fsr4(self) -> Fsr4State:
+        """The same, after looking anew for the games that can run FSR 4 and for the builds."""
+        await self._started()
+        return await self._fsr4.scan()
+
+    async def fetch_fsr4_library(self) -> None:
+        """Start fetching AMD's library from AMD's server; the state tells how it goes."""
+        await self._started()
+        self._fsr4.fetch_library()
+
+    async def fetch_fsr4_build(self, release: Release) -> None:
+        """Start fetching a release of GE-Proton from GitHub and unpacking it."""
+        await self._started()
+        self._fsr4.fetch_build(release)
+
+    async def fsr4_enabled(self, app_id: int, tool: str | None) -> None:
+        """The frontend switched FSR 4 on in a game; `tool` is the build to give it back."""
+        await self._started()
+        self._fsr4.enabled(app_id, tool)
+
+    async def fsr4_disabled(self, app_id: int) -> None:
+        """The frontend switched FSR 4 off in a game and gave it its build back."""
+        await self._started()
+        await self._fsr4.disabled(app_id)
+
     async def set_game(self, app_id: int | None) -> None:
         """Steam runs this game now, or none: the power, the sound and the sharpness follow its
         own profiles."""
@@ -337,6 +373,7 @@ class Origami:
             await self._power.set_game(self._settings, app_id)
             await self._sound.set_game(self._settings, app_id)
             await self._sharpness.set_game(self._settings, app_id)
+        await self._fsr4.set_game(app_id)
 
     async def game_starting(self, app_id: int, launch_options: str | None = None) -> None:
         """Steam launches this game: the sharpness is ready before the game loads its layers.
@@ -450,6 +487,7 @@ class Origami:
         self._overlay.stop()
         self._sound.stop()
         self._sharpness.stop()
+        self._fsr4.stop()
         log.info("ORIGAMI stopped")
 
     async def _follow_settings(self) -> None:

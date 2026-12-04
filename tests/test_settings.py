@@ -289,6 +289,21 @@ def test_the_daily_update_check_takes_only_true_or_false() -> None:
         Settings().updated({"update_check": "yes"})
 
 
+def test_the_mark_of_fsr_4_is_off_until_switched_on_and_stays_through_a_restore(
+    tmp_path: Path,
+) -> None:
+    store = SettingsStore(tmp_path / "settings.json")
+    assert Settings().fsr4_mark is False
+
+    store.save(Settings().updated({"fsr4_mark": True}))
+
+    assert store.load() == Settings(fsr4_mark=True)
+    # The games that still have FSR 4 carry the mark in their launch options.
+    assert store.load().restored().fsr4_mark is True
+    with pytest.raises(ValueError, match="fsr4_mark"):
+        Settings().updated({"fsr4_mark": 1})
+
+
 def test_the_tdp_left_to_steam_by_restoring_stays_undecided_until_the_user_sets_it(
     tmp_path: Path,
 ) -> None:

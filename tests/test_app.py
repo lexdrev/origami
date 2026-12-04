@@ -2559,3 +2559,55 @@ def test_restoring_everything_and_uninstalling_take_the_cap_away(
         assert Change("power", "cpu_cap", None) not in await app.changes()
 
     asyncio.run(scenario())
+
+
+def test_fsr_4_is_offered_where_the_console_and_steam_have_what_it_needs(
+    ally_x: FakeRoot, tmp_path: Path
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        assert not (await app.info()).fsr4
+        app.stop()
+
+        steam = FakeSteam(ally_x.path / "home" / "user")
+        steam.install(1817070, "Spider-Man")
+        game = steam.folder / "steamapps" / "common" / "Spider-Man"
+        (game / "amd_fidelityfx_dx12.dll").write_bytes(b"MZ")
+        again = make_app(ally_x, tmp_path)
+        await again.start()
+        assert (await again.info()).fsr4
+
+        found = await again.scan_fsr4()
+        assert [(item.app_id, item.name) for item in found.games or ()] == [(1817070, "Spider-Man")]
+        assert found.library_path == str(tmp_path / "data" / "fsr4" / "amdxcffx64.dll")
+        again.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_games_with_fsr_4_stay_in_the_journal_until_the_frontend_switches_them_off(
+    ally_x: FakeRoot, tmp_path: Path
+) -> None:
+    FakeSteam(ally_x.path / "home" / "user")
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.fsr4_enabled(1817070, "GE-Proton11-11")
+        await app.set_game(1817070)
+        assert Change("fsr4", "1817070", "GE-Proton11-11") in await app.changes()
+
+        # Only Steam's interface can give a game its build and launch options back: the backend
+        # keeps the record through "restore everything" and through its own removal.
+        await app.restore_all()
+        assert await app.changes() == [Change("fsr4", "1817070", "GE-Proton11-11")]
+        assert [item.app_id for item in (await app.fsr4()).enabled] == [1817070]
+        app.stop()
+        app.uninstall()
+        assert await app.changes() == [Change("fsr4", "1817070", "GE-Proton11-11")]
+
+        await app.fsr4_disabled(1817070)
+        assert await app.changes() == []
+
+    asyncio.run(scenario())

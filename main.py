@@ -9,6 +9,7 @@ from typing import TypeIs, cast
 import decky
 
 from origami.app import Environment, Origami
+from origami.fsr4_fetch import Release
 from origami.jsonio import JsonValue
 from origami.lighting import Lighting
 from origami.wire import from_wire, to_wire
@@ -117,6 +118,30 @@ class Plugin:
         ):
             raise TypeError("The items to clean up are a list of their keys")
         return to_wire(await self._app.clean_up(cast("list[str]", keys)))
+
+    async def get_fsr4(self) -> JsonValue:
+        return to_wire(await self._app.fsr4())
+
+    async def scan_fsr4(self) -> JsonValue:
+        return to_wire(await self._app.scan_fsr4())
+
+    async def fetch_fsr4_library(self) -> None:
+        await self._app.fetch_fsr4_library()
+
+    async def fetch_fsr4_build(self, release: object) -> None:
+        await self._app.fetch_fsr4_build(Release.from_json(release))
+
+    async def fsr4_enabled(self, app_id: object, tool: object = None) -> None:
+        if not _app_id(app_id):
+            raise TypeError("The game is a Steam app id")
+        if tool is not None and not isinstance(tool, str):
+            raise TypeError("A Proton build is its name or none")
+        await self._app.fsr4_enabled(app_id, tool)
+
+    async def fsr4_disabled(self, app_id: object) -> None:
+        if not _app_id(app_id):
+            raise TypeError("The game is a Steam app id")
+        await self._app.fsr4_disabled(app_id)
 
     async def get_changes(self) -> JsonValue:
         return to_wire(await self._app.changes())

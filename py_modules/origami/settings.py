@@ -97,6 +97,8 @@ class Settings:
     """Sharpening of the games' picture; None until switched on: the games as they draw."""
     game_sharpness: tuple[GameSharpness, ...] = ()
     """Games with a sharpness of their own, one profile each."""
+    fsr4_mark: bool = False
+    """The games with FSR 4 show AMD's mark, which names the upscaler that works."""
 
     def power_for(self, game: int | None) -> Power:
         """The power a game runs with: its own profile while that is active, else the general."""
@@ -128,7 +130,8 @@ class Settings:
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
         manages it, without their CPU boost and its frequency cap: the CPU is the system's
         again. The games' sounds and sharpness stay too, but waiting: none of them applies until
-        its game's switch goes on again.
+        its game's switch goes on again. The mark of FSR 4 stays as it is: the launch options of
+        the games that still have FSR 4 carry it.
         """
         return Settings(
             language=self.language,
@@ -145,6 +148,7 @@ class Settings:
             ),
             game_sound=tuple(replace(profile, active=False) for profile in self.game_sound),
             game_sharpness=tuple(replace(profile, active=False) for profile in self.game_sharpness),
+            fsr4_mark=self.fsr4_mark,
         )
 
     def updated(self, changes: Mapping[str, object]) -> Settings:
@@ -154,7 +158,7 @@ class Settings:
             match key:
                 case "language":
                     parsed[key] = Language(value)
-                case "qam_tab" | "battery_high_tdp" | "update_check":
+                case "qam_tab" | "battery_high_tdp" | "update_check" | "fsr4_mark":
                     parsed[key] = expect_bool(key, value)
                 case "qam_assist" | "gyro_fix" | "clock_fix" | "overlay_fix" | "manage_tdp":
                     parsed[key] = None if value is None else expect_bool(key, value)
@@ -206,6 +210,7 @@ class Settings:
             "game_sound": [profile.to_json() for profile in self.game_sound],
             "sharpness": None if self.sharpness is None else self.sharpness.to_json(),
             "game_sharpness": [profile.to_json() for profile in self.game_sharpness],
+            "fsr4_mark": self.fsr4_mark,
         }
 
 
