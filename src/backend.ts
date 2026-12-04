@@ -62,6 +62,8 @@ export interface Info {
   sharpness: boolean;
   /** Steam keeps its games in the user's home, where ORIGAMI can clean up after them. */
   cleanup: boolean;
+  /** The console has the graphics FSR 4's light model is for, and Steam its games here. */
+  fsr4: boolean;
   /** How fast the cores may run; null where the driver does not tell the top the boost gives. */
   cpu: CpuRange | null;
 }
@@ -344,6 +346,70 @@ export interface Settings {
   /** Null until the user switches it on; the games show as they draw until then. */
   sharpness: Sharpness | null;
   gameSharpness: GameSharpness[];
+  /** The games with FSR 4 show AMD's mark, which names the upscaler that works. */
+  fsr4Mark: boolean;
+}
+
+/** An installed game that can run FSR 4 (origami.fsr4.Game). */
+export interface Fsr4Game {
+  appId: number;
+  name: string;
+  /** The game's folder holds an anti-cheat. */
+  anticheat: boolean;
+}
+
+/** A Proton build that can pick FSR 4's model (origami.blocks.fsr4.ProtonBuild). */
+export interface ProtonBuild {
+  /** The name Steam knows the build by. */
+  name: string;
+  title: string;
+  /** Steam started after the build appeared, so it has it in its list. */
+  seen: boolean;
+}
+
+/** What FSR 4 does in a running game (origami.fsr4.Run). */
+export type Fsr4Run = "absent" | "ready" | "works";
+
+export type FetchFailure = "server" | "damaged" | "space" | "build";
+
+/** How fetching a file stands (origami.blocks.fsr4.Fetch). */
+export interface Fetch {
+  step: "idle" | "loading" | "unpacking" | "failed";
+  /** Bytes that have come, and bytes to come in all. */
+  came: number;
+  size: number;
+  failure: FetchFailure | null;
+}
+
+/** A release of GE-Proton, as GitHub tells of it (origami.fsr4_fetch.Release). */
+export interface ProtonRelease {
+  /** The release's tag, such as "GE-Proton11-16". */
+  name: string;
+  url: string;
+  /** Bytes of the archive. */
+  size: number;
+  sha256: string;
+}
+
+/** What the FSR 4 screen shows (origami.blocks.fsr4.Fsr4State). */
+export interface Fsr4State {
+  /** The installed games that can run FSR 4; null until they are looked for. */
+  games: Fsr4Game[] | null;
+  /** The Proton builds that can pick the model, the newest first. */
+  builds: ProtonBuild[];
+  /** AMD's library is on the disk. */
+  library: boolean;
+  /** Where it lies, for the games' launch options. */
+  libraryPath: string;
+  /** Bytes it takes on the disk. */
+  librarySize: number;
+  /** The games ORIGAMI switched FSR 4 on in, each with the Proton build the user had chosen for it. */
+  enabled: { appId: number; tool: string | null }[];
+  running: { appId: number; run: Fsr4Run }[];
+  /** The games FSR 4 worked in when they last ran. */
+  worked: number[];
+  libraryFetch: Fetch;
+  buildFetch: Fetch;
 }
 
 /** The disk the user's home is on (origami.blocks.cleanup.Storage), in bytes. */
@@ -453,5 +519,11 @@ export const backend = {
   getStorage: callable<[], Storage>("get_storage"),
   scanCleanup: callable<[], CleanupScan>("scan_cleanup"),
   cleanUp: callable<[keys: string[]], Cleaned>("clean_up"),
+  getFsr4: callable<[], Fsr4State>("get_fsr4"),
+  scanFsr4: callable<[], Fsr4State>("scan_fsr4"),
+  fetchFsr4Library: callable("fetch_fsr4_library"),
+  fetchFsr4Build: callable<[release: ProtonRelease]>("fetch_fsr4_build"),
+  fsr4Enabled: callable<[appId: number, tool: string | null]>("fsr4_enabled"),
+  fsr4Disabled: callable<[appId: number]>("fsr4_disabled"),
   setSteamTdpLimit: callable<[on: boolean]>("set_steam_tdp_limit"),
 };

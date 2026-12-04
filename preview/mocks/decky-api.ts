@@ -9,6 +9,9 @@ import type {
   CleanupScan,
   Change,
   Conflicts,
+  Fetch,
+  Fsr4Game,
+  Fsr4State,
   HeldPower,
   HoldFans,
   Info,
@@ -72,6 +75,7 @@ const info: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  fsr4: true,
   // The Z2 Extreme of the Ally X: 2.0 GHz without the boost, up to 5.1 GHz with it.
   cpu: { nominalMhz: 2000, topMhz: 5091 },
 };
@@ -93,6 +97,8 @@ if (query.has("nocpu")) info.cpu = null;
 if (query.has("nosharpness")) info.sharpness = false;
 // "?nocleanup" is a home without Steam's folders: the Service screen has no Cleanup row.
 if (query.has("nocleanup")) info.cleanup = false;
+// "?nofsr4" is a console FSR 4 is not offered on: the Service screen has no row for it.
+if (query.has("nofsr4")) info.fsr4 = false;
 
 let settings: Settings = {
   language: "auto",
@@ -149,6 +155,7 @@ let settings: Settings = {
     },
     { appId: 1091500, name: "Cyberpunk 2077", sharpness: { enabled: false, strength: 40 }, active: true },
   ],
+  fsr4Mark: false,
 };
 // Steam's value, as gamescope shows it on the console while nothing else sets it.
 const STEAM_SATURATION = 100;
@@ -195,7 +202,8 @@ function restoreAll(): Settings {
     sharpness: null,
     gameSharpness: settings.gameSharpness.map((game) => ({ ...game, active: false })),
   };
-  changes.splice(0);
+  // The games with FSR 4 are switched off by the frontend, through Steam, before this.
+  changes.splice(0, changes.length, ...changes.filter((change) => change.module === "fsr4"));
   return settings;
 }
 
@@ -273,8 +281,124 @@ const routes: Record<string, (...args: never[]) => unknown> = {
   get_storage: () => STORAGE,
   scan_cleanup: scanCleanup,
   clean_up: cleanUp,
+  get_fsr4: fsr4State,
+  scan_fsr4: fsr4State,
+  fetch_fsr4_library: () => {
+    fsr4.libraryFailed = false;
+    fsr4.libraryStarted = Date.now();
+  },
+  fetch_fsr4_build: () => {
+    fsr4.buildFailed = false;
+    fsr4.buildStarted = Date.now();
+  },
+  fsr4_enabled: fsr4Enabled,
+  fsr4_disabled: fsr4Disabled,
   set_steam_tdp_limit: () => undefined,
 };
+
+// FSR 4 on the stand. "?fsr4=nobuild" has no GE-Proton that picks the model, "?fsr4=restart" one
+// Steam has not seen yet, "?fsr4=nolibrary" no library of AMD's, "?fsr4=nothing" neither of the two,
+// "?fsr4=off" all it needs and no game with it, "?fsr4=nogames" no game that fits. With "?game",
+// "?fsr4=works" and "?fsr4=other" are the running game with FSR 4 at work and with another upscaler
+// picked in it. "?fsr4fail" makes the downloads fail, and GitHub silent about the latest GE-Proton.
+// "?nofsr4" is a console FSR 4 is not offered on.
+export const FSR4_LIBRARY = "/home/deck/homebrew/data/Origami/fsr4/amdxcffx64.dll";
+export const FSR4_BUILD = "GE-Proton11-16-x86_64";
+/** The game the stand runs with "?game" (mocks/decky-ui.tsx) comes first: FSR 4 is on in it. */
+export const FSR4_GAMES: Fsr4Game[] = [
+  { appId: 1920490, name: "The Outer Worlds: Spacer's Choice Edition", anticheat: false },
+  { appId: 1817070, name: "Marvel's Spider-Man Remastered", anticheat: false },
+  { appId: 2420110, name: "Horizon Forbidden West", anticheat: false },
+  { appId: 2073850, name: "THE FINALS", anticheat: true },
+  { appId: 1091500, name: "Cyberpunk 2077", anticheat: false },
+];
+const FSR4_RUNNING = 1920490;
+const fsr4Query = query.get("fsr4");
+const fsr4Fails = query.has("fsr4fail");
+/** Whether the stand starts with FSR 4 on in its first game: it has all it needs for that. */
+export const fsr4On = fsr4Query === null || fsr4Query === "works" || fsr4Query === "other";
+const LIBRARY_PIECE = 44_843_008;
+const BUILD_ARCHIVE = 598_727_793;
+const LOAD_MS = 5000;
+const UNPACK_MS = 2500;
+const fsr4 = {
+  builds:
+    fsr4Query === "nobuild" || fsr4Query === "nothing"
+      ? []
+      : [{ name: FSR4_BUILD, title: FSR4_BUILD, seen: fsr4Query !== "restart" }],
+  library: fsr4Query !== "nolibrary" && fsr4Query !== "nothing",
+  enabled: fsr4On ? [{ appId: FSR4_RUNNING, tool: null as string | null }] : [],
+  libraryStarted: null as number | null,
+  libraryFailed: false,
+  buildStarted: null as number | null,
+  buildFailed: false,
+};
+if (fsr4On) changes.push({ module: "fsr4", key: String(FSR4_RUNNING), original: null });
+
+/** Steam on the stand has started anew: it knows every build that is there. */
+export function steamRestarted(): void {
+  fsr4.builds = fsr4.builds.map((build) => ({ ...build, seen: true }));
+}
+
+// A download moves with the clock: the library comes in five seconds, a build in five and unpacks
+// in two and a half more.
+function libraryFetch(now: number): Fetch {
+  if (fsr4.libraryStarted !== null) {
+    const part = (now - fsr4.libraryStarted) / LOAD_MS;
+    const came = Math.round(part * LIBRARY_PIECE);
+    if (part < 1) return { step: "loading", came, size: LIBRARY_PIECE, failure: null };
+    fsr4.libraryStarted = null;
+    fsr4.library = !fsr4Fails;
+    fsr4.libraryFailed = fsr4Fails;
+  }
+  const failed = fsr4.libraryFailed;
+  return { step: failed ? "failed" : "idle", came: 0, size: LIBRARY_PIECE, failure: failed ? "server" : null };
+}
+
+function buildFetch(now: number): Fetch {
+  if (fsr4.buildStarted !== null) {
+    const passed = now - fsr4.buildStarted;
+    const came = Math.round((passed / LOAD_MS) * BUILD_ARCHIVE);
+    if (passed < LOAD_MS) return { step: "loading", came, size: BUILD_ARCHIVE, failure: null };
+    if (!fsr4Fails && passed < LOAD_MS + UNPACK_MS) {
+      return { step: "unpacking", came: BUILD_ARCHIVE, size: BUILD_ARCHIVE, failure: null };
+    }
+    fsr4.buildStarted = null;
+    fsr4.buildFailed = fsr4Fails;
+    if (!fsr4Fails) fsr4.builds = [{ name: FSR4_BUILD, title: FSR4_BUILD, seen: false }];
+  }
+  if (fsr4.buildFailed) return { step: "failed", came: 0, size: BUILD_ARCHIVE, failure: "server" };
+  return { step: "idle", came: 0, size: 0, failure: null };
+}
+
+function fsr4State(): Fsr4State {
+  const now = Date.now();
+  const fetches = { libraryFetch: libraryFetch(now), buildFetch: buildFetch(now) };
+  const run = fsr4Query === "works" ? "works" : fsr4Query === "other" ? "ready" : "absent";
+  return {
+    games: fsr4Query === "nogames" ? [] : FSR4_GAMES,
+    builds: fsr4.builds,
+    library: fsr4.library,
+    libraryPath: FSR4_LIBRARY,
+    librarySize: 85_684_104,
+    enabled: fsr4.enabled,
+    running: query.has("game") ? [{ appId: FSR4_RUNNING, run }] : [],
+    worked: fsr4Query === null ? [FSR4_RUNNING] : [],
+    ...fetches,
+  };
+}
+
+function fsr4Enabled(appId: number, tool: string | null): void {
+  if (fsr4.enabled.some((game) => game.appId === appId)) return;
+  fsr4.enabled = [...fsr4.enabled, { appId, tool }];
+  changes.push({ module: "fsr4", key: String(appId), original: tool });
+}
+
+function fsr4Disabled(appId: number): void {
+  fsr4.enabled = fsr4.enabled.filter((game) => game.appId !== appId);
+  const entry = changes.findIndex((change) => change.module === "fsr4" && change.key === String(appId));
+  if (entry >= 0) changes.splice(entry, 1);
+}
 
 const GB = 2 ** 30;
 const STORAGE = { free: 191.4 * GB, total: 698 * GB };

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Focusable, Navigation } from "@decky/ui";
+import { Focusable } from "@decky/ui";
 import { useEffect } from "react";
 
 import { LANGUAGE_NAMES, useMessages, type Messages } from "../i18n";
@@ -24,16 +24,11 @@ import {
   updateState,
   type UpdateState,
 } from "../updates";
+import { openPage } from "../webPage";
 import { LoadFailed } from "./LoadFailed";
 
 const REPOSITORY = "github.com/lexdrev/origami";
 const LICENSE = "GPL-3.0";
-
-/** Opens a page in Steam's browser, which shows over the closed side menus. */
-function openPage(url: string) {
-  Navigation.NavigateToExternalWeb(url);
-  Navigation.CloseSideMenus();
-}
 
 export function SettingsScreen() {
   const t = useMessages();

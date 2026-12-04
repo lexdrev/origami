@@ -6,11 +6,15 @@ import { useEffect, useState } from "react";
 import { useMessages } from "../i18n";
 import { back } from "../navigation";
 import { changes, info, refreshChanges, restoreAll } from "../state";
+import { steamName } from "../steamApps";
 import { useStore } from "../store";
 import { Alert, FactList, Header, List, Notice, Screen, SectionLabel } from "../ui/blocks";
 import { AskInPlace } from "../ui/ask";
 import { CheckIcon } from "../ui/icons";
 import { systemFacts } from "./system";
+
+/** The journal's module of the games with FSR 4 (origami.blocks.fsr4.JOURNAL). */
+const FSR4 = "fsr4";
 
 export function ChangesScreen() {
   const t = useMessages();
@@ -38,8 +42,11 @@ export function ChangesScreen() {
           ) : (
             <>
               <List
-                items={journal.value.map(
-                  ({ module, key }) => t.changes.labels[`${module}.${key}`] ?? `${module} · ${key}`,
+                items={journal.value.map(({ module, key }) =>
+                  // A game with FSR 4 is in the journal by its Steam app id.
+                  module === FSR4
+                    ? t.changes.fsr4(steamName(Number(key)) ?? t.cleanup.unknownGame(Number(key)))
+                    : (t.changes.labels[`${module}.${key}`] ?? `${module} · ${key}`),
                 )}
               />
               <RestoreAll

@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "../src/App";
 import { watchBackendStart } from "../src/backendStart";
 import { recordFanHistory } from "../src/fanHistory";
+import { LATEST_BUILD, withFsr4 } from "../src/fsr4";
 import { watchRunningGame } from "../src/games";
 import { I18nProvider, LANGUAGES, messagesFor, type Language } from "../src/i18n";
 import { readNotices } from "../src/notices";
@@ -14,6 +15,7 @@ import { ArmouryCrateScreen } from "../src/screens/ArmouryCrateScreen";
 import { ChangesScreen } from "../src/screens/ChangesScreen";
 import { CleanupScreen } from "../src/screens/CleanupScreen";
 import { DisplayScreen } from "../src/screens/DisplayScreen";
+import { Fsr4Screen } from "../src/screens/Fsr4Screen";
 import { GamepadScreen } from "../src/screens/GamepadScreen";
 import { LanguageScreen } from "../src/screens/LanguageScreen";
 import { MainScreen } from "../src/screens/MainScreen";
@@ -27,6 +29,7 @@ import { takenNotice } from "../src/sharpness";
 import { loadAll } from "../src/state";
 import { quickAccessColumn } from "../src/tabPosition";
 import { styles } from "../src/ui/styles";
+import { FSR4_BUILD, FSR4_GAMES, FSR4_LIBRARY, fsr4On, steamRestarted } from "./mocks/decky-api";
 
 // Steam reports its interface language through SteamClient; the stand pretends to be Russian unless
 // "?lang=english" says otherwise. Interface sounds go through Steam; the stand stays silent. Decky
@@ -37,22 +40,83 @@ const NAMES: Record<number, string | undefined> = {
   617290: "Remnant: From the Ashes",
   1172710: "Dune: Awakening",
   292030: "The Witcher 3: Wild Hunt",
+  ...Object.fromEntries(FSR4_GAMES.map((game) => [game.appId, game.name])),
 };
 const CLOUD: Record<number, boolean | undefined> = { 617290: true, 292030: false };
+
+/** What the stand's Steam has of the games FSR 4 fits: their launch options and Proton builds. */
+interface Setup {
+  strLaunchOptions: string;
+  strCompatToolName: string;
+  strCompatToolDisplayName: string;
+  nCompatToolPriority: number;
+}
+const STEAMS_OWN: Omit<Setup, "strLaunchOptions"> = {
+  strCompatToolName: "proton_11",
+  strCompatToolDisplayName: "Proton 11.0-3",
+  nCompatToolPriority: 85,
+};
+const setups = new Map<number, Setup>(FSR4_GAMES.map((game) => [game.appId, { strLaunchOptions: "", ...STEAMS_OWN }]));
+const [first, , , , owned] = FSR4_GAMES;
+// The last game's launch options set FSR 4 themselves; in the first one ORIGAMI switched it on.
+if (owned !== undefined) {
+  setups.set(owned.appId, { strLaunchOptions: "PROTON_FSR4_UPGRADE=1 %command%", ...STEAMS_OWN });
+}
+if (first !== undefined && fsr4On) {
+  setups.set(first.appId, {
+    strLaunchOptions: withFsr4("", FSR4_LIBRARY, false),
+    strCompatToolName: FSR4_BUILD,
+    strCompatToolDisplayName: FSR4_BUILD,
+    nCompatToolPriority: 250,
+  });
+}
+const watchers = new Map<number, Set<(details: object) => void>>();
+function change(appId: number, changed: Partial<Setup>) {
+  const setup = setups.get(appId);
+  if (setup === undefined) return;
+  const next = { ...setup, ...changed };
+  setups.set(appId, next);
+  setTimeout(() => {
+    watchers.get(appId)?.forEach((tell) => {
+      tell(next);
+    });
+  }, 50);
+}
+
 Object.assign(window, {
   SteamClient: {
     Settings: { GetCurrentLanguage: () => Promise.resolve(params.get("lang") ?? "russian") },
+    // Steam's interface comes back by itself; on the stand it only learns of the new builds.
+    User: { StartRestart: steamRestarted },
     Apps: {
       RegisterForGameActionStart: () => ({ unregister: () => undefined }),
-      // Steam tells of the cloud of two of the stand's removed games; of the others it says nothing.
+      // Steam tells of the cloud of two of the stand's removed games, and of the launch options and
+      // the Proton builds of the games FSR 4 fits; of the others it says nothing.
       RegisterForAppDetails: (appId: number, tell: (details: object) => void) => {
         const cloud = CLOUD[appId];
         if (cloud !== undefined) {
           setTimeout(() => {
-            tell({ strLaunchOptions: "", bCloudAvailable: cloud, bCloudEnabledForApp: cloud, bCloudEnabledForAccount: true });
+            const saves = { bCloudAvailable: cloud, bCloudEnabledForApp: cloud, bCloudEnabledForAccount: true };
+            tell({ strLaunchOptions: "", ...saves });
           }, 50);
         }
-        return { unregister: () => undefined };
+        const setup = setups.get(appId);
+        if (setup === undefined) return { unregister: () => undefined };
+        const told = watchers.get(appId) ?? new Set();
+        watchers.set(appId, told.add(tell));
+        setTimeout(() => {
+          const now = setups.get(appId);
+          if (now !== undefined && told.has(tell)) tell(now);
+        }, 50);
+        return { unregister: () => told.delete(tell) };
+      },
+      SetAppLaunchOptions: (appId: number, options: string) => {
+        change(appId, { strLaunchOptions: options });
+      },
+      // An empty name gives the choice back to Steam.
+      SpecifyCompatTool: (appId: number, name: string) => {
+        const chosen = { strCompatToolName: name, strCompatToolDisplayName: name, nCompatToolPriority: 250 };
+        change(appId, name === "" ? STEAMS_OWN : chosen);
       },
     },
   },
@@ -63,21 +127,44 @@ Object.assign(window, {
   DeckyBackend: { call: () => Promise.resolve({ current: params.get("decky") ?? "v3.3.1" }) },
 });
 // "?release=1.2.0" stands for the latest release on GitHub and "?release=none" for no answer; without
-// it, "Check for updates" asks GitHub itself.
+// it, "Check for updates" asks GitHub itself. GE-Proton's latest release is always the stand's own:
+// 11-16, or no answer with "?fsr4fail".
 const release = params.get("release");
-if (release !== null) {
-  const page = `https://github.com/lexdrev/origami/releases/tag/v${release}`;
-  window.fetch = () =>
-    release === "none"
+const askGitHub = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  const address = input instanceof Request ? input.url : String(input);
+  if (address === LATEST_BUILD) {
+    const archive = `${FSR4_BUILD}.tar.gz`;
+    const sums = archive.replace(".tar.gz", ".sha512sum");
+    const arm = archive.replace("x86_64", "aarch64");
+    const digest = `sha256:${"0".repeat(64)}`;
+    const page = "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-16";
+    return params.has("fsr4fail")
       ? Promise.reject(new TypeError("Failed to fetch"))
       : Promise.resolve(
           Response.json({
-            tag_name: `v${release}`,
-            html_url: page,
-            assets: [{ name: "ORIGAMI.zip", browser_download_url: `${page}/ORIGAMI.zip`, digest: `sha256:${"0".repeat(64)}` }],
+            tag_name: "GE-Proton11-16",
+            assets: [
+              // As GitHub lists them: the archive for ARM comes first.
+              { name: arm, browser_download_url: `${page}/${arm}`, size: 682_489_250, digest },
+              { name: sums, browser_download_url: `${page}/${sums}`, size: 163, digest: null },
+              { name: archive, browser_download_url: `${page}/${archive}`, size: 598_727_793, digest },
+            ],
           }),
         );
-}
+  }
+  if (release === null) return askGitHub(input, init);
+  const page = `https://github.com/lexdrev/origami/releases/tag/v${release}`;
+  return release === "none"
+    ? Promise.reject(new TypeError("Failed to fetch"))
+    : Promise.resolve(
+        Response.json({
+          tag_name: `v${release}`,
+          html_url: page,
+          assets: [{ name: "ORIGAMI.zip", browser_download_url: `${page}/ORIGAMI.zip`, digest: `sha256:${"0".repeat(64)}` }],
+        }),
+      );
+};
 
 // "?sharpread" is the Service screen's notice read before: with "?sharpblocked" or "?sharplaunch"
 // the Service tile counts nothing.
@@ -181,6 +268,16 @@ function Stand() {
         <Frame title="Cleanup · EN">
           <Static language="en">
             <CleanupScreen />
+          </Static>
+        </Frame>
+        <Frame title="FSR 4 · RU">
+          <Static language="ru">
+            <Fsr4Screen />
+          </Static>
+        </Frame>
+        <Frame title="FSR 4 · EN">
+          <Static language="en">
+            <Fsr4Screen />
           </Static>
         </Frame>
         <Frame title="Armoury Crate · RU">

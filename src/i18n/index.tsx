@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type {
   ButtonAction,
   CleanupKind,
+  FetchFailure,
   LanguageSetting,
   LightMode,
   LightSpeed,
@@ -15,6 +16,7 @@ import type {
   Triggers,
 } from "../backend";
 import type { FanPreset, HoldState } from "../fans";
+import type { GameStatus } from "../fsr4";
 import type { LightLevel, PaletteColour } from "../lighting";
 import type { TriggerPattern } from "../triggers";
 import type { TdpPreset } from "../power";
@@ -351,9 +353,75 @@ export interface Messages {
     launchText(game: string): string;
     /** Under that: a frame generation plugin in whose games ORIGAMI's sharpness does work. */
     companionText(plugin: string): string;
+    /** The row that opens the FSR 4 screen: how many games have it, or what it does in the running one. */
+    fsr4: string;
+    /** The words before and after the number of games, which the row shows in the accent colour. */
+    fsr4On(count: number): readonly [string, string];
+    fsr4Works: string;
+    fsr4Off: string;
     /** The row that opens the Cleanup screen. */
     cleanup: string;
     cleanupSub: string;
+  };
+  fsr4: {
+    title: string;
+    subtitle: string;
+    /** What FSR 4 gives, and so which mode to pick in the game. */
+    intro: string;
+    searching: string;
+    /** The card of GE-Proton while no build here picks the model. */
+    build: {
+      title: string;
+      /** Under the title: GitHub is asked for the latest release, did not answer, or told of it. */
+      asking: string;
+      unknown: string;
+      missing: string;
+      /** `came` is megabytes without their unit, `size` has it. */
+      loading(came: string, size: string): string;
+      unpacking: string;
+      failed: Record<FetchFailure, string>;
+      text: string;
+      disk(size: string): string;
+      fetch(name: string, size: string): string;
+      again(size: string): string;
+      ask: string;
+      /** A build is unpacked, and Steam has to start anew to learn of it. */
+      installed(name: string): string;
+      restartText: string;
+      restart: string;
+      restartGame: string;
+    };
+    /** The card of AMD's library while it is not on the disk, and its line once it is. */
+    library: {
+      title: string;
+      missing: string;
+      loading(came: string, size: string): string;
+      failed: Record<"server" | "damaged", string>;
+      text: string;
+      disk(size: string): string;
+      fetch(size: string): string;
+      again(size: string): string;
+      ready: string;
+    };
+    games: string;
+    gamesHint: string;
+    /** Which games fit, and the row that opens AMD's list of them in Steam's browser. */
+    gamesWhich: string;
+    amdPage: string;
+    amdPageSub: string;
+    noGames: string;
+    /** Under a game's name; `tool` is the game's Proton build as Steam shows it, or nothing. */
+    status: Record<Exclude<GameStatus, "off" | "starts">, string> & {
+      off(tool: string): string;
+      starts(tool: string): string;
+    };
+    otherNote: string;
+    ownedNote: string;
+    anticheat: string;
+    /** AMD's mark, a check apart from the games. */
+    check: string;
+    mark: string;
+    markNote: string;
   };
   cleanup: {
     title: string;
@@ -552,6 +620,8 @@ export interface Messages {
     restored: string;
     /** Labels of journal entries by "module.key". */
     labels: Partial<Record<string, string>>;
+    /** A game with FSR 4, by its name. */
+    fsr4(game: string): string;
     restore: string;
     /** The question in place of the button, with what it does and what it brings back. */
     restoreAsk: string;

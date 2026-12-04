@@ -5,6 +5,7 @@ import {
   backend,
   type Change,
   type Conflicts,
+  type Fsr4State,
   type GyroState,
   type HeldPower,
   type Info,
@@ -17,6 +18,7 @@ import {
   type Telemetry,
   type TriggerState,
 } from "./backend";
+import { turnOffEverywhere } from "./fsr4Steam";
 import { messagesFor, resolveLanguage, type Language, type Messages } from "./i18n";
 import { DEFAULT_LIGHTING } from "./lighting";
 import { readSteamLanguage } from "./steam";
@@ -34,6 +36,7 @@ export const soundState = createStore<Loadable<SoundState>>({ status: "loading" 
 export const sharpnessState = createStore<Loadable<SharpnessState>>({ status: "loading" });
 export const storage = createStore<Loadable<Storage>>({ status: "loading" });
 export const cleanupScan = createStore<Loadable<CleanupScan>>({ status: "loading" });
+export const fsr4State = createStore<Loadable<Fsr4State>>({ status: "loading" });
 export const steamLanguage = createStore<Language>("en");
 /** The last failed action, shown until the next one succeeds. */
 export const actionError = createStore<string | null>(null);
@@ -119,6 +122,29 @@ export function refreshCleanup(): Promise<void> {
   return load(cleanupScan, backend.scanCleanup);
 }
 
+/**
+ * What FSR 4 has to work with and what it does in the games that run. The games are looked for when
+ * the screen opens (scanFsr4), which takes a while: an answer that came without them keeps the list
+ * shown.
+ */
+export async function refreshFsr4(): Promise<void> {
+  try {
+    const value = await backend.getFsr4();
+    const shown = fsr4State.get();
+    // The look for the games failed: its error stays until the next look.
+    if (value.games === null && shown.status === "failed") return;
+    const games = value.games ?? (shown.status === "ready" ? shown.value.games : null);
+    fsr4State.set({ status: "ready", value: { ...value, games } });
+  } catch (error) {
+    fsr4State.set({ status: "failed", error: errorMessage(error) });
+  }
+}
+
+/** Looks anew for the games that can run FSR 4 and for the Proton builds. */
+export function scanFsr4(): Promise<void> {
+  return load(fsr4State, backend.scanFsr4);
+}
+
 /** What ORIGAMI changed follows every setting, so this is read when a screen showing it opens. */
 export function refreshChanges(): Promise<void> {
   return load(changes, backend.getChanges);
@@ -149,9 +175,15 @@ async function act(action: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
-/** Gives the system back as it was before ORIGAMI and unsets its fixes; the plugin stays. */
+/**
+ * Gives the system back as it was before ORIGAMI and unsets its fixes; the plugin stays. The games
+ * with FSR 4 go first: their Proton builds and launch options are Steam's, which the backend
+ * cannot reach.
+ */
 export function restoreAll(): Promise<boolean> {
   return act(async () => {
+    const plugin = info.get();
+    if (plugin.status === "ready" && plugin.value.fsr4) await turnOffEverywhere();
     settings.set({ status: "ready", value: await backend.restoreAll() });
     await Promise.all([refreshChanges(), refreshGyro(), refreshHeldPower(), refreshSound(), refreshSharpness()]);
   });

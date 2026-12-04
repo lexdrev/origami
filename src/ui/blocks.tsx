@@ -118,6 +118,8 @@ interface CardProps {
   problem?: boolean;
   /** The subtitle offers a step the user may take, such as an update: amber, not a problem. */
   offer?: boolean;
+  /** The subtitle tells of something that did not work, such as a download: red text alone. */
+  failed?: boolean;
   aside?: ReactNode;
   /** A switch in the head; while it is off the card is only its head, as every feature with one. */
   toggle?: CardSwitch;
@@ -125,9 +127,9 @@ interface CardProps {
 }
 
 export function Card(props: CardProps) {
-  const { title, badge, subtitle, problem = false, offer = false, aside, toggle, children } = props;
+  const { title, badge, subtitle, problem = false, offer = false, failed = false, aside, toggle, children } = props;
   const titles = title && (
-    <CardTitles title={title} badge={badge} subtitle={subtitle} problem={problem} offer={offer} />
+    <CardTitles title={title} badge={badge} subtitle={subtitle} problem={problem} offer={offer} failed={failed} />
   );
   return (
     <section className={problem ? "og-card og-card--problem" : "og-card"}>
@@ -185,10 +187,14 @@ interface CardTitlesProps {
   problem?: boolean;
   /** The subtitle offers a step the user may take: amber. */
   offer?: boolean;
+  /** The subtitle tells of something that did not work: red. */
+  failed?: boolean;
 }
 
 /** A card's title and subtitle; a card without a head places them itself, as the TDP card beside its dial. */
-export function CardTitles({ title, badge, subtitle, problem = false, offer = false }: CardTitlesProps) {
+export function CardTitles(props: CardTitlesProps) {
+  const { title, badge, subtitle, problem = false, offer = false, failed = false } = props;
+  const tone = failed ? " og-card__subtitle--failed" : offer ? " og-card__subtitle--offer" : "";
   return (
     <span className="og-card__titles">
       <span className="og-card__title">
@@ -196,7 +202,7 @@ export function CardTitles({ title, badge, subtitle, problem = false, offer = fa
         {badge !== undefined && <Badge text={badge} />}
       </span>
       {subtitle && (
-        <span className={offer ? "og-card__subtitle og-card__subtitle--offer" : "og-card__subtitle"}>
+        <span className={`og-card__subtitle${tone}`}>
           {problem && <WarningIcon size={12} />}
           {subtitle}
         </span>

@@ -15,6 +15,18 @@ export function steamName(appId: number): string | null {
 
 /** The game's details as Steam has them now; null when Steam does not answer in time. */
 export function appDetails(appId: number, waitMs: number): Promise<AppDetails | null> {
+  return appDetailsWhen(appId, () => true, waitMs);
+}
+
+/**
+ * The game's details once they pass `test`: Steam tells them at once and again after every change,
+ * so this waits for a change to be taken. Null when they do not pass in time.
+ */
+export function appDetailsWhen(
+  appId: number,
+  test: (details: AppDetails) => boolean,
+  waitMs: number,
+): Promise<AppDetails | null> {
   return new Promise((resolve) => {
     const asked: { answered?: true; registration?: { unregister: () => void } } = {};
     const answer = (details: AppDetails | null) => {
@@ -27,7 +39,9 @@ export function appDetails(appId: number, waitMs: number): Promise<AppDetails | 
     const timer = setTimeout(() => {
       answer(null);
     }, waitMs);
-    const registration = window.SteamClient.Apps.RegisterForAppDetails(appId, answer);
+    const registration = window.SteamClient.Apps.RegisterForAppDetails(appId, (details) => {
+      if (test(details)) answer(details);
+    });
     // Steam may answer before the registration is returned.
     if (asked.answered) registration.unregister();
     else asked.registration = registration;

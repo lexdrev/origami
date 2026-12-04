@@ -234,7 +234,10 @@ ${fontFaces}
 .og-row__title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .og-row__sub { color: var(--og-muted); font: 500 10px/1.35 var(--og-mono); text-transform: uppercase; }
 .og-row__note { color: var(--og-muted); font: 500 10px/1.35 var(--og-mono); text-transform: uppercase; }
+/* What works right now, in the running game. */
+.og-row__sub--live { color: var(--og-accent); }
 .og-row__count { margin-left: 8px; color: var(--og-accent); font: 700 11px var(--og-mono); }
+.og-row__figure { color: var(--og-accent); font-weight: 700; }
 .og-badge {
   display: inline-block;
   margin-left: 8px;
@@ -306,6 +309,9 @@ ${fontFaces}
 .og-card__subtitle { color: var(--og-muted); font: 500 10px/1.35 var(--og-mono); text-transform: uppercase; }
 /* After the plain subtitle, which it recolours: a step on offer, such as an update. */
 .og-card__subtitle--offer { color: var(--og-accent); }
+/* Something that did not work, such as a download. */
+.og-card__subtitle--failed { color: var(--og-danger-text); }
+.og-card__text { color: var(--og-text-soft); font-size: 11px; line-height: 1.45; }
 .og-card__value { color: var(--og-accent); font: 700 17px var(--og-mono); }
 .og-card__label { color: var(--og-muted); font: 700 10px var(--og-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 /* A switch in the card head: the card frame shows the focus is inside, a ring that it is on the switch. */
@@ -584,6 +590,33 @@ ${fontFaces}
   font: 500 10px var(--og-mono);
   text-transform: uppercase;
 }
+
+/* What is in place already, a line with a check mark for each thing. */
+.og-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--og-border);
+  border-radius: 2px;
+  color: var(--og-muted);
+  font: 500 10px/1.35 var(--og-mono);
+  text-transform: uppercase;
+}
+.og-checks__line { display: flex; align-items: center; gap: 8px; }
+.og-checks__line svg { flex-shrink: 0; color: var(--og-accent); }
+
+/* How far a download has come. */
+.og-progress { position: relative; height: 8px; background: var(--og-track); }
+.og-progress__done { position: absolute; top: 0; bottom: 0; left: 0; background: var(--og-accent); }
+
+/* A line across the screen, before a part that is of another kind than the rows above it. */
+.og-divider { height: 1px; margin-top: 6px; background: var(--og-divider); }
+/* A sentence with a switch, without a frame: a check, not one more row of the list above. */
+.og-plain-switch { display: flex; align-items: center; gap: 10px; }
+.og-plain-switch__text { flex: 1; min-width: 0; color: var(--og-text-soft); font-size: 11px; line-height: 1.45; }
+.og-plain-switch .og-switch { position: relative; top: auto; right: auto; flex-shrink: 0; margin-top: 0; }
+.og-plain-switch.og-focused .og-switch { box-shadow: 0 0 0 2px var(--og-panel), 0 0 0 4px var(--og-accent); }
 
 .og-alert {
   display: flex;

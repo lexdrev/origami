@@ -28,6 +28,7 @@ const info: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  fsr4: true,
   cpu: null,
 };
 
@@ -46,6 +47,7 @@ const steamos: Info = {
   overlayMenu: true,
   sharpness: true,
   cleanup: true,
+  fsr4: true,
   cpu: null,
 };
 

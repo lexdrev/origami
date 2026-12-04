@@ -17,6 +17,7 @@ export type ScreenId =
   | "sharpnessProfiles"
   | "sharpnessProfile"
   | "cleanup"
+  | "fsr4"
   | "display"
   | "customColour"
   | "gamepad"

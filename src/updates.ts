@@ -5,10 +5,10 @@ import { version } from "../package.json";
 import { callLoader, PLUGIN_NAME } from "./deckyLoader";
 import { createStore } from "./store";
 
-// ORIGAMI goes online only here: one request to GitHub for the latest release, when the user presses
-// "Check", or once a day as ORIGAMI opens while the daily check is on. Decky does the update itself, as
-// for the plugins of its store: it asks the user, downloads the zip, checks its SHA-256 and puts the new
-// ORIGAMI in place of the old one.
+// One request to GitHub for the latest release, when the user presses "Check", or once a day as ORIGAMI
+// opens while the daily check is on: apart from FSR 4 (fsr4Steam.ts and the backend's fsr4_fetch.py),
+// ORIGAMI goes online only here. Decky does the update itself, as for the plugins of its store: it asks
+// the user, downloads the zip, checks its SHA-256 and puts the new ORIGAMI in place of the old one.
 
 const LATEST_RELEASE = "https://api.github.com/repos/lexdrev/origami/releases/latest";
 /** Every release with its notes, the newest first: what a skipped version brought is there too. */

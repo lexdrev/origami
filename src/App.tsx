@@ -11,6 +11,7 @@ import { ChangesScreen } from "./screens/ChangesScreen";
 import { CustomColourScreen } from "./screens/CustomColourScreen";
 import { DisplayScreen } from "./screens/DisplayScreen";
 import { FansScreen } from "./screens/FansScreen";
+import { Fsr4Screen } from "./screens/Fsr4Screen";
 import { GamepadScreen } from "./screens/GamepadScreen";
 import { LanguageScreen } from "./screens/LanguageScreen";
 import { MainScreen } from "./screens/MainScreen";
@@ -40,6 +41,7 @@ const screens: Record<ScreenId, ComponentType> = {
   gameSound: GameSoundScreen,
   service: ServiceScreen,
   cleanup: CleanupScreen,
+  fsr4: Fsr4Screen,
   sharpnessProfiles: SharpnessProfilesScreen,
   sharpnessProfile: SharpnessProfileScreen,
   display: DisplayScreen,

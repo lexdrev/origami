@@ -193,7 +193,11 @@ interface ToggleRowProps {
   /** The subtitle names a problem the switch fixes (style B2: red frame, triangle and text). */
   problem?: boolean;
   /** A grey line under the subtitle about what switching does, problem or not. */
-  note?: string;
+  note?: string | undefined;
+  /** The subtitle tells what works right now: amber. */
+  live?: boolean;
+  /** The switch cannot be flipped now: what it needs is not there yet. */
+  disabled?: boolean;
   onChange: (value: boolean) => void;
 }
 
@@ -208,13 +212,15 @@ export function Switch({ on }: { on: boolean }) {
 
 /** A row with the B2 switch; plays Steam's toggle sounds. */
 export function ToggleRow(props: ToggleRowProps) {
-  const { title, badge, subtitle, value, action, problem = false, note, onChange } = props;
+  const { title, badge, subtitle, value, action, problem = false, note, live = false, disabled = false } = props;
+  const { onChange } = props;
   return (
     <Pressable
       className={problem ? "og-row og-toggle og-row--problem" : "og-row og-toggle"}
       action={action}
       pressed={value}
       sound={value ? UISound.ToggleOff : UISound.ToggleOn}
+      disabled={disabled}
       onPress={() => {
         onChange(!value);
       }}
@@ -223,7 +229,7 @@ export function ToggleRow(props: ToggleRowProps) {
         {title}
         {badge !== undefined && <Badge text={badge} />}
       </span>
-      <span className="og-row__sub">
+      <span className={live ? "og-row__sub og-row__sub--live" : "og-row__sub"}>
         {problem && <WarningIcon size={12} />}
         {subtitle}
       </span>
@@ -316,7 +322,7 @@ interface NavRowProps {
   /** Beside the title in amber: how many things the next screen holds. */
   count?: number;
   /** Under the title; a row whose title says it all has none. */
-  subtitle?: string | undefined;
+  subtitle?: ReactNode;
   /** A grey line under the subtitle. */
   note?: string | undefined;
   action: string;

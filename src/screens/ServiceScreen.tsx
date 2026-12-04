@@ -21,8 +21,10 @@ import {
 } from "../sharpness";
 import {
   conflicts,
+  fsr4State,
   info,
   refreshConflicts,
+  refreshFsr4,
   refreshSharpness,
   setGameSharpness,
   setSharpness,
@@ -88,6 +90,7 @@ function ServiceView({ title, subtitle, game, tools = false }: ServiceViewProps)
   // Where ORIGAMI has no layer to sharpen with, the screen has its tools alone.
   const sharpening = plugin.status !== "ready" || plugin.value.sharpness;
   const cleaning = tools && plugin.status === "ready" && plugin.value.cleanup;
+  const upscaling = tools && plugin.status === "ready" && plugin.value.fsr4;
   return (
     <Screen onBack={back}>
       <Header onBack={back} title={title} subtitle={subtitle} />
@@ -106,6 +109,7 @@ function ServiceView({ title, subtitle, game, tools = false }: ServiceViewProps)
         ) : (
           <OwnSharpness setting={current.value} game={game} running={running} state={now?.game ?? null} />
         ))}
+      {upscaling && <Fsr4Row game={running} />}
       {cleaning && (
         <NavRow
           title={t.service.cleanup}
@@ -117,6 +121,35 @@ function ServiceView({ title, subtitle, game, tools = false }: ServiceViewProps)
         />
       )}
     </Screen>
+  );
+}
+
+/** The way to the FSR 4 screen: how many games have it, and what it does in the one that runs. */
+function Fsr4Row({ game }: { game: Game | null }) {
+  const t = useMessages();
+  const state = useStore(fsr4State);
+  usePoll(refreshFsr4, POLL_INTERVAL_MS);
+  const now = state.status === "ready" ? state.value : null;
+  const count = now?.enabled.length ?? 0;
+  const works = game !== null && now?.running.some((item) => item.appId === game.appId && item.run === "works");
+  const [before, after] = t.service.fsr4On(count);
+  // The number of games stands out inside the line itself: beside the title it would say the same twice.
+  const games = (
+    <>
+      {before}
+      <span className="og-row__figure">{count}</span>
+      {after}
+    </>
+  );
+  return (
+    <NavRow
+      title={t.service.fsr4}
+      subtitle={works === true ? t.service.fsr4Works : count > 0 ? games : t.service.fsr4Off}
+      action={t.actions.open}
+      onPress={() => {
+        navigate("fsr4");
+      }}
+    />
   );
 }
 

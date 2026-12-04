@@ -31,6 +31,7 @@ const fresh: Settings = {
   sound: null,
   sharpness: null,
   gameSharpness: [],
+  fsr4Mark: false,
 };
 
 const alone: Conflicts = {
