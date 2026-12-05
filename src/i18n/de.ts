@@ -335,7 +335,7 @@ export const de: Messages = {
       updateText:
         "ORIGAMI lädt es von GitHub und legt es neben das bisherige Build. Nach dem Neustart von Steam wechseln die Spiele mit FSR 4 auf das neue Build.",
       spare: (name) => `${name} wird nicht mehr gebraucht: Kein Spiel läuft damit.`,
-      remove: (name, size) => `${name} entfernen · ${size}`,
+      remove: (name, size) => `${name} löschen · ${size}`,
     },
     library: {
       title: "AMD-Bibliothek",

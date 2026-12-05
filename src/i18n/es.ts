@@ -322,7 +322,7 @@ export const es: Messages = {
       },
       text: "FSR 4.1.2 Lite lo activa una versión de GE-Proton, a partir de la 11-16. ORIGAMI descarga la última de GitHub y la coloca junto a tus versiones de Proton.",
       disk: (size) => `Ocupará unos ${size} en el disco`,
-      fetch: (name, size) => `Descargar ${name} · ${size}`,
+      fetch: (name, size) => `Obtener ${name} · ${size}`,
       again: (size) => `Descargar de nuevo · ${size}`,
       ask: "Consultar de nuevo",
       installed: (name) => `${name} instalado`,
@@ -330,7 +330,7 @@ export const es: Messages = {
         "Steam lee la lista de versiones de Proton solo al iniciarse. Reinícialo para que vea la nueva: tarda alrededor de medio minuto.",
       restart: "Reiniciar Steam",
       restartGame: "Cierra antes el juego",
-      check: "Buscar una versión más reciente",
+      check: "Buscar una versión nueva",
       latest: (name) => `${name} es la última versión`,
       newer: (name) => `Ha salido ${name}`,
       updateText:

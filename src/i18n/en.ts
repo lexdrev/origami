@@ -321,7 +321,7 @@ export const en: Messages = {
       },
       text: "FSR 4.1.2 Lite is switched on by a GE-Proton build, from 11-16 on. ORIGAMI downloads the latest one from GitHub and puts it beside your own Proton builds.",
       disk: (size) => `Takes about ${size} on the disk`,
-      fetch: (name, size) => `Download ${name} · ${size}`,
+      fetch: (name, size) => `Install ${name} · ${size}`,
       again: (size) => `Download again · ${size}`,
       ask: "Ask again",
       installed: (name) => `${name} is installed`,
