@@ -7,7 +7,7 @@ import asyncio
 import logging
 import os
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -24,6 +24,7 @@ from origami.fsr4 import (
     Game,
     Run,
     assigned_builds,
+    assigned_stamp,
     carried,
     clear_prefix,
     find_builds,
@@ -169,6 +170,8 @@ class _Builds:
     assigned: frozenset[str] | None = None
     """The builds Steam has given to games; None when its settings do not tell."""
     sizes: tuple[tuple[str, int], ...] = ()
+    stamp: tuple[int, int, int] | None = None
+    """Steam's settings as `assigned` was read from them."""
 
 
 class NoSpaceError(Exception):
@@ -231,6 +234,11 @@ class Fsr4Block:
     async def state(self) -> Fsr4State:
         running = await asyncio.to_thread(runs, self._context.root)
         self._note(running)
+        builds = self._builds
+        fresh = await asyncio.to_thread(self._reassigned, builds)
+        # A look that ended meanwhile has read Steam's settings itself.
+        if self._builds is builds:
+            self._builds = fresh
         return await asyncio.to_thread(self._describe, running)
 
     async def scan(self) -> Fsr4State:
@@ -310,17 +318,30 @@ class Fsr4Block:
 
     def _look_at_builds(self, steam: Path) -> _Builds:
         found = tuple(find_builds(steam))
-        try:
-            assigned = assigned_builds(steam)
-        except OSError, ValueError:
-            assigned = None
+        # Taken before the settings are read: a write in between is read again at the next look.
+        stamp = assigned_stamp(steam)
         # Only what may be offered for removal is weighed: an older build of ORIGAMI's own.
         sizes = tuple(
             (build.name, disk_usage(steam / TOOLS / build.folder))
             for build in found[1:]
             if build.own
         )
-        return _Builds(found, assigned, sizes)
+        return _Builds(found, _assigned(steam), sizes, stamp)
+
+    def _reassigned(self, builds: _Builds) -> _Builds:
+        """The builds, with what Steam has given to games read again if Steam has written its
+        settings since they were read.
+
+        Steam writes them a moment after a game is given a build: a look right after the
+        frontend moved the games to the newest build still finds the older one in use.
+        """
+        steam = steam_folder(self._home)
+        if steam is None or not builds.found:
+            return builds
+        stamp = assigned_stamp(steam)
+        if stamp == builds.stamp:
+            return builds
+        return replace(builds, assigned=_assigned(steam), stamp=stamp)
 
     def _remove(self, name: str) -> _Builds:
         steam = self._steam()
@@ -511,6 +532,13 @@ class Fsr4Block:
         """The user, by the owner of their home; OSError when the home is not there."""
         owner = self._home.stat()
         return owner.st_uid, owner.st_gid
+
+
+def _assigned(steam: Path) -> frozenset[str] | None:
+    try:
+        return assigned_builds(steam)
+    except OSError, ValueError:
+        return None
 
 
 def _failure(error: FetchError) -> Failure:

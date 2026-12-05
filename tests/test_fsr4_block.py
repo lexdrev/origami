@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+import os
 import tarfile
 import threading
 import time
@@ -359,6 +360,39 @@ def test_an_older_build_of_origami_s_own_that_no_game_runs_is_removed(console: C
     assert not older.exists()
     owner = console.home.stat()
     assert set(console.user.users) == {(owner.st_uid, owner.st_gid)}
+
+
+def test_a_build_the_games_left_is_free_once_steam_writes_its_settings(
+    console: Console, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    older = two_builds(console)
+    console.steam.assign({1817070: BUILD})
+    settings = console.steam.folder / "config" / "config.vdf"
+    reads: list[Path] = []
+
+    def assigned(steam: Path) -> frozenset[str]:
+        reads.append(steam)
+        return fsr4.assigned_builds(steam)
+
+    monkeypatch.setattr(fsr4_block, "assigned_builds", assigned)
+
+    async def scenario() -> None:
+        assert (await console.block.scan()).builds[1].used
+        # Steam's settings as they were are not read again on every look of the screen.
+        assert (await console.block.state()).builds[1].used
+        assert len(reads) == 1
+
+        # The frontend moved the game to the newest build; Steam writes it down a moment later.
+        console.steam.assign({1817070: NEWER})
+        later = settings.stat().st_mtime_ns + 1_000_000_000
+        os.utime(settings, ns=(later, later))
+
+        assert not (await console.block.state()).builds[1].used
+        await console.block.remove_build(BUILD)
+
+    asyncio.run(scenario())
+
+    assert not older.exists()
 
 
 NOT_FREE: list[tuple[bool, dict[int, str] | None, int | None, str, str]] = [

@@ -220,6 +220,15 @@ def assigned_builds(steam: Path) -> frozenset[str]:
     return frozenset(name for name in names if isinstance(name, str))
 
 
+def assigned_stamp(steam: Path) -> tuple[int, int, int] | None:
+    """What changes whenever Steam writes the settings assigned_builds reads; None without them."""
+    try:
+        settings = (steam / ASSIGNED).stat()
+    except OSError:
+        return None
+    return settings.st_ino, settings.st_size, settings.st_mtime_ns
+
+
 def carried(library: Path) -> bool:
     """Whether launch options can name this path: their words are split at spaces, and Proton
     takes a value with a colon for a list."""
