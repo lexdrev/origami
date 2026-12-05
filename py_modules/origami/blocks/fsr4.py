@@ -62,10 +62,6 @@ SPACE_FACTOR = 4
 UNPACK_SECONDS = 900.0
 """1.6 GB of small files: a minute on the console's own disk, more on a memory card."""
 TIDY_SECONDS = 120.0
-WATCH_SECONDS = 5.0
-WATCH_LOOKS = 120
-"""How often and how many times ORIGAMI looks, after a game's start, whether FSR 4 works in it:
-a game loads AMD's library when it first draws with the upscaler, minutes after its start."""
 REMOVE = ("rm", "-rf", "--one-file-system", "--")
 WRITE_SECONDS = 5.0
 
@@ -156,8 +152,6 @@ class Fsr4State:
     library_size: int
     enabled: tuple[Enabled, ...]
     running: tuple[Running, ...]
-    worked: tuple[int, ...]
-    """The games FSR 4 worked in when they last ran, as far as ORIGAMI saw."""
     library_fetch: Fetch
     build_fetch: Fetch
 
@@ -217,14 +211,12 @@ class Fsr4Block:
         self._build_fetch = Fetch()
         self._release: Release | None = None
         self._game: int | None = None
-        self._worked: set[int] = set()
         self._untidy: set[int] = set()
         """Games switched off while they ran: their prefixes are tidied once they end."""
         self._stopped = threading.Event()
         self._lock = asyncio.Lock()
         self._library_task = BackgroundTask("origami-fsr4-library", self._fetch_library)
         self._build_task = BackgroundTask("origami-fsr4-build", self._fetch_build)
-        self._watch = BackgroundTask("origami-fsr4-watch", self._watch_game)
 
     def supported(self, board: str | None) -> bool:
         """The console has the graphics the light model is for, and Steam its games in a home
@@ -233,7 +225,6 @@ class Fsr4Block:
 
     async def state(self) -> Fsr4State:
         running = await asyncio.to_thread(runs, self._context.root)
-        self._note(running)
         builds = self._builds
         fresh = await asyncio.to_thread(self._reassigned, builds)
         # A look that ended meanwhile has read Steam's settings itself.
@@ -275,13 +266,11 @@ class Fsr4Block:
         """The frontend switched FSR 4 on in this game, which ran `tool` by the user's choice."""
         self._context.journal.record(JOURNAL, str(app_id), tool)
         self._untidy.discard(app_id)
-        self._worked.discard(app_id)
         log.info("FSR 4 on in game %d, which had %s", app_id, tool or "Steam's own Proton")
 
     async def disabled(self, app_id: int) -> None:
         """The frontend switched FSR 4 off in this game and gave it its build back."""
         self._context.journal.forget(JOURNAL, str(app_id))
-        self._worked.discard(app_id)
         self._untidy.add(app_id)
         log.info("FSR 4 off in game %d", app_id)
         await self._tidy()
@@ -291,20 +280,14 @@ class Fsr4Block:
         if app_id == self._game:
             return
         self._game = app_id
-        self._watch.cancel()
         if app_id is None:
             await self._tidy()
-        elif self._context.journal.recorded(JOURNAL, str(app_id)):
-            # What it did the last time says nothing of this run.
-            self._worked.discard(app_id)
-            self._watch.start()
 
     def stop(self) -> None:
         """Decky is unloading ORIGAMI: a fetch on its way ends at its next step."""
         self._stopped.set()
         self._library_task.cancel()
         self._build_task.cancel()
-        self._watch.cancel()
 
     def _look(self) -> tuple[tuple[Game, ...], _Builds]:
         steam = self._steam()
@@ -361,12 +344,6 @@ class Fsr4Block:
         log.info("%s is removed: no game ran it", name)
         return self._look_at_builds(steam)
 
-    def _note(self, running: dict[int, Run]) -> None:
-        journal = self._context.journal
-        for app_id, run in running.items():
-            if run is Run.WORKS and journal.recorded(JOURNAL, str(app_id)):
-                self._worked.add(app_id)
-
     def _describe(self, running: dict[int, Run]) -> Fsr4State:
         started = steam_started(self._context.root, self._home)
         builds = self._builds
@@ -394,19 +371,9 @@ class Fsr4Block:
             library_size=LIBRARY_SIZE,
             enabled=tuple(enabled),
             running=tuple(Running(app_id, run) for app_id, run in sorted(running.items())),
-            worked=tuple(sorted(self._worked)),
             library_fetch=self._library_fetch,
             build_fetch=self._build_fetch,
         )
-
-    async def _watch_game(self) -> None:
-        """Note that FSR 4 works in the game that started, whether or not a screen asks."""
-        for _ in range(WATCH_LOOKS):
-            await asyncio.sleep(WATCH_SECONDS)
-            running = await asyncio.to_thread(runs, self._context.root)
-            self._note(running)
-            if self._game is None or self._game in self._worked:
-                return
 
     async def _tidy(self) -> None:
         """Clear the prefixes of the games switched off, once they do not run."""

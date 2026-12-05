@@ -51,7 +51,6 @@ function state(more: Partial<Fsr4State> = {}): Fsr4State {
     librarySize: 85_684_104,
     enabled: fake.enabled,
     running: [],
-    worked: [],
     libraryFetch: idle,
     buildFetch: idle,
     ...more,

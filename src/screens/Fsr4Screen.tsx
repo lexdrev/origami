@@ -228,7 +228,7 @@ interface GameLineProps {
 function GameLine({ game, state, setup, ready, onChange }: GameLineProps) {
   const t = useMessages();
   const run = state.running.find((item) => item.appId === game.appId)?.run ?? null;
-  const { status, on } = gameRow(setup, state.libraryPath, run, state.worked.includes(game.appId));
+  const { status, on } = gameRow(setup, state.libraryPath, run);
   const tool = buildTitle(setup?.toolTitle ?? "");
   // As the library shows the game, in the language of Steam; the name of its files while Steam has none.
   const name = steamName(game.appId) ?? game.name;
@@ -243,7 +243,9 @@ function GameLine({ game, state, setup, ready, onChange }: GameLineProps) {
       </div>
     );
   }
-  const note = status === "other" ? t.fsr4.otherNote : game.anticheat ? t.fsr4.anticheat : undefined;
+  // The game picks its upscaler in its own menu, which may still call FSR 4 by the name FSR 3.
+  const pick = status === "works" || status === "other";
+  const note = pick ? t.fsr4.pickNote : game.anticheat ? t.fsr4.anticheat : undefined;
   return (
     <ToggleRow
       title={name}

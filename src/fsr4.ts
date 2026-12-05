@@ -126,9 +126,9 @@ export type GameStatus =
   | "off"
   /** Switched on; the game takes it as it starts. */
   | "starts"
-  | "worked"
+  /** The game runs and has loaded AMD's library; only its own menu tells which upscaler draws. */
   | "works"
-  /** The game runs with FSR 4 at hand, but draws with another upscaler. */
+  /** The game runs with FSR 4 at hand, but has not loaded it yet. */
   | "other"
   | "on_restart"
   | "off_restart"
@@ -145,11 +145,11 @@ export interface GameRow {
  * How FSR 4 stands in a game. `setup` is null while Steam has not told of the game, `run` while the
  * game does not run.
  */
-export function gameRow(setup: GameSetup | null, library: string, run: Fsr4Run | null, worked: boolean): GameRow {
+export function gameRow(setup: GameSetup | null, library: string, run: Fsr4Run | null): GameRow {
   const options = setup?.options ?? "";
   const on = hasFsr4(options, library);
   if (!on && setsFsr4(options, library)) return { status: "owned", on };
-  if (run === null) return { status: on ? (worked ? "worked" : "starts") : "off", on };
+  if (run === null) return { status: on ? "starts" : "off", on };
   // A game takes its launch options as it starts: a switch flipped since waits for the next start.
   if (on) return { status: run === "works" ? "works" : run === "ready" ? "other" : "on_restart", on };
   return { status: run === "absent" ? "off" : "off_restart", on };

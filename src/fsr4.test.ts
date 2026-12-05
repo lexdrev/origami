@@ -204,33 +204,32 @@ describe("a game's row", () => {
   const off = setup("");
 
   it("is off until Steam tells of the game", () => {
-    expect(gameRow(null, LIBRARY, null, false)).toEqual({ status: "off", on: false });
+    expect(gameRow(null, LIBRARY, null)).toEqual({ status: "off", on: false });
   });
 
-  it("tells a game that waits for its start from one FSR 4 worked in", () => {
-    expect(gameRow(off, LIBRARY, null, false)).toEqual({ status: "off", on: false });
-    expect(gameRow(on, LIBRARY, null, false)).toEqual({ status: "starts", on: true });
-    expect(gameRow(on, LIBRARY, null, true)).toEqual({ status: "worked", on: true });
+  it("tells a game that waits for its start", () => {
+    expect(gameRow(off, LIBRARY, null)).toEqual({ status: "off", on: false });
+    expect(gameRow(on, LIBRARY, null)).toEqual({ status: "starts", on: true });
   });
 
   it("tells what FSR 4 does in the running game", () => {
-    expect(gameRow(on, LIBRARY, "works", false).status).toBe("works");
-    expect(gameRow(on, LIBRARY, "ready", false).status).toBe("other");
+    expect(gameRow(on, LIBRARY, "works").status).toBe("works");
+    expect(gameRow(on, LIBRARY, "ready").status).toBe("other");
   });
 
   it("waits for the game's next start after a switch in a running game", () => {
-    expect(gameRow(on, LIBRARY, "absent", false)).toEqual({ status: "on_restart", on: true });
-    expect(gameRow(off, LIBRARY, "works", false)).toEqual({ status: "off_restart", on: false });
-    expect(gameRow(off, LIBRARY, "ready", false)).toEqual({ status: "off_restart", on: false });
-    expect(gameRow(off, LIBRARY, "absent", false)).toEqual({ status: "off", on: false });
+    expect(gameRow(on, LIBRARY, "absent")).toEqual({ status: "on_restart", on: true });
+    expect(gameRow(off, LIBRARY, "works")).toEqual({ status: "off_restart", on: false });
+    expect(gameRow(off, LIBRARY, "ready")).toEqual({ status: "off_restart", on: false });
+    expect(gameRow(off, LIBRARY, "absent")).toEqual({ status: "off", on: false });
   });
 
   it("leaves a game to launch options that set FSR 4 themselves", () => {
     const owned = setup("PROTON_FSR4_UPGRADE=1 %command%");
-    expect(gameRow(owned, LIBRARY, null, false)).toEqual({ status: "owned", on: false });
+    expect(gameRow(owned, LIBRARY, null)).toEqual({ status: "owned", on: false });
     // Switched on by ORIGAMI all the same, the game can be switched off here.
     const both = setup(withFsr4("FSR4_MODEL=int8 %command%", LIBRARY, false));
-    expect(gameRow(both, LIBRARY, null, false)).toEqual({ status: "starts", on: true });
+    expect(gameRow(both, LIBRARY, null)).toEqual({ status: "starts", on: true });
   });
 });
 

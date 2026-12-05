@@ -413,7 +413,6 @@ function fsr4State(): Fsr4State {
     librarySize: 85_684_104,
     enabled: fsr4.enabled,
     running: query.has("game") ? [{ appId: FSR4_RUNNING, run }] : [],
-    worked: fsr4Query === null ? [FSR4_RUNNING] : [],
     ...fetches,
   };
 }

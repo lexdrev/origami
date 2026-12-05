@@ -412,8 +412,6 @@ export interface Fsr4State {
   /** The games ORIGAMI switched FSR 4 on in, each with the Proton build the user had chosen for it. */
   enabled: { appId: number; tool: string | null }[];
   running: { appId: number; run: Fsr4Run }[];
-  /** The games FSR 4 worked in when they last ran. */
-  worked: number[];
   libraryFetch: Fetch;
   buildFetch: Fetch;
 }

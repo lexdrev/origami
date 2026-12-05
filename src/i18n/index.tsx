@@ -423,7 +423,7 @@ export interface Messages {
       off(tool: string): string;
       starts(tool: string): string;
     };
-    otherNote: string;
+    pickNote: string;
     ownedNote: string;
     anticheat: string;
     /** AMD's mark, a check apart from the games. */

@@ -592,7 +592,7 @@ def test_a_running_game_keeps_its_prefix_until_it_ends(
     asyncio.run(scenario())
 
 
-def test_what_fsr_4_does_in_the_running_games_is_told_and_remembered(console: Console) -> None:
+def test_what_fsr_4_does_in_the_running_games_is_told(console: Console) -> None:
     steam_game_process(console.root, 100, "SteamAppId=1817070", *WITH_FSR4, maps=MAPPED)
     steam_game_process(console.root, 200, "SteamAppId=2420110", *WITH_FSR4)
     steam_game_process(console.root, 300, "SteamAppId=620", *WITH_FSR4, maps=MAPPED)
@@ -606,35 +606,9 @@ def test_what_fsr_4_does_in_the_running_games_is_told_and_remembered(console: Co
             Running(1817070, Run.WORKS),
             Running(2420110, Run.READY),
         )
-        # Only a game ORIGAMI switched it on in is remembered.
-        assert state.worked == (1817070,)
 
         (console.root / "proc" / "100" / "environ").unlink()
         after = await console.block.state()
-        assert after.worked == (1817070,) and Running(1817070, Run.WORKS) not in after.running
-
-        # The next start of the game says nothing until FSR 4 is seen in it again.
-        await console.block.set_game(1817070)
-        assert (await console.block.state()).worked == ()
-        console.block.stop()
-
-    asyncio.run(scenario())
-
-
-def test_a_game_is_watched_after_its_start_without_a_screen_asking(
-    console: Console, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(fsr4_block, "WATCH_SECONDS", 0.01)
-
-    async def scenario() -> None:
-        console.block.enabled(1817070, None)
-        steam_game_process(console.root, 100, "SteamAppId=1817070", *WITH_FSR4)
-        await console.block.set_game(1817070)
-        await asyncio.sleep(0.05)
-        (console.root / "proc" / "100" / "maps").write_text(MAPPED, encoding="utf-8")
-        await asyncio.sleep(0.1)
-        (console.root / "proc" / "100" / "environ").unlink()
-        await console.block.set_game(None)
-        assert (await console.block.state()).worked == (1817070,)
+        assert [item.app_id for item in after.running] == [620, 2420110]
 
     asyncio.run(scenario())

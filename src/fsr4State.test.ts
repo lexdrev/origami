@@ -24,7 +24,6 @@ function answer(games: Fsr4Game[] | null): Fsr4State {
     librarySize: 85_684_104,
     enabled: [],
     running: [],
-    worked: [],
     libraryFetch: idle,
     buildFetch: idle,
   };
