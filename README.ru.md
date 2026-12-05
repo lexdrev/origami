@@ -91,7 +91,7 @@ ORIGAMI — плагин для [Decky Loader](https://github.com/SteamDeckHomeb
 
 ## На чём проверено
 
-- **ROG Xbox Ally X** (плата RC73XA): Bazzite 45.20261117.1, ядро 7.3.4-ogc8.1, InputPlumber 0.84.0,
+- **ROG Xbox Ally X** (плата RC73XA): Bazzite 45.20261205, ядро 7.3.6-ogc4.1, InputPlumber 0.84.0,
   Decky Loader 3.3.1
 - **ROG Ally** (плата RC71L): SteamOS 3.9.5, ядро 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
@@ -110,6 +110,9 @@ ORIGAMI знает и ROG Ally X (RC72LA), ROG Xbox Ally (RC73YA) и ROG Xbox Al
 
 Резкость и очистка есть на всех моделях. Слой, который повышает резкость, идёт вместе с плагином, поэтому от
 состава системы резкость не зависит; пока она проверена только на Bazzite.
+
+FSR 4.1.2 Lite есть на ROG Xbox Ally X и X20 — его облегчённая модель сделана для их графики; пока он проверен
+только на ROG Xbox Ally X.
 
 ## Установка
 

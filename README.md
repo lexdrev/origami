@@ -89,7 +89,7 @@ Fixes you have not decided on yet are red in ORIGAMI. Once you switch one on or 
 
 ## Tested on
 
-- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261117.1, kernel 7.3.4-ogc8.1, InputPlumber 0.84.0,
+- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261205, kernel 7.3.6-ogc4.1, InputPlumber 0.84.0,
   Decky Loader 3.3.1
 - **ROG Ally** (board RC71L): SteamOS 3.9.5, kernel 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
@@ -108,6 +108,9 @@ of their own, and the other two models have none yet.
 
 The sharpness and the cleanup are on every model. The sharpness comes with its own copy of the layer that does
 the sharpening, so it does not depend on what the system has; so far it has been tried on Bazzite only.
+
+FSR 4.1.2 Lite is on the ROG Xbox Ally X and the X20, whose graphics its light model is made for; so far it has
+been tried on the ROG Xbox Ally X only.
 
 ## Install
 
