@@ -282,8 +282,12 @@ const routes: Record<string, (...args: never[]) => unknown> = {
   get_storage: () => STORAGE,
   scan_cleanup: scanCleanup,
   clean_up: cleanUp,
-  get_fsr4: fsr4State,
-  scan_fsr4: fsr4State,
+  // As the backend: it looks for the builds with the games, and before its first look knows of neither.
+  get_fsr4: () => (fsr4.looked ? fsr4State() : { ...fsr4State(), games: null, builds: [] }),
+  scan_fsr4: () => {
+    fsr4.looked = true;
+    return fsr4State();
+  },
   fetch_fsr4_library: () => {
     fsr4.libraryFailed = false;
     fsr4.libraryStarted = Date.now();
@@ -337,6 +341,7 @@ const BUILD_ON_DISK = 1_720_000_000;
 /** A build as the backend tells of it; whether a game runs it is told from `assigned`. */
 const build = (name: string, seen: boolean, own: boolean) => ({ name, title: name, seen, own });
 const fsr4 = {
+  looked: false,
   builds:
     fsr4Query === "nobuild" || fsr4Query === "nothing"
       ? []

@@ -75,6 +75,9 @@ function Found({ state }: { state: Fsr4State }) {
   const [setups, setSetups] = useState<Record<number, GameSetup | null>>({});
   const [busy, setBusy] = useState(false);
   const { games } = state;
+  // The builds are looked for with the games: before the first look since ORIGAMI started none is known,
+  // and the cards would offer to fetch a build that is there and ask GitHub of it unbidden.
+  const looked = games !== null;
   const listed = (games ?? []).map((game) => game.appId).join(",");
 
   // Steam tells of each game's launch options and Proton build; asked again after every switch.
@@ -124,15 +127,15 @@ function Found({ state }: { state: Fsr4State }) {
 
   return (
     <>
-      <BuildCard need={need} fetch={state.buildFetch} gameRuns={running !== null} />
-      {!state.library && <LibraryCard fetch={state.libraryFetch} size={state.librarySize} />}
-      {(need.kind === "ready" || state.library) && (
+      {looked && <BuildCard need={need} fetch={state.buildFetch} gameRuns={running !== null} />}
+      {looked && !state.library && <LibraryCard fetch={state.libraryFetch} size={state.librarySize} />}
+      {looked && (need.kind === "ready" || state.library) && (
         <div className="og-checks">
           {need.kind === "ready" && <Check>{buildTitle(need.build.name)}</Check>}
           {state.library && <Check>{t.fsr4.library.ready}</Check>}
         </div>
       )}
-      {games === null && <p className="og-note">{t.fsr4.searching}</p>}
+      {!looked && <p className="og-note">{t.fsr4.searching}</p>}
       {games !== null && games.length === 0 && (
         <>
           <p className="og-note">{t.fsr4.noGames}</p>
