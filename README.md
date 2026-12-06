@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/lexdrev/origami/releases/latest"><img src="https://img.shields.io/github/v/release/lexdrev/origami?style=flat-square&label=release&color=ffb020" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-0f766e?style=flat-square" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://www.reddit.com/user/Mr_Alex_Stark"><img src="https://img.shields.io/badge/Reddit-u%2FMr__Alex__Stark-ff4500?style=flat-square&logo=reddit&logoColor=white" alt="Reddit: u/Mr_Alex_Stark"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.ru.md">Русский</a></p>
@@ -168,6 +169,10 @@ It collects nothing. It runs as root, because the power, fan and lighting settin
 
 Open an [issue](https://github.com/lexdrev/origami/issues) and add your console, the system and its version (ORIGAMI
 shows them in **Settings → System changes**), what you did and the latest log from `~/homebrew/logs/Origami/`.
+
+Questions and ideas are welcome on Reddit too: message me at
+[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark) or ask in the comments under the
+[ORIGAMI post on r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
 
 ## Thanks
 

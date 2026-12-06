@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/lexdrev/origami/releases/latest"><img src="https://img.shields.io/github/v/release/lexdrev/origami?style=flat-square&label=release&color=ffb020" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-0f766e?style=flat-square" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://www.reddit.com/user/Mr_Alex_Stark"><img src="https://img.shields.io/badge/Reddit-u%2FMr__Alex__Stark-ff4500?style=flat-square&logo=reddit&logoColor=white" alt="Reddit: u/Mr_Alex_Stark"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Русский</b></p>
@@ -169,6 +170,10 @@ ORIGAMI выходит в сеть ради двух вещей. Обновле�
 
 Создайте [issue](https://github.com/lexdrev/origami/issues): консоль, система и её версия (ORIGAMI показывает их в
 **Настройки → Изменения в системе**), что вы делали, и последний журнал из `~/homebrew/logs/Origami/`.
+
+Вопросы и идеи можно присылать и на Reddit: пишите мне,
+[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark), или спрашивайте в комментариях к
+[посту об ORIGAMI в r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
 
 ## Благодарности
 
