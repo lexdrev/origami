@@ -10,6 +10,7 @@ import {
   gameSetups,
   latestBuild,
   moveToNewest,
+  ownGames,
   restartSteam,
   setMark,
   turnOff,
@@ -78,6 +79,8 @@ const STEAMS_OWN = {
   strCompatToolDisplayName: "Proton 11.0-3",
   nCompatToolPriority: 85,
 };
+/** Steam gives its shortcuts to non-Steam games ids from here up. */
+const FIRST_SHORTCUT = 2 ** 31;
 
 /** Steam with the given games; `deaf` takes no change, as Steam does for a build it does not know. */
 function steam(games: Record<number, SetupDetails>, deaf: "tool" | "all" | null = null) {
@@ -111,13 +114,36 @@ function steam(games: Record<number, SetupDetails>, deaf: "tool" | "all" | null 
           fake.calls.push(`steam: options of ${appId}`);
           if (deaf !== "all") change(appId, { strLaunchOptions: options });
         },
+        SetShortcutLaunchOptions: (appId: number, options: string) => {
+          fake.calls.push(`steam: options of shortcut ${appId}`);
+          if (deaf !== "all") change(appId, { strLaunchOptions: options });
+        },
         SpecifyCompatTool: (appId: number, name: string) => {
           fake.calls.push(`steam: build of ${appId} is "${name}"`);
           if (deaf !== null) return;
           const chosen = { strCompatToolName: name, strCompatToolDisplayName: name, nCompatToolPriority: 250 };
-          change(appId, name === "" ? STEAMS_OWN : chosen);
+          const next = name === "" ? STEAMS_OWN : chosen;
+          if (appId < FIRST_SHORTCUT) {
+            change(appId, next);
+            return;
+          }
+          // As seen on the console: a shortcut's watchers are told at once, of the build it had. The
+          // new one comes a moment later, and only who asks then learns of it.
+          const had = games[appId];
+          if (had === undefined) return;
+          watchers.get(appId)?.forEach((tell) => {
+            tell(had);
+          });
+          setTimeout(() => {
+            const now = games[appId];
+            if (now !== undefined) games[appId] = { ...now, ...next };
+          }, 100);
         },
       },
+    },
+    // The library of the user this Steam runs for: the games it was given, and no other.
+    appStore: {
+      GetAppOverviewByAppID: (appId: number) => (games[appId] === undefined ? null : { display_name: `Game ${appId}` }),
     },
   });
   return games;
@@ -266,6 +292,45 @@ describe("switching FSR 4 off in a game", () => {
 
     expect(games[GAME]).toEqual(chosen(BUILD));
     expect(fake.enabled).toEqual([{ appId: GAME, tool: null }]);
+  });
+});
+
+describe("a non-Steam game", () => {
+  const SHORTCUT = 3293947715;
+
+  // Steam picks a build for a shortcut to a Windows program as for a game, and tells of a change
+  // of it only to who asks afterwards: the switch has to ask again to see the build taken.
+  it("gets its build, and its launch options by the call Steam has for shortcuts", async () => {
+    const games = steam({ [SHORTCUT]: plain() });
+
+    await settled(turnOn(SHORTCUT, state(), false));
+
+    expect(fake.calls).toEqual([
+      `backend: on in ${SHORTCUT}, had null`,
+      `steam: build of ${SHORTCUT} is "${BUILD}"`,
+      `steam: options of shortcut ${SHORTCUT}`,
+    ]);
+    expect(games[SHORTCUT]).toEqual(chosen(BUILD, withFsr4("", LIBRARY, false)));
+
+    await settled(turnOff(SHORTCUT, state()));
+
+    expect(fake.calls.slice(3)).toEqual([
+      `steam: options of shortcut ${SHORTCUT}`,
+      `steam: build of ${SHORTCUT} is ""`,
+      `backend: off in ${SHORTCUT}`,
+    ]);
+    expect(games[SHORTCUT]).toEqual(plain());
+  });
+
+  it("is listed only while this Steam has its shortcut", () => {
+    steam({ [SHORTCUT]: plain() });
+    const found = [
+      { appId: GAME, name: "A game of the store", anticheat: false },
+      { appId: SHORTCUT, name: "This user's", anticheat: false },
+      { appId: SHORTCUT + 1, name: "Another user's", anticheat: false },
+    ];
+
+    expect(ownGames(found).map((game) => game.appId)).toEqual([GAME, SHORTCUT]);
   });
 });
 

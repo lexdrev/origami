@@ -23,7 +23,10 @@ from origami.fsr4 import (
     steam_started,
 )
 
-from fakes import FakeSteam, proton_build, steam_client, steam_game_process
+from fakes import FakeSteam, proton_build, shortcuts_vdf, steam_client, steam_game_process
+
+SHORTCUT = 3293947715
+"""A non-Steam game's id: Steam gives those from 2^31 up."""
 
 
 def write(path: Path, text: str) -> None:
@@ -74,6 +77,37 @@ def test_a_library_that_is_not_mounted_has_no_games_to_look_in(tmp_path: Path) -
     steam.install(20, "On the card", card)
 
     assert find_games(steam.folder) == []
+
+
+def test_a_non_steam_game_is_found_by_the_folder_of_its_shortcut_s_program(tmp_path: Path) -> None:
+    steam = FakeSteam(tmp_path / "home")
+    steam.install(10, "Spider")
+    spider = steam.folder / "steamapps" / "common" / "Spider"
+    (spider / "amd_fidelityfx_dx12.dll").write_bytes(b"MZ")
+    games = tmp_path / "games"
+    deep = games / "Other" / "Engine" / "Plugins" / "FSR"
+    deep.mkdir(parents=True)
+    (deep / "amd_fidelityfx_upscaler_dx12.dll").write_bytes(b"MZ")
+    (games / "Other" / "BattlEye").mkdir()
+    (games / "Old").mkdir()
+    # A launcher's program is no game's: its folder may hold anything.
+    (games / "launcher").write_bytes(b"#!")
+    (games / "amd_fidelityfx_dx12.dll").write_bytes(b"MZ")
+    steam.shortcuts(
+        shortcuts_vdf(
+            (SHORTCUT, "other game", f"{games}/Other/Run.EXE"),
+            (SHORTCUT + 1, "Old Game", f"{games}/Old/old.exe"),
+            (SHORTCUT + 2, "Launcher", f"{games}/launcher"),
+            (SHORTCUT + 3, "Nowhere", "run.exe"),
+        )
+    )
+
+    spider_game = Game(10, "Spider", False)
+    assert find_games(steam.folder) == [Game(SHORTCUT, "other game", True), spider_game]
+
+    # Steam's own games are found whatever becomes of the shortcuts.
+    steam.shortcuts(b"not the list")
+    assert find_games(steam.folder) == [spider_game]
 
 
 def test_the_builds_that_pick_the_model_come_newest_first(tmp_path: Path) -> None:
@@ -243,6 +277,24 @@ def test_the_running_games_tell_what_fsr_4_does_in_them(tmp_path: Path) -> None:
     steam_game_process(tmp_path, 600, "SteamAppId=")
 
     assert runs(tmp_path) == {10: Run.ABSENT, 20: Run.READY, 30: Run.WORKS, 40: Run.ABSENT}
+
+
+def test_a_running_non_steam_game_is_told_by_its_shortcut_s_id(tmp_path: Path) -> None:
+    mapped = "7f00-7f01 r--p 0 0:0 1 /pfx/drive_c/windows/system32/amdxcffx64.dll\n"
+    # As a shortcut's process has them on the console: the shortcut's own id for the app's, and
+    # Steam's long id with it in the upper half.
+    steam_game_process(
+        tmp_path,
+        700,
+        f"SteamAppId={SHORTCUT}",
+        f"SteamGameId={(SHORTCUT << 32) | 0x02000000}",
+        "STEAM_COMPAT_APP_ID=0",
+        "FSR4_UPGRADE=1",
+        "FSR4_MODEL=int8_lite",
+        maps=mapped,
+    )
+
+    assert runs(tmp_path) == {SHORTCUT: Run.WORKS}
 
 
 def test_steam_tells_when_it_started(tmp_path: Path) -> None:

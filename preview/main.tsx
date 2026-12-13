@@ -65,9 +65,10 @@ const STEAMS_OWN: Omit<Setup, "strLaunchOptions"> = {
   strCompatToolDisplayName: "Proton 11.0-3",
   nCompatToolPriority: 85,
 };
+// Steam picks a build for a shortcut to a Windows program as it does for a game of its store.
 const setups = new Map<number, Setup>(FSR4_GAMES.map((game) => [game.appId, { strLaunchOptions: "", ...STEAMS_OWN }]));
 const [first, , , , owned] = FSR4_GAMES;
-// The last game's launch options set FSR 4 themselves; in the first one ORIGAMI switched it on.
+// The fifth game's launch options set FSR 4 themselves; in the first one ORIGAMI switched it on.
 if (owned !== undefined) {
   setups.set(owned.appId, { strLaunchOptions: "PROTON_FSR4_UPGRADE=1 %command%", ...STEAMS_OWN });
 }
@@ -120,6 +121,9 @@ Object.assign(window, {
         return { unregister: () => told.delete(tell) };
       },
       SetAppLaunchOptions: (appId: number, options: string) => {
+        change(appId, { strLaunchOptions: options });
+      },
+      SetShortcutLaunchOptions: (appId: number, options: string) => {
         change(appId, { strLaunchOptions: options });
       },
       // An empty name gives the choice back to Steam.

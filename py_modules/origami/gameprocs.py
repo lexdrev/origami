@@ -8,7 +8,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 STEAM_GAME = b"SteamAppId="
-"""In the environment of every process of a game Steam started, and of no other."""
+"""In the environment of every process of a game Steam started, and of no other. A non-Steam game
+has its shortcut's id there (seen on the console, 2026-12-13)."""
 SHADER_PROGRAM = "fossilize"
 """Steam compiles a game's shaders in the background with fossilize_replay; a process name is cut
 at 15 characters."""

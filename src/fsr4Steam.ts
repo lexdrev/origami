@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { backend, type Fsr4State, type ProtonRelease } from "./backend";
+import { backend, type Fsr4Game, type Fsr4State, type ProtonRelease } from "./backend";
 import {
   buildNeed,
   hasFsr4,
@@ -14,11 +14,12 @@ import {
   type GitHubBuild,
   type SetupDetails,
 } from "./fsr4";
-import { appDetails, appDetailsWhen } from "./steamApps";
+import { appDetails, appDetailsWhen, isShortcut, setLaunchOptions, steamName } from "./steamApps";
 import { createStore } from "./store";
 
 // FSR 4 in Steam: a game's Proton build and launch options, which only Steam's own interface sets.
-// The backend is told of every switch and keeps what the game had, to give it back.
+// The backend is told of every switch and keeps what the game had, to give it back. A non-Steam
+// game goes the same way: its shortcut has a build and launch options as a game of the store has.
 
 /** How long Steam may take to tell of a game; it answers at once for a game it knows. */
 const DETAILS_WAIT_MS = 1000;
@@ -26,6 +27,14 @@ const DETAILS_WAIT_MS = 1000;
 const CHANGE_WAIT_MS = 3000;
 /** As the update check: long enough for a slow link, and no spinning without one. */
 const RELEASE_WAIT_MS = 15_000;
+
+/**
+ * The games this Steam can switch. The backend reads the shortcuts of every Steam user of the console,
+ * and a shortcut this Steam does not have is another user's.
+ */
+export function ownGames(games: readonly Fsr4Game[]): Fsr4Game[] {
+  return games.filter((game) => !isShortcut(game.appId) || steamName(game.appId) !== null);
+}
 
 /** The game's launch options and Proton build as Steam has them now; null when Steam does not answer. */
 async function gameSetup(appId: number): Promise<GameSetup | null> {
@@ -53,9 +62,8 @@ export async function turnOn(appId: number, state: Fsr4State, mark: boolean): Pr
   const tool = picks ? setup.tool : need.build.name;
   // Told first: whatever happens next, the backend knows which build to give back.
   await backend.fsr4Enabled(appId, setup.chosen ? setup.tool : null);
-  const { Apps } = window.SteamClient;
-  if (!picks) Apps.SpecifyCompatTool(appId, tool);
-  Apps.SetAppLaunchOptions(appId, withFsr4(setup.options, state.libraryPath, mark));
+  if (!picks) window.SteamClient.Apps.SpecifyCompatTool(appId, tool);
+  setLaunchOptions(appId, withFsr4(setup.options, state.libraryPath, mark));
   const taken = await appDetailsWhen(
     appId,
     (details) => details.strCompatToolName === tool && hasFsr4(details.strLaunchOptions, state.libraryPath),
@@ -70,12 +78,11 @@ export async function turnOn(appId: number, state: Fsr4State, mark: boolean): Pr
 export async function turnOff(appId: number, state: Fsr4State): Promise<void> {
   const setup = await gameSetup(appId);
   if (setup === null) throw new Error("Steam did not tell of the game");
-  const { Apps } = window.SteamClient;
-  Apps.SetAppLaunchOptions(appId, withoutFsr4(setup.options, state.libraryPath));
+  setLaunchOptions(appId, withoutFsr4(setup.options, state.libraryPath));
   // A game ORIGAMI has no record of keeps its build: nothing tells what it had.
   const record = state.enabled.find((game) => game.appId === appId);
   // An empty name gives the choice back to Steam.
-  if (record !== undefined) Apps.SpecifyCompatTool(appId, record.tool ?? "");
+  if (record !== undefined) window.SteamClient.Apps.SpecifyCompatTool(appId, record.tool ?? "");
   // The build comes back a moment after the launch options: both are waited for, so the row names
   // the build the game runs from now on.
   const back = (details: SetupDetails) => {
@@ -115,7 +122,7 @@ export async function setMark(state: Fsr4State, mark: boolean): Promise<void> {
   for (const { appId } of state.games ?? []) {
     const setup = await gameSetup(appId);
     if (setup === null || !hasFsr4(setup.options, state.libraryPath)) continue;
-    window.SteamClient.Apps.SetAppLaunchOptions(appId, withFsr4(setup.options, state.libraryPath, mark));
+    setLaunchOptions(appId, withFsr4(setup.options, state.libraryPath, mark));
   }
 }
 

@@ -12,6 +12,9 @@ from 11-16 on, names one after the FSR4_MODEL variable. The Radeon 890M runs the
 So a game gets FSR 4 from three things: a Proton build that knows FSR4_MODEL, AMD's library on
 the disk and variables in the game's launch options. Here ORIGAMI finds the games and the builds
 and tells what a running game does; the frontend writes the launch options and tells Steam.
+
+A non-Steam game is one of the games when its shortcut runs a Windows program from a folder
+with AMD's library: its Proton build and launch options are set as a Steam game's are.
 """
 
 import json
@@ -22,7 +25,15 @@ from enum import StrEnum
 from pathlib import Path
 
 from origami.gameprocs import STEAM_GAME, game_processes
-from origami.steamfiles import block, child, parse_vdf, read_libraries, read_manifest
+from origami.steamfiles import (
+    Shortcut,
+    block,
+    child,
+    parse_vdf,
+    read_libraries,
+    read_manifest,
+    read_shortcuts,
+)
 
 BOARDS = frozenset({"RC73XA", "RC74XA"})
 """The consoles with the Radeon 890M, which the light model is made for."""
@@ -37,6 +48,9 @@ GAME_LIBRARIES = frozenset(
 later kits. A game for Vulkan carries others, which the driver's library does not replace."""
 SEARCH_DEPTH = 5
 """How deep in a game's folder the library is looked for: Unreal keeps it five folders down."""
+WINDOWS_PROGRAM = ".exe"
+"""What the shortcut of a Windows game runs. Another shortcut's program is a launcher or a script,
+and its folder is not a game's."""
 ANTICHEATS = (
     "easyanticheat",
     "battleye",
@@ -118,7 +132,8 @@ RUN_ORDER = (Run.ABSENT, Run.READY, Run.WORKS)
 
 
 def find_games(steam: Path) -> list[Game]:
-    """The installed games that carry AMD's FSR library for DirectX 12, by name.
+    """The games that carry AMD's FSR library for DirectX 12, by name: the installed ones of
+    Steam's store and the non-Steam ones its shortcuts run.
 
     Raise OSError or ValueError when Steam's list of libraries cannot be read.
     """
@@ -133,7 +148,25 @@ def find_games(steam: Path) -> list[Game]:
             upscaler, anticheat = _survey(apps / "common" / manifest.folder)
             if upscaler:
                 games[manifest.app_id] = Game(manifest.app_id, manifest.name, anticheat)
+    for shortcut in _windows_games(steam):
+        # Nothing tells where a non-Steam game's folder begins: its program's own is taken.
+        upscaler, anticheat = _survey(Path(shortcut.exe).parent)
+        if upscaler:
+            games[shortcut.app_id] = Game(shortcut.app_id, shortcut.name, anticheat)
     return sorted(games.values(), key=lambda game: game.name.casefold())
+
+
+def _windows_games(steam: Path) -> list[Shortcut]:
+    """The shortcuts that run a Windows program; none while a list of shortcuts cannot be read."""
+    try:
+        shortcuts = read_shortcuts(steam)
+    except OSError, ValueError:
+        return []
+    return [
+        shortcut
+        for shortcut in shortcuts
+        if shortcut.exe.lower().endswith(WINDOWS_PROGRAM) and Path(shortcut.exe).is_absolute()
+    ]
 
 
 def _survey(folder: Path) -> tuple[bool, bool]:
@@ -280,7 +313,7 @@ def clear_prefix(prefix: Path, write: Callable[[Path, str], None]) -> None:
 
 
 def runs(root: Path) -> dict[int, Run]:
-    """What FSR 4 does in the games that run now, by their Steam app ids."""
+    """What FSR 4 does in the games that run now, by the ids Steam knows them by."""
     found: dict[int, Run] = {}
     for process, variables in game_processes(root):
         app = next(item for item in variables if item.startswith(STEAM_GAME))[len(STEAM_GAME) :]

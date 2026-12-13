@@ -416,6 +416,8 @@ export const FSR4_GAMES: Fsr4Game[] = [
   { appId: 2420110, name: "Horizon Forbidden West", anticheat: false },
   { appId: 2073850, name: "THE FINALS", anticheat: true },
   { appId: 1091500, name: "Cyberpunk 2077", anticheat: false },
+  // A non-Steam game: Steam gives its shortcuts ids from 2^31 up.
+  { appId: 3293947715, name: "The Alters", anticheat: false },
 ];
 const FSR4_RUNNING = 1920490;
 const fsr4Query = query.get("fsr4");

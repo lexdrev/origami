@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { backend, type Fetch, type Fsr4Game, type Fsr4State, type ProtonBuild } from "../backend";
 import {
@@ -26,6 +26,7 @@ import {
   gameSetups,
   latestBuild,
   moveToNewest,
+  ownGames,
   restartSteam,
   setMark,
   turnOff,
@@ -74,7 +75,8 @@ function Found({ state }: { state: Fsr4State }) {
   const running = useStore(runningGame);
   const [setups, setSetups] = useState<Record<number, GameSetup | null>>({});
   const [busy, setBusy] = useState(false);
-  const { games } = state;
+  const found = state.games;
+  const games = useMemo(() => (found === null ? null : ownGames(found)), [found]);
   // The builds are looked for with the games: before the first look since ORIGAMI started none is known,
   // and the cards would offer to fetch a build that is there and ask GitHub of it unbidden.
   const looked = games !== null;
