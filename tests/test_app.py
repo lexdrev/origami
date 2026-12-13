@@ -2207,6 +2207,77 @@ def test_a_running_game_gets_its_own_power_while_its_profile_is_active(
 
 
 @pytest.mark.usefixtures("quick_power")
+def test_the_battery_and_the_charger_each_get_their_own_power(
+    powered: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # After a change of the supply the keeper looks this often for a while, and no event wakes it.
+    monkeypatch.setattr(power_module, "WATCH_LOOK_SECONDS", 0.005)
+    game = {
+        "app_id": 1920490,
+        "name": "The Outer Worlds",
+        "power": {"tdp": 30},
+        "on_battery": {"power": {"tdp": 10}},
+    }
+
+    def plug(*, online: bool) -> None:
+        powered.write("sys/class/power_supply/AC0/online", int(online))
+
+    async def scenario() -> None:
+        app = make_app(powered, tmp_path)
+        await app.start()
+        own = {"power": {"tdp": 15}}
+        await app.update_settings({"power": {"tdp": 25}, "power_on_battery": own})
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [15, 19, 24]
+
+        plug(online=True)
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [25, 29, 34]
+
+        # The running game's profile brings both of its own.
+        await app.update_settings({"game_power": [game]})
+        await app.set_game(1920490)
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [30, 34, 39]
+        plug(online=False)
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [10, 14, 19]
+
+        # A profile that keeps nothing apart runs the game the same on both supplies.
+        await app.update_settings({"game_power": [{**game, "on_battery": None}]})
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [25, 29, 34]
+
+        # Switched off, the battery's own settings wait: the general ones hold on both supplies.
+        await app.set_game(None)
+        await app.update_settings({"power_on_battery": {**own, "active": False}})
+        await asyncio.sleep(0.05)
+        assert written_limits(powered) == [25, 29, 34]
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_cap_is_given_back_only_when_neither_supply_keeps_one(
+    hybrid: FakeRoot, tmp_path: Path
+) -> None:
+    capped = {"tdp": 17, "cpu_boost": True, "cpu_max_mhz": 3500}
+    free = {"tdp": 17, "cpu_boost": True}
+
+    async def scenario() -> None:
+        app = make_app(hybrid, tmp_path)
+        await app.start()
+        await app.update_settings({"power": free, "power_on_battery": {"power": capped}})
+        assert Change("power", "cpu_cap", None) in await app.changes()
+
+        await app.update_settings({"power_on_battery": {"power": free}})
+        assert Change("power", "cpu_cap", None) not in await app.changes()
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.usefixtures("quick_power")
 def test_a_running_game_gets_its_own_fan_curve_while_its_profile_is_active(
     powered: FakeRoot, fan_curves: Path, tmp_path: Path
 ) -> None:

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type {
+  BatteryPower,
   FanCurve,
   GameFans,
   GameLighting,
@@ -49,12 +50,32 @@ function choose<T extends { appId: number; active: boolean }>(
 }
 
 /** The profiles after the game is set to run with its own settings or with the general ones. */
-export function chooseOwn(profiles: readonly GamePower[], game: Game, general: Power, own: boolean): GamePower[] {
-  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, power: general, active: true }));
+export function chooseOwn(
+  profiles: readonly GamePower[],
+  game: Game,
+  general: Power,
+  own: boolean,
+  onBattery: BatteryPower | null = null,
+): GamePower[] {
+  return choose(profiles, game, own, () => ({
+    appId: game.appId,
+    name: game.name,
+    power: general,
+    active: true,
+    onBattery,
+  }));
 }
 
 export function withPower(profiles: readonly GamePower[], appId: number, power: Power): GamePower[] {
   return profiles.map((profile) => (profile.appId === appId ? { ...profile, power } : profile));
+}
+
+export function withBatteryPower(
+  profiles: readonly GamePower[],
+  appId: number,
+  onBattery: BatteryPower | null,
+): GamePower[] {
+  return profiles.map((profile) => (profile.appId === appId ? { ...profile, onBattery } : profile));
 }
 
 export function without<T extends { appId: number }>(profiles: readonly T[], appId: number): T[] {

@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from origami.blocks import Context
 from origami.cpu import clear_caps, program_cap, read_boost, write_boost
-from origami.power import POLL_SECONDS, HeldPower, PowerKeeper, PowerTarget
+from origami.power import POLL_SECONDS, HeldPower, Power, PowerKeeper, PowerTarget
 from origami.settings import Settings
 from origami.tasks import BackgroundTask
 from origami.tdp import read_limits, reset_to_profile
@@ -21,11 +21,12 @@ log = logging.getLogger(__name__)
 
 
 def power_settings_changed(before: Settings, after: Settings) -> bool:
-    return (before.power, before.battery_high_tdp, before.game_power) != (
-        after.power,
-        after.battery_high_tdp,
-        after.game_power,
-    )
+    return (
+        before.power,
+        before.power_on_battery,
+        before.battery_high_tdp,
+        before.game_power,
+    ) != (after.power, after.power_on_battery, after.battery_high_tdp, after.game_power)
 
 
 class PowerBlock:
@@ -89,34 +90,48 @@ class PowerBlock:
         keeper holds nothing, and the CPU's frequency cap is not ORIGAMI's to program either. A
         plugin that holds the boost alone leaves ORIGAMI the TDP, and the boost and the cap to it.
         A cap of ORIGAMI's own that it no longer holds goes off the cores.
+
+        Settings of their own for the battery make a second target. Where only one of the two
+        leaves something to ORIGAMI, the other supply gets a target that holds nothing.
         """
-        power = settings.power_for(self._game)
         owners = await self._context.conflicts()
         own_cpu = owners.boost is None
-        if not own_cpu:
-            power = replace(power, cpu_boost=None)
-        if owners.power is not None or (
-            settings.manage_tdp is not True and power.cpu_boost is None
-        ):
-            target = None
-        else:
-            # The cap is for the boost ORIGAMI switched on; a boost left alone keeps its own top.
-            cap_mhz = power.cpu_max_mhz if power.cpu_boost is True else None
-            target = PowerTarget(
-                power,
-                tdp=settings.manage_tdp is True,
-                cpu=own_cpu,
-                cap_khz=None if cap_mhz is None else cap_mhz * 1000,
-                battery_high_tdp=settings.battery_high_tdp,
-                steam_slider=self._steam_tdp_limit,
-            )
-            await asyncio.to_thread(self._record, target)
+        target = on_battery = None
+        if owners.power is None:
+            power, battery = settings.power_for(self._game), settings.battery_power_for(self._game)
+            target = self._target(settings, power, own_cpu=own_cpu)
+            if battery is not None:
+                on_battery = self._target(settings, battery, own_cpu=own_cpu)
+                if target is None and on_battery is not None:
+                    target = PowerTarget(power, tdp=False, cpu=False)
+                elif target is not None and on_battery is None:
+                    on_battery = PowerTarget(battery, tdp=False, cpu=False)
+        held = [each for each in (target, on_battery) if each is not None]
+        for each in held:
+            await asyncio.to_thread(self._record, each)
         # The keeper lets go first: a look still running would write the cap again.
-        self._keeper.hold(target)
-        if target is None or target.cap_khz is None:
+        self._keeper.hold(target, on_battery)
+        if all(each.cap_khz is None for each in held):
             await asyncio.to_thread(self.give_back_cap, owners.boost)
         self._look_now.set()
         await self._hold.run_while(on=target is not None)
+
+    def _target(self, settings: Settings, power: Power, *, own_cpu: bool) -> PowerTarget | None:
+        """What the keeper holds for these settings; None where they leave ORIGAMI nothing."""
+        if not own_cpu:
+            power = replace(power, cpu_boost=None)
+        if settings.manage_tdp is not True and power.cpu_boost is None:
+            return None
+        # The cap is for the boost ORIGAMI switched on; a boost left alone keeps its own top.
+        cap_mhz = power.cpu_max_mhz if power.cpu_boost is True else None
+        return PowerTarget(
+            power,
+            tdp=settings.manage_tdp is True,
+            cpu=own_cpu,
+            cap_khz=None if cap_mhz is None else cap_mhz * 1000,
+            battery_high_tdp=settings.battery_high_tdp,
+            steam_slider=self._steam_tdp_limit,
+        )
 
     def give_back_tdp(self, owner: str | None) -> None:
         """Let the firmware run its platform profile's own power again; blocks briefly.

@@ -139,6 +139,12 @@ export const zh: Messages = {
     batteryHigh: "电池供电时最高 35\u00a0W",
     batteryHighOn: "性能更强 · 耗电更快",
     batteryHighOff: "节省电量",
+    ownBattery: "电池供电单独设置",
+    ownBatteryOff: "插电和电池供电使用相同设置",
+    nowOn: { charger: "当前为插电", battery: "当前为电池供电" },
+    shownFor: { charger: "下方为插电时的设置", battery: "下方为电池供电时的设置" },
+    supplies: { charger: "插电", battery: "电池" },
+    supplyNow: "当前",
     battery: "电池",
     charging: "正在充电",
     timeLeft: (hours, minutes) =>

@@ -10,7 +10,7 @@ import pytest
 from origami.buttons import ButtonAction
 from origami.fans import FanCurve, GameFans
 from origami.lighting import GameLighting, Lighting, LightMode
-from origami.power import GamePower, Power
+from origami.power import BatteryPower, GamePower, Power
 from origami.settings import (
     FIRST_TAB,
     SOUNDTRACKS_TAB,
@@ -529,5 +529,65 @@ def test_a_game_profile_is_told_by_itself() -> None:
     assert describe_changes(before, after) == (
         'game 1920490 {"app_id":1920490,"name":"The Outer Worlds",'
         '"power":{"tdp":15,"headroom":true,"cpu_boost":null,"cpu_max_mhz":null},'
-        '"active":true}; game 1245620 removed'
+        '"active":true,"on_battery":null}; game 1245620 removed'
+    )
+
+
+def test_the_battery_keeps_power_settings_of_its_own_until_they_are_taken_away() -> None:
+    settings = Settings(power=Power(25))
+    assert settings.power_on_battery is None
+    assert settings.battery_power_for(None) is None
+
+    own = {"power": {"tdp": 15, "headroom": False}}
+    apart = settings.updated({"power_on_battery": own})
+    assert apart.power == Power(25)
+    assert apart.battery_power_for(None) == Power(15, headroom=False)
+    assert apart.to_json()["power_on_battery"] == {
+        "power": Power(15, headroom=False).to_json(),
+        "active": True,
+    }
+
+    # Switched off, they wait, and the battery runs with the charger's.
+    waiting = apart.updated({"power_on_battery": {**own, "active": False}})
+    assert waiting.power_on_battery == BatteryPower(Power(15, headroom=False), active=False)
+    assert waiting.battery_power_for(None) is None
+    with pytest.raises(ValueError, match="tdp"):
+        settings.updated({"power_on_battery": {"power": {"tdp": 50}}})
+    with pytest.raises(ValueError, match="active"):
+        settings.updated({"power_on_battery": {**own, "active": 1}})
+
+
+def test_a_games_profile_has_its_own_settings_for_the_battery_or_none() -> None:
+    apart = {
+        "app_id": 1920490,
+        "name": "The Outer Worlds",
+        "power": {"tdp": 30},
+        "on_battery": {"power": {"tdp": 10}},
+    }
+    same = {"app_id": 7, "name": "Other", "power": {"tdp": 20}}
+    waiting = {**apart, "app_id": 8, "active": False}
+    settings = Settings(power=Power(25), power_on_battery=BatteryPower(Power(15))).updated(
+        {"game_power": [apart, same, waiting]}
+    )
+
+    assert settings.battery_power_for(1920490) == Power(10)
+    # A profile that keeps nothing apart runs its game the same on both supplies.
+    assert settings.power_for(7) == Power(20)
+    assert settings.battery_power_for(7) is None
+    # A waiting profile, a game without one and no game run the general settings.
+    assert settings.battery_power_for(8) == settings.battery_power_for(42) == Power(15)
+    assert settings.game_power[0].to_json()["on_battery"] == BatteryPower(Power(10)).to_json()
+    with pytest.raises(ValueError, match="tdp"):
+        Settings().updated({"game_power": [{**apart, "on_battery": {"power": {"tdp": 50}}}]})
+
+
+def test_restoring_leaves_the_cpu_to_the_system_on_the_battery_too() -> None:
+    boosted = BatteryPower(Power(15, cpu_boost=True, cpu_max_mhz=3500))
+    game = GamePower(7, "Game", Power(20, cpu_boost=False), on_battery=boosted)
+
+    restored = Settings(power_on_battery=boosted, game_power=(game,)).restored()
+
+    assert restored.power_on_battery == BatteryPower(Power(15))
+    assert restored.game_power == (
+        GamePower(7, "Game", Power(20), on_battery=BatteryPower(Power(15))),
     )

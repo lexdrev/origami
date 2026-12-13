@@ -614,3 +614,121 @@ def test_a_boost_without_a_cap_leaves_the_cores_their_top(cpus: Console) -> None
     assert cpus.tick() is None
 
     assert boosted_caps(cpus) == {2_000_000}
+
+
+def test_the_battery_gets_its_own_settings_and_the_charger_the_others(
+    console: Console, info: pytest.LogCaptureFixture
+) -> None:
+    console.keeper.hold(PowerTarget(Power(25), tdp=True), PowerTarget(Power(15), tdp=True))
+    console.tick()
+    assert console.limits() == Limits(15, 19, 24)
+
+    console.plug(online=True)
+    console.tick(0.1)
+    assert console.limits() == Limits(25, 29, 34)
+    assert "TDP 25 / 29 / 34 W written: charger in" in info.text
+
+    console.plug(online=False)
+    console.tick(0.1)
+    assert console.limits() == Limits(15, 19, 24)
+    assert console.keeper.held() == HeldPower(
+        Limits(15, 19, 24), battery_capped=False, contested=False
+    )
+
+
+def test_without_settings_for_the_battery_the_same_ones_are_held_on_both(console: Console) -> None:
+    console.keeper.hold(PowerTarget(Power(25), tdp=True), PowerTarget(Power(15), tdp=True))
+    console.tick()
+
+    console.keeper.hold(PowerTarget(Power(25), tdp=True))
+    console.tick()
+    assert console.limits() == Limits(25, 29, 34)
+
+
+def test_settings_of_the_supply_not_in_use_write_nothing_until_it_comes(
+    console: Console, info: pytest.LogCaptureFixture
+) -> None:
+    charger = PowerTarget(Power(25), tdp=True)
+    console.plug(online=True)
+    console.keeper.hold(charger, PowerTarget(Power(15), tdp=True))
+    console.tick()
+    assert console.limits() == Limits(25, 29, 34)
+    info.clear()
+
+    # Seen on the console: each step of the battery's TDP wrote the charger's limits once more.
+    for battery in (PowerTarget(Power(14), tdp=True), None, PowerTarget(Power(13), tdp=True)):
+        console.keeper.hold(charger, battery)
+        assert console.tick() is None
+    assert "written" not in info.text
+    assert console.limits() == Limits(25, 29, 34)
+
+    console.plug(online=False)
+    console.tick(0.1)
+    assert console.limits() == Limits(13, 17, 22)
+    info.clear()
+
+    console.keeper.hold(PowerTarget(Power(20), tdp=True), PowerTarget(Power(13), tdp=True))
+    console.tick()
+    assert "written" not in info.text
+    assert console.limits() == Limits(13, 17, 22)
+
+    console.plug(online=True)
+    console.tick(0.1)
+    assert console.limits() == Limits(20, 24, 29)
+
+
+def test_the_cap_of_the_supply_not_in_use_is_not_programmed_on_the_other(cpus: Console) -> None:
+    capped = PowerTarget(Power(cpu_boost=True, cpu_max_mhz=3500), tdp=False, cap_khz=3_500_000)
+    lower = PowerTarget(Power(cpu_boost=True, cpu_max_mhz=3000), tdp=False, cap_khz=3_000_000)
+    cpus.root.write("sys/class/power_supply/AC0/online", 1)
+    cpus.keeper.hold(capped)
+    cpus.tick()
+    assert cpus.tick() == "after a change"
+
+    cpus.keeper.hold(capped, lower)
+    assert cpus.tick() is None
+    assert boosted_caps(cpus) == {3_500_000, 3_324_676}
+
+    cpus.root.write("sys/class/power_supply/AC0/online", 0)
+    cpus.tick()
+    assert boosted_caps(cpus) == {3_000_000}
+    assert cpus.tick() == "after a change"
+
+
+def test_the_cap_of_one_supplys_settings_goes_off_the_cores_on_the_other(
+    cpus: Console, info: pytest.LogCaptureFixture
+) -> None:
+    capped = PowerTarget(Power(cpu_boost=True, cpu_max_mhz=3500), tdp=False, cap_khz=3_500_000)
+    free = PowerTarget(Power(cpu_boost=True), tdp=False)
+    tops = {5_090_910, 3_324_676}
+    cpus.root.write("sys/class/power_supply/AC0/online", 1)
+    cpus.keeper.hold(capped, free)
+    cpus.tick()
+    cpus.tick()
+    assert boosted_caps(cpus) == {3_500_000, 3_324_676}
+
+    cpus.root.write("sys/class/power_supply/AC0/online", 0)
+    cpus.tick()
+    assert boosted_caps(cpus) == tops
+    assert "CPU cores uncapped" in info.text
+
+    cpus.root.write("sys/class/power_supply/AC0/online", 1)
+    cpus.tick()
+    assert boosted_caps(cpus) == {3_500_000, 3_324_676}
+
+
+def test_a_supply_whose_settings_leave_origami_nothing_loses_the_other_ones_cap(
+    cpus: Console,
+) -> None:
+    capped = PowerTarget(Power(cpu_boost=True, cpu_max_mhz=3500), tdp=False, cap_khz=3_500_000)
+    cpus.root.write("sys/class/power_supply/AC0/online", 1)
+    cpus.keeper.hold(capped, PowerTarget(Power(), tdp=False, cpu=False))
+    cpus.tick()
+    cpus.tick()
+
+    cpus.root.write("sys/class/power_supply/AC0/online", 0)
+    cpus.tick()
+
+    # The boost stays as it was left; only ORIGAMI's cap goes.
+    assert cpus.boost() == "1\n"
+    assert boosted_caps(cpus) == {5_090_910, 3_324_676}

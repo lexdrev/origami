@@ -244,6 +244,8 @@ export const setVibration = liveSetting("vibration");
 export const setTriggerRumble = liveSetting("triggerRumble");
 /** Saves the power settings; the limits ORIGAMI holds follow them. */
 export const setPower = liveSetting("power", refreshHeldPower);
+/** Saves the battery's own power settings; null and switched off, the charger's hold on both supplies. */
+export const setPowerOnBattery = liveSetting("powerOnBattery", refreshHeldPower);
 /** Saves the fan curve. */
 export const setFans = liveSetting("fans");
 /** Saves the games' own fan curves; the running game's goes to the fans at once. */

@@ -14,7 +14,7 @@ from origami.fans import FanCurve, GameFans
 from origami.fsutil import atomic_write_text, set_aside
 from origami.jsonio import expect_bool, parse_object
 from origami.lighting import GameLighting, Lighting
-from origami.power import GamePower, Power
+from origami.power import BatteryPower, GamePower, Power, kept_apart
 from origami.saturation import MAX_PERCENT as MAX_SATURATION
 from origami.sharpness import GameSharpness, Sharpness
 from origami.sound import GameSound, Sound
@@ -85,6 +85,9 @@ class Settings:
     power: Power = field(default_factory=Power)
     """TDP, its headroom and the CPU boost with its frequency cap; the factory's limits and the
     system's CPU until the user changes them."""
+    power_on_battery: BatteryPower | None = None
+    """The same settings for the battery, kept apart while their switch is on; None until it
+    first goes on, and the console runs the same on the charger and off it."""
     battery_high_tdp: bool = False
     """The TDP may go over 25 W on the battery too."""
     game_power: tuple[GamePower, ...] = ()
@@ -110,6 +113,14 @@ class Settings:
             if profile.app_id == game and profile.active:
                 return profile.power
         return self.power
+
+    def battery_power_for(self, game: int | None) -> Power | None:
+        """The power a game runs with on the battery where that is kept apart: its own profile's
+        while that is active, else the general one's. None runs it as on the charger."""
+        for profile in self.game_power:
+            if profile.app_id == game and profile.active:
+                return kept_apart(profile.on_battery)
+        return kept_apart(self.power_on_battery)
 
     def lighting_for(self, game: int | None) -> Lighting | None:
         """The lighting the rings show while a game runs: its own profile while that is active,
@@ -153,6 +164,7 @@ class Settings:
         of them applies until its game's switch goes on again. The mark of FSR 4 stays as it is:
         the launch options of the games that still have FSR 4 carry it.
         """
+        on_battery = self.power_on_battery
         return Settings(
             language=self.language,
             qam_tab=self.qam_tab,
@@ -162,11 +174,9 @@ class Settings:
             vibration=None,
             manage_tdp=None,
             power=self.power.left_to_the_system(),
+            power_on_battery=(None if on_battery is None else on_battery.left_to_the_system()),
             battery_high_tdp=self.battery_high_tdp,
-            game_power=tuple(
-                replace(profile, power=profile.power.left_to_the_system())
-                for profile in self.game_power
-            ),
+            game_power=tuple(profile.left_to_the_system() for profile in self.game_power),
             game_fans=tuple(replace(profile, active=False) for profile in self.game_fans),
             game_sound=tuple(replace(profile, active=False) for profile in self.game_sound),
             game_sharpness=tuple(replace(profile, active=False) for profile in self.game_sharpness),
@@ -186,7 +196,7 @@ class Settings:
                     parsed[key] = None if value is None else expect_bool(key, value)
                 case "qam_tab_before":
                     parsed[key] = _tab_position(value)
-                case "lighting" | "vibration" | "trigger_rumble" | "fans" | "sound" | "sharpness":
+                case key if key in _OPTIONAL:
                     parsed[key] = None if value is None else _OPTIONAL[key].from_json(value)
                 case "saturation":
                     parsed[key] = _saturation(value)
@@ -226,6 +236,9 @@ class Settings:
             ),
             "manage_tdp": self.manage_tdp,
             "power": self.power.to_json(),
+            "power_on_battery": (
+                None if self.power_on_battery is None else self.power_on_battery.to_json()
+            ),
             "battery_high_tdp": self.battery_high_tdp,
             "game_power": [profile.to_json() for profile in self.game_power],
             "fans": None if self.fans is None else self.fans.to_json(),
@@ -238,10 +251,13 @@ class Settings:
         }
 
 
-_OPTIONAL: dict[str, type[Lighting | Vibration | TriggerRumble | FanCurve | Sound | Sharpness]] = {
+_OPTIONAL: dict[
+    str, type[Lighting | Vibration | TriggerRumble | BatteryPower | FanCurve | Sound | Sharpness]
+] = {
     "lighting": Lighting,
     "vibration": Vibration,
     "trigger_rumble": TriggerRumble,
+    "power_on_battery": BatteryPower,
     "fans": FanCurve,
     "sound": Sound,
     "sharpness": Sharpness,

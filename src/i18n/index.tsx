@@ -19,7 +19,7 @@ import type { FanPreset, HoldState } from "../fans";
 import type { GameStatus } from "../fsr4";
 import type { LightLevel, PaletteColour } from "../lighting";
 import type { TriggerPattern } from "../triggers";
-import type { TdpPreset } from "../power";
+import type { Supply, TdpPreset } from "../power";
 import type { SaturationPreset } from "../saturation";
 import type { SharpnessPreset, SharpnessStatus } from "../sharpness";
 import type { VibrationPreset } from "../vibration";
@@ -205,6 +205,14 @@ export interface Messages {
     batteryHigh: string;
     batteryHighOn: string;
     batteryHighOff: string;
+    ownBattery: string;
+    ownBatteryOff: string;
+    /** The supply in use, to start the card's subtitle while the battery has its own settings. */
+    nowOn: Record<Supply, string>;
+    /** Whose settings the screen shows below, to end that subtitle. */
+    shownFor: Record<Supply, string>;
+    supplies: Record<Supply, string>;
+    supplyNow: string;
     battery: string;
     charging: string;
     timeLeft(hours: number, minutes: number): string;

@@ -25,6 +25,7 @@ const fresh: Settings = {
   manageTdp: true,
   power: { tdp: 17, headroom: true, cpuBoost: null, cpuMaxMhz: null },
   batteryHighTdp: false,
+  powerOnBattery: null,
   gamePower: [],
   gameSound: [],
   gameLighting: [],

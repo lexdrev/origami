@@ -138,6 +138,10 @@ let settings: Settings = {
   armouryCrateHold: null,
   manageTdp: true,
   power: { tdp: 17, headroom: true, cpuBoost: null, cpuMaxMhz: null },
+  // "?apart" starts with the battery's own power settings switched on.
+  powerOnBattery: query.has("apart")
+    ? { power: { tdp: 13, headroom: false, cpuBoost: false, cpuMaxMhz: null }, active: true }
+    : null,
   batteryHighTdp: false,
   gamePower: [
     {
@@ -145,9 +149,10 @@ let settings: Settings = {
       name: "The Outer Worlds: Spacer's Choice Edition",
       power: { tdp: 15, headroom: true, cpuBoost: true, cpuMaxMhz: null },
       active: true,
+      onBattery: null,
     },
-    { appId: 1091500, name: "Cyberpunk 2077", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true },
-    { appId: 990080, name: "Hogwarts Legacy", power: { tdp: 20, headroom: false, cpuBoost: false, cpuMaxMhz: null }, active: false },
+    { appId: 1091500, name: "Cyberpunk 2077", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true, onBattery: null },
+    { appId: 990080, name: "Hogwarts Legacy", power: { tdp: 20, headroom: false, cpuBoost: false, cpuMaxMhz: null }, active: false, onBattery: null },
   ],
   // "?hold" starts with the fans holding a temperature.
   fans: { enabled: true, points: [0, 10, 25, 40, 55, 75, 100], hold: query.has("hold"), target: 60 },
@@ -221,7 +226,9 @@ const changes: Change[] = [
 
 // Settings.restored in the backend: nothing of the system is left to ORIGAMI.
 function restoreAll(): Settings {
-  const withoutBoost = (power: Settings["power"]) => ({ ...power, cpuBoost: null });
+  const withoutBoost = (power: Settings["power"]) => ({ ...power, cpuBoost: null, cpuMaxMhz: null });
+  const apartWithoutBoost = (apart: Settings["powerOnBattery"]) =>
+    apart === null ? null : { ...apart, power: withoutBoost(apart.power) };
   settings = {
     ...settings,
     qamAssist: null,
@@ -237,7 +244,12 @@ function restoreAll(): Settings {
     armouryCrateHold: null,
     manageTdp: null,
     power: withoutBoost(settings.power),
-    gamePower: settings.gamePower.map((game) => ({ ...game, power: withoutBoost(game.power) })),
+    powerOnBattery: apartWithoutBoost(settings.powerOnBattery),
+    gamePower: settings.gamePower.map((game) => ({
+      ...game,
+      power: withoutBoost(game.power),
+      onBattery: apartWithoutBoost(game.onBattery),
+    })),
     fans: null,
     gameFans: settings.gameFans.map((game) => ({ ...game, active: false })),
     sound: null,
@@ -282,17 +294,24 @@ function allyFans(): Telemetry["fans"] | null {
   return { speedsRpm: [4900, 4900], cpuTempC: 58.2, gpuTempC: 56, holdCurve: holdCurve(target) };
 }
 
+/** The general power settings in use: the battery's own with "?battery" while they are switched on. */
+function powerNow(): Settings["power"] {
+  const apart = settings.powerOnBattery;
+  return query.has("battery") && apart?.active === true ? apart.power : settings.power;
+}
+
 // "?battery" takes the charger away: the battery tells how long it lasts.
 function telemetry(): Telemetry {
   const wobble = Math.sin(Date.now() / 4000);
   const onBattery = query.has("battery");
+  const power = powerNow();
   return {
     power: {
-      tdpLimitW: settings.power.tdp,
+      tdpLimitW: power.tdp,
       tdpTopW: 35,
       batteryTdpTopW: 35,
-      packagePowerW: settings.power.tdp - 0.1 + wobble * 0.3,
-      cpuBoost: settings.power.cpuBoost ?? false,
+      packagePowerW: power.tdp - 0.1 + wobble * 0.3,
+      cpuBoost: power.cpuBoost ?? false,
       onBattery,
       battery: onBattery
         ? { percent: 54, charging: false, minutesLeft: 95, untilPct: 10, drainW: 29.4 + wobble * 0.2, capacityPct: 93 }
@@ -558,7 +577,7 @@ function cleanUp(keys: string[]): Cleaned {
 
 // The limits as asus-armoury takes them on the charger: the boost from 14 W, the peak from 19 W.
 function heldPower(): HeldPower {
-  const { tdp, headroom } = settings.power;
+  const { tdp, headroom } = powerNow();
   if (!settings.manageTdp) return { limits: null, batteryCapped: false, contested: false };
   const sppt = Math.min(Math.max(headroom ? tdp + 4 : tdp, 14), 45);
   const fppt = Math.min(Math.max(headroom ? tdp + 9 : tdp, 19), 55);

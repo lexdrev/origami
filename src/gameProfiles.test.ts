@@ -33,6 +33,7 @@ import {
   summary,
   withFans,
   withLighting,
+  withBatteryPower,
   withPower,
   withSharpness,
   withSound,
@@ -44,17 +45,21 @@ import { ru } from "./i18n/ru";
 const NBSP = "\u00a0";
 const general: Power = { tdp: 17, headroom: true, cpuBoost: false, cpuMaxMhz: null };
 const game = { appId: 1920490, name: "The Outer Worlds" };
-const other: GamePower = { appId: 7, name: "Other", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true };
+const other: GamePower = { appId: 7, name: "Other", power: { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null }, active: true, onBattery: null };
 
 describe("game profiles", () => {
   it("start as a copy of the general settings the first time the game is picked", () => {
-    expect(chooseOwn([other], game, general, true)).toEqual([other, { ...game, power: general, active: true }]);
+    const made = { ...game, power: general, active: true, onBattery: null };
+    expect(chooseOwn([other], game, general, true)).toEqual([other, made]);
+    // The battery's own settings are copied with the charger's.
+    const apart = { power: { ...general, tdp: 13 }, active: true };
+    expect(chooseOwn([], game, general, true, apart)).toEqual([{ ...made, onBattery: apart }]);
     // Keeping the general settings for a game without a profile makes none.
     expect(chooseOwn([other], game, general, false)).toEqual([other]);
   });
 
   it("wait with their values while the game runs the general settings", () => {
-    const own = { ...game, power: { tdp: 13, headroom: false, cpuBoost: true, cpuMaxMhz: null }, active: true };
+    const own = { ...game, power: { tdp: 13, headroom: false, cpuBoost: true, cpuMaxMhz: null }, active: true, onBattery: null };
 
     const waiting = chooseOwn([own, other], game, general, false);
     expect(profileOf(waiting, game.appId)).toEqual({ ...own, active: false });
@@ -62,10 +67,12 @@ describe("game profiles", () => {
   });
 
   it("change and go one game at a time", () => {
-    const own = { ...game, power: general, active: true };
+    const own = { ...game, power: general, active: true, onBattery: null };
     const faster = { ...general, tdp: 25 };
+    const apart = { power: { ...general, tdp: 13 }, active: true };
 
     expect(withPower([own, other], game.appId, faster)).toEqual([{ ...own, power: faster }, other]);
+    expect(withBatteryPower([own, other], game.appId, apart)).toEqual([{ ...own, onBattery: apart }, other]);
     expect(without([own, other], game.appId)).toEqual([other]);
   });
 

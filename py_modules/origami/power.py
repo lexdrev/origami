@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import cast
 
 from origami.cpu import (
+    clear_caps,
     cores_under_top,
     over_cap,
     read_boost,
@@ -169,6 +170,37 @@ class Power:
 
 
 @dataclass(frozen=True, slots=True)
+class BatteryPower:
+    """The Power screen's settings for the battery, kept apart from the charger's."""
+
+    power: Power
+    active: bool = True
+    """Off, the battery runs with the charger's settings and these wait."""
+
+    @classmethod
+    def from_json(cls, value: object) -> BatteryPower:
+        """Parse the battery's settings sent by the frontend or saved; ValueError on bad input."""
+        if not isinstance(value, dict):
+            raise ValueError("The battery's power must be an object")
+        data = cast("dict[str, object]", value)
+        return cls(
+            power=Power.from_json(data.get("power")),
+            active=expect_bool("active", data.get("active", True)),
+        )
+
+    def to_json(self) -> dict[str, JsonValue]:
+        return {"power": self.power.to_json(), "active": self.active}
+
+    def left_to_the_system(self) -> BatteryPower:
+        return replace(self, power=self.power.left_to_the_system())
+
+
+def kept_apart(on_battery: BatteryPower | None) -> Power | None:
+    """The battery's own settings while they are switched on; None runs it as the charger."""
+    return on_battery.power if on_battery is not None and on_battery.active else None
+
+
+@dataclass(frozen=True, slots=True)
 class GamePower:
     """A game's own power settings, made as a copy of the general ones when it is first chosen."""
 
@@ -179,13 +211,20 @@ class GamePower:
     power: Power
     active: bool = True
     """The game runs with this profile; off, it runs with the general settings and this waits."""
+    on_battery: BatteryPower | None = None
+    """The game's settings for the battery; None until its switch first goes on."""
 
     @classmethod
     def from_json(cls, value: object) -> GamePower:
         """Parse a game's profile sent by the frontend or saved; raise ValueError on bad input."""
         data, app_id, name, active = parse_game(value, "power")
+        on_battery = data.get("on_battery")
         return cls(
-            app_id=app_id, name=name, power=Power.from_json(data.get("power")), active=active
+            app_id=app_id,
+            name=name,
+            power=Power.from_json(data.get("power")),
+            active=active,
+            on_battery=None if on_battery is None else BatteryPower.from_json(on_battery),
         )
 
     def to_json(self) -> dict[str, JsonValue]:
@@ -194,7 +233,17 @@ class GamePower:
             "name": self.name,
             "power": self.power.to_json(),
             "active": self.active,
+            "on_battery": None if self.on_battery is None else self.on_battery.to_json(),
         }
+
+    def left_to_the_system(self) -> GamePower:
+        """This profile with the CPU left as the system has it, on the charger and off it."""
+        on_battery = self.on_battery
+        return replace(
+            self,
+            power=self.power.left_to_the_system(),
+            on_battery=None if on_battery is None else on_battery.left_to_the_system(),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,12 +288,28 @@ class _Seen:
     asleep: float
 
 
+def _asked_of_cpu(target: PowerTarget | None) -> tuple[bool | None, bool, int | None] | None:
+    return None if target is None else (target.power.cpu_boost, target.cpu, target.cap_khz)
+
+
+def _held_on(
+    target: PowerTarget | None, on_battery: PowerTarget | None, *, mains: bool
+) -> PowerTarget | None:
+    """The settings held on this supply; none where nothing is held at all."""
+    if target is None or mains or on_battery is None:
+        return target
+    return on_battery
+
+
 class PowerKeeper:
     """Holds the power settings; tick() takes one look at the hardware and blocks while it does.
 
     The plugin calls tick() from a thread every POLL_SECONDS, and the other methods from its event
     loop, so a lock keeps them apart. The CPU's cap needs a pause between two writes, which a
     thread must not sleep through, so tick() only says when it is due and the plugin programs it.
+
+    Settings of their own for the battery are a second target: each look holds the one of the
+    supply in use, and the charger coming or going is followed as before, with the other target.
     """
 
     def __init__(
@@ -259,6 +324,8 @@ class PowerKeeper:
         self._asleep = asleep
         self._lock = threading.Lock()
         self._target: PowerTarget | None = None
+        self._on_battery: PowerTarget | None = None
+        """What is held on the battery where that differs; None holds the same on both supplies."""
         self._seen: _Seen | None = None
         self._due: list[tuple[float, str]] = []
         """When to write the limits, and why."""
@@ -279,31 +346,39 @@ class PowerKeeper:
         """Whether the CPU's cooling caps were renewed since the boost went on, or since a wake."""
         self._cap_told: int | None = None
         """The cap of ORIGAMI's own the log told of last."""
+        self._own_cap = False
+        """A cap of ORIGAMI's own is on the cores, written for a target that had one."""
         self._held = HeldPower(None, battery_capped=False, contested=False)
 
-    def hold(self, target: PowerTarget | None) -> None:
-        """Hold these settings from the next tick on; None holds nothing."""
+    def hold(self, target: PowerTarget | None, on_battery: PowerTarget | None = None) -> None:
+        """Hold these settings from the next tick on, and the second ones while on the battery.
+
+        None holds nothing; no second target holds the first on both supplies. Settings that
+        change for the other supply alone write nothing now: its coming is followed with them.
+        """
         with self._lock:
-            if target == self._target:
+            if (target, on_battery) == (self._target, self._on_battery):
                 return
-            before, self._target = self._target, target
+            # Before the first look either supply may be the one in use.
+            supplies = (True, False) if self._seen is None else (self._seen.mains,)
+            before = [_held_on(self._target, self._on_battery, mains=mains) for mains in supplies]
+            after = [_held_on(target, on_battery, mains=mains) for mains in supplies]
+            self._target, self._on_battery = target, on_battery
             self._contested = False
             self._foreign.clear()
             now = self._clock()
-            self._due.append((now, "settings"))
+            if before != after:
+                self._due.append((now, "settings"))
             # The cap needs programming when the keeper starts, when the boost goes off and when
             # ORIGAMI's own cap changes.
-            if (
-                before is None
-                or target is None
-                or before.power.cpu_boost != target.power.cpu_boost
-                or before.cpu != target.cpu
-                or before.cap_khz != target.cap_khz
-            ):
+            if [_asked_of_cpu(held) for held in before] != [_asked_of_cpu(held) for held in after]:
                 self._cap_due = now
                 self._cap_told = None
             if target is None or not target.tdp:
                 self._held = HeldPower(None, battery_capped=False, contested=False)
+            if all(held is None or held.cap_khz is None for held in (target, on_battery)):
+                # No cap is held any more: whoever called gives the cores their top back.
+                self._own_cap = False
 
     def game_started(self) -> None:
         """Write the limits again as Steam settles a game that starts, and keep the cap."""
@@ -344,12 +419,19 @@ class PowerKeeper:
                 return None
             now = self._clock()
             mains = on_mains(self._root)
+            if not mains and self._on_battery is not None:
+                target = self._on_battery
             self._notice_changes(now, mains=mains)
             try:
                 if target.tdp:
                     self._hold_tdp(now, target, mains=mains)
                 else:
                     self._due.clear()
+                if target.cap_khz is None and self._own_cap:
+                    # The cap of the other supply's settings, or of the ones held before.
+                    clear_caps(self._root)
+                    self._own_cap = False
+                    log.info("CPU cores uncapped: the settings held now have no cap")
                 if not target.cpu:
                     self._cap_due = None
                     return None
@@ -476,6 +558,7 @@ class PowerKeeper:
             if target.cap_khz is None:
                 self._cap_due = None
                 return None
+            self._own_cap = True
             if write_caps(self._root, target.cap_khz) and self._cap_told != target.cap_khz:
                 # Told once: a cap a core does not take is written at every look.
                 self._cap_told = target.cap_khz

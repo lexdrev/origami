@@ -214,6 +214,13 @@ export interface Power {
   cpuMaxMhz: number | null;
 }
 
+/** The Power screen's settings for the battery, kept apart from the charger's (origami.power.BatteryPower). */
+export interface BatteryPower {
+  power: Power;
+  /** Off, the battery runs with the charger's settings and these wait. */
+  active: boolean;
+}
+
 /** A game's own power settings, made as a copy of the general ones (origami.power.GamePower). */
 export interface GamePower {
   /** Steam's app id; non-Steam shortcuts have one as well. */
@@ -223,6 +230,8 @@ export interface GamePower {
   power: Power;
   /** The game runs with this profile; off, it runs with the general settings and this waits. */
   active: boolean;
+  /** The game's settings for the battery; null until its switch first goes on. */
+  onBattery: BatteryPower | null;
 }
 
 /** The SoC's three power limits in watts (origami.tdp.Limits). */
@@ -358,6 +367,8 @@ export interface Settings {
    */
   manageTdp: boolean | null;
   power: Power;
+  /** The same settings for the battery, kept apart while their switch is on; null until it first goes on. */
+  powerOnBattery: BatteryPower | null;
   /** The TDP may go over 25 W on the battery too. */
   batteryHighTdp: boolean;
   /** Games with power settings of their own, one profile each. */

@@ -5,17 +5,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { en } from "./i18n/en";
 import { ru } from "./i18n/ru";
-import type { CpuRange } from "./backend";
+import type { CpuRange, Power } from "./backend";
 import {
   batteryTakesMore,
   batteryTexts,
   capChoices,
   highestTdp,
   limitsFor,
+  powerOn,
   presetOf,
   steamTdpSlider,
+  supplyInUse,
+  tdpScale,
   tdpTop,
   watchSteamTdpLimit,
+  type PowerSets,
 } from "./power";
 
 // The backend and Steam's performance store, which exist only inside Steam.
@@ -163,5 +167,42 @@ describe("the frequency caps under the boost", () => {
 
   it("are none where the CPU does not tell its range", () => {
     expect(capChoices(null)).toEqual([]);
+  });
+});
+
+describe("the battery's own settings", () => {
+  const charger: Power = { tdp: 25, headroom: true, cpuBoost: null, cpuMaxMhz: null };
+  const battery: Power = { tdp: 13, headroom: false, cpuBoost: false, cpuMaxMhz: null };
+  const plugged = { onBattery: false, tdpTopW: 35, batteryTdpTopW: 35 };
+  const unplugged = { onBattery: true, tdpTopW: 35, batteryTdpTopW: 35 };
+
+  it("hold on the battery only while they are switched on", () => {
+    const apart: PowerSets = { power: charger, onBattery: { power: battery, active: true } };
+    expect(powerOn(apart, "battery")).toBe(battery);
+    expect(powerOn(apart, "charger")).toBe(charger);
+
+    // Switched off they wait, and not made yet there is one set for both supplies.
+    expect(powerOn({ power: charger, onBattery: { power: battery, active: false } }, "battery")).toBe(charger);
+    expect(powerOn({ power: charger, onBattery: null }, "battery")).toBe(charger);
+  });
+
+  it("are shown for the supply the console runs from, once that is known", () => {
+    expect(supplyInUse(null)).toBeNull();
+    expect(supplyInUse(plugged)).toBe("charger");
+    expect(supplyInUse(unplugged)).toBe("battery");
+  });
+
+  it("have the scale of their own supply, whichever the console runs from", () => {
+    // The supply in use: as the one set for both has it.
+    expect(tdpScale(plugged, false, "charger")).toEqual({ top: 35, highest: 35 });
+    expect(tdpScale(unplugged, false, "battery")).toEqual({ top: 35, highest: 25 });
+    expect(tdpScale(unplugged, true, "battery")).toEqual({ top: 35, highest: 35 });
+
+    // The other one: the battery keeps its 25 W on the charger too, the charger has the whole scale.
+    expect(tdpScale(plugged, false, "battery")).toEqual({ top: 35, highest: 25 });
+    expect(tdpScale({ ...plugged, batteryTdpTopW: 20 }, true, "battery")).toEqual({ top: 20, highest: 20 });
+    expect(tdpScale({ ...unplugged, tdpTopW: 30 }, false, "charger")).toEqual({ top: 35, highest: 35 });
+    // Before the readings are in the console counts as on the charger.
+    expect(tdpScale(null, false, "charger")).toEqual({ top: 35, highest: 35 });
   });
 });

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-import type { BatteryTelemetry, CpuRange, Limits, Power, Settings, Telemetry } from "../backend";
-import { chooseOwn, profileOf, withPower, type Game } from "../gameProfiles";
+import type { BatteryPower, BatteryTelemetry, CpuRange, Limits, Power, Settings, Telemetry } from "../backend";
+import { chooseOwn, profileOf, withBatteryPower, withPower, type Game } from "../gameProfiles";
 import { openedProfile, runningGame } from "../games";
 import { useMessages } from "../i18n";
 import { formatNumber, withUnit } from "../i18n/format";
@@ -14,19 +14,32 @@ import {
   batteryTexts,
   capChoices,
   formatWatts,
-  highestTdp,
   limitsFor,
   MIN_TDP,
+  powerOn,
   presetOf,
   steamTdpSlider,
+  supplyInUse,
   TDP_PRESETS,
   TDP_STEP,
+  tdpScale,
   tdpTop,
+  type PowerSets,
+  type Supply,
 } from "../power";
 import { unset } from "../problems";
 import { mainWindow, QuickAccessTab, steamTab } from "../quickAccess";
 import { UISound } from "../sounds";
-import { conflicts, heldPower, info, refreshConflicts, setGamePower, setPower, updateSettings } from "../state";
+import {
+  conflicts,
+  heldPower,
+  info,
+  refreshConflicts,
+  setGamePower,
+  setPower,
+  setPowerOnBattery,
+  updateSettings,
+} from "../state";
 import { settings } from "../state";
 import { useStore } from "../store";
 import { Alert, Card, CardTitles, Header, Screen, SwitchLine } from "../ui/blocks";
@@ -111,7 +124,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
           {boostOwner !== null ? (
             <BoostOwnedBy owner={boostOwner} />
           ) : (
-            <BoostCard power={current.value.power} general={null} readings={power} cpu={cpu} onChange={setPower} />
+            <OwnBoost setting={current.value} power={power} cpu={cpu} />
           )}
         </>
       )}
@@ -140,25 +153,37 @@ function OwnPower({ setting, power, game, boostOwner, cpu }: OwnPowerProps) {
   const held = useStore(heldPower);
   const running = useStore(runningGame);
   const steamSlider = useStore(steamTdpSlider) === true;
+  const [picked, setPicked] = useState<Supply | null>(null);
   const profile = game === null ? undefined : profileOf(setting.gamePower, game.appId);
   const own = profile?.active === true;
-  const shownPower = profile !== undefined && own ? profile.power : setting.power;
-  const general = own ? setting.power : null;
+  const generalSets: PowerSets = { power: setting.power, onBattery: setting.powerOnBattery };
+  const sets: PowerSets =
+    profile !== undefined && own ? { power: profile.power, onBattery: profile.onBattery } : generalSets;
+  const inUse = supplyInUse(power);
+  const supply = shownSupply(sets, picked ?? inUse);
+  const shownPower = powerOn(sets, supply);
+  const general = own ? powerOn(generalSets, supply) : null;
   // The readings and the held limits belong to what applies now: the running game's own settings
-  // while it has an active profile, else the general ones.
+  // while it has an active profile, else the general ones, and of them those of the supply in use.
   const runningProfile = running === null ? undefined : profileOf(setting.gamePower, running.appId);
   const appliedGame = runningProfile?.active === true ? runningProfile.appId : null;
-  const applied = appliedGame === (own ? game?.appId : null);
+  const applied = appliedGame === (own ? game?.appId : null) && powerOn(sets, inUse ?? "charger") === shownPower;
+  const saveBattery = (next: BatteryPower | null) => {
+    if (game !== null && own) setGamePower(withBatteryPower(setting.gamePower, game.appId, next));
+    else setPowerOnBattery(next);
+  };
   const save = (next: Power) => {
-    if (game !== null && own) setGamePower(withPower(setting.gamePower, game.appId, next));
+    if (supply === "battery" && sets.onBattery !== null) saveBattery({ ...sets.onBattery, power: next });
+    else if (game !== null && own) setGamePower(withPower(setting.gamePower, game.appId, next));
     else setPower(next);
   };
 
   const holding = held.status === "ready" ? held.value : null;
   const heldLimits = applied ? (holding?.limits ?? null) : null;
-  const highest = highestTdp(power, setting.batteryHighTdp);
-  const top = tdpTop(power);
-  // A TDP chosen on the charger stays; on the battery the screen shows the 25 W held.
+  // One set for both supplies has the scale of the supply in use: a TDP chosen on the charger stays,
+  // and on the battery the screen shows the 25 W held. Kept apart, each set has its own supply's.
+  const apart = sets.onBattery?.active === true;
+  const { top, highest } = tdpScale(power, setting.batteryHighTdp, apart ? supply : (inUse ?? "charger"));
   const shown = Math.min(shownPower.tdp, highest);
   const limits = heldLimits?.spl === shown ? heldLimits : limitsFor({ ...shownPower, tdp: shown });
   const drawn = applied ? (power?.packagePowerW ?? null) : null;
@@ -187,12 +212,13 @@ function OwnPower({ setting, power, game, boostOwner, cpu }: OwnPowerProps) {
       )}
       {steamSlider && <SteamSliderPlate />}
       {holding?.contested && <Alert title={t.power.contested}>{t.power.contestedText}</Alert>}
+      <BatteryCard sets={sets} inUse={inUse} shown={supply} watts onShow={setPicked} onChange={saveBattery} />
       <TdpCard
         power={shownPower}
         general={general}
         highest={highest}
         top={top}
-        batteryHighTdp={batteryTakesMore(power) ? setting.batteryHighTdp : null}
+        batteryHighTdp={batteryTakesMore(power) && !(apart && supply === "charger") ? setting.batteryHighTdp : null}
         drawn={drawn}
         status={status}
         onChange={save}
@@ -229,9 +255,100 @@ function GameProfileRow({ setting, game, own }: { setting: Settings; game: Game;
       value={own}
       action={t.actions.toggle}
       onChange={(on) => {
-        setGamePower(chooseOwn(setting.gamePower, game, setting.power, on));
+        setGamePower(chooseOwn(setting.gamePower, game, setting.power, on, setting.powerOnBattery));
       }}
     />
+  );
+}
+
+/** Whose settings a Power screen shows: the battery's own only while they are switched on. */
+function shownSupply(sets: PowerSets, wanted: Supply | null): Supply {
+  return sets.onBattery?.active === true && wanted === "battery" ? "battery" : "charger";
+}
+
+interface BatteryCardProps {
+  sets: PowerSets;
+  /** The supply the console runs from; null while the readings are not in. */
+  inUse: Supply | null;
+  shown: Supply;
+  /** The cells tell each supply's TDP, where ORIGAMI sets it. */
+  watts?: boolean;
+  onShow: (supply: Supply) => void;
+  onChange: (onBattery: BatteryPower | null) => void;
+}
+
+/**
+ * The battery's own settings: the switch in the head and, while it is on, the strip that picks whose
+ * settings the cards below show. The screen opens on those of the supply in use. Switched on the first
+ * time, the battery's start as a copy of the charger's; switched off, they wait.
+ */
+function BatteryCard({ sets, inUse, shown, watts = false, onShow, onChange }: BatteryCardProps) {
+  const t = useMessages();
+  const kept = sets.onBattery;
+  const apart = kept?.active === true;
+  const subtitle = apart
+    ? [inUse !== null && t.power.nowOn[inUse], t.power.shownFor[shown]].filter((part) => part !== false).join(" · ")
+    : t.power.ownBatteryOff;
+  const detail = (supply: Supply) => {
+    const tdp = withUnit(String(powerOn(sets, supply).tdp), t.units.watts);
+    return supply === inUse ? `${tdp} · ${t.power.supplyNow}` : tdp;
+  };
+  return (
+    <Card
+      title={t.power.ownBattery}
+      subtitle={subtitle}
+      toggle={{
+        value: apart,
+        action: t.actions.toggle,
+        onChange: (on) => {
+          if (on) onChange({ power: kept?.power ?? sets.power, active: true });
+          else onChange(kept === null ? null : { ...kept, active: false });
+        },
+      }}
+    >
+      <ChoiceGroup
+        label={t.power.ownBattery}
+        choices={(["charger", "battery"] as const).map((supply) => ({
+          value: supply,
+          label: t.power.supplies[supply],
+          ...(watts ? { detail: detail(supply) } : {}),
+        }))}
+        value={shown}
+        action={t.actions.select}
+        onChange={onShow}
+      />
+    </Card>
+  );
+}
+
+interface OwnBoostProps {
+  setting: Settings;
+  power: PowerReadings | null;
+  cpu: CpuRange | null;
+}
+
+/** Steam sets the TDP and ORIGAMI keeps the CPU boost alone: the general one, for each supply where kept apart. */
+function OwnBoost({ setting, power, cpu }: OwnBoostProps) {
+  const [picked, setPicked] = useState<Supply | null>(null);
+  const sets: PowerSets = { power: setting.power, onBattery: setting.powerOnBattery };
+  const inUse = supplyInUse(power);
+  const supply = shownSupply(sets, picked ?? inUse);
+  const shownPower = powerOn(sets, supply);
+  const applied = powerOn(sets, inUse ?? "charger") === shownPower;
+  return (
+    <>
+      <BatteryCard sets={sets} inUse={inUse} shown={supply} onShow={setPicked} onChange={setPowerOnBattery} />
+      <BoostCard
+        power={shownPower}
+        general={null}
+        readings={applied ? power : null}
+        cpu={cpu}
+        onChange={(next) => {
+          if (supply === "battery" && sets.onBattery !== null) setPowerOnBattery({ ...sets.onBattery, power: next });
+          else setPower(next);
+        }}
+      />
+    </>
   );
 }
 

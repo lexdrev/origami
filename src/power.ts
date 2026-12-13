@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { backend, type BatteryTelemetry, type CpuRange, type Limits, type Power } from "./backend";
+import {
+  backend,
+  type BatteryPower,
+  type BatteryTelemetry,
+  type CpuRange,
+  type Limits,
+  type Power,
+} from "./backend";
 import type { Messages } from "./i18n";
 import { formatNumber, withUnit } from "./i18n/format";
 import { readSteamTdpSlider } from "./steam";
@@ -39,6 +46,44 @@ export function batteryTakesMore(readings: TdpReadings | null): boolean {
 export function highestTdp(readings: TdpReadings | null, batteryHighTdp: boolean): number {
   const top = tdpTop(readings);
   return readings?.onBattery === true && !batteryHighTdp ? Math.min(BATTERY_TDP, top) : top;
+}
+
+export type Supply = "charger" | "battery";
+
+/** What a Power screen edits: the charger's settings, or both supplies', and the battery's own. */
+export interface PowerSets {
+  power: Power;
+  onBattery: BatteryPower | null;
+}
+
+/** The supply the console runs from; null while the readings are not in. */
+export function supplyInUse(readings: TdpReadings | null): Supply | null {
+  if (readings === null) return null;
+  return readings.onBattery ? "battery" : "charger";
+}
+
+/** The settings that hold on a supply: the battery's own while they are switched on, else the charger's. */
+export function powerOn(sets: PowerSets, supply: Supply): Power {
+  return supply === "battery" && sets.onBattery?.active === true ? sets.onBattery.power : sets.power;
+}
+
+/**
+ * The end of the TDP scale and the highest TDP to choose for a supply's own settings. For the supply in
+ * use they are tdpTop and highestTdp. For the other one: the battery keeps its top and its 25 W, and the
+ * charger gets the whole scale, as the firmware tells the charger's top only while on it.
+ */
+export function tdpScale(
+  readings: TdpReadings | null,
+  batteryHighTdp: boolean,
+  supply: Supply,
+): { top: number; highest: number } {
+  if (supply === (supplyInUse(readings) ?? "charger")) {
+    return { top: tdpTop(readings), highest: highestTdp(readings, batteryHighTdp) };
+  }
+  if (supply === "charger") return { top: MAX_TDP, highest: MAX_TDP };
+  const told = readings?.batteryTdpTopW ?? null;
+  const top = told === null || told < MIN_TDP ? MAX_TDP : Math.min(told, MAX_TDP);
+  return { top, highest: batteryHighTdp ? top : Math.min(BATTERY_TDP, top) };
 }
 
 /** Sustained limits for the choices; a custom cell after them shows any other. */
