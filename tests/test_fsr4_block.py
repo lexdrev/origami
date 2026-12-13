@@ -124,12 +124,12 @@ def fake_release(
     return steps
 
 
-def test_fsr_4_is_offered_on_the_consoles_with_the_graphics_for_it(tmp_path: Path) -> None:
+def test_fsr_4_is_offered_on_every_rog_ally(tmp_path: Path) -> None:
     console = Console(tmp_path)
 
-    assert console.block.supported("RC73XA")
-    assert console.block.supported("RC74XA")
-    assert not console.block.supported("RC71L")
+    for board in ("RC71L", "RC72LA", "RC73YA", "RC73XA", "RC74XA"):
+        assert console.block.supported(board)
+    assert not console.block.supported("Jupiter")
     assert not console.block.supported(None)
 
 

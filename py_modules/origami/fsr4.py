@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""FSR 4 in games: AMD's newer upscaler, with the model made for this console's graphics.
+"""FSR 4 in games: AMD's newer upscaler, with the model made for a handheld's graphics.
 
 FSR 4 is in a library of AMD's Windows driver. A game that carries AMD's signed FSR 3.1 library
 for DirectX 12 asks the driver for a newer upscaler, and Proton can answer with that library. The
@@ -35,8 +35,10 @@ from origami.steamfiles import (
     read_shortcuts,
 )
 
-BOARDS = frozenset({"RC73XA", "RC74XA"})
-"""The consoles with the Radeon 890M, which the light model is made for."""
+BOARDS = frozenset({"RC71L", "RC72LA", "RC73YA", "RC73XA", "RC74XA"})
+"""The ROG Ally consoles. AMD made the light model for the Radeon 890M of the Xbox Ally X and the
+X20. GE-Proton names the model to AMD's library whatever the chip is, so the older consoles are
+offered it as well; it was checked on the Xbox Ally X alone."""
 GAME_LIBRARIES = frozenset(
     {
         "amd_fidelityfx_dx12.dll",

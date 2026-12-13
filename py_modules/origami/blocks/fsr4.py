@@ -219,8 +219,8 @@ class Fsr4Block:
         self._build_task = BackgroundTask("origami-fsr4-build", self._fetch_build)
 
     def supported(self, board: str | None) -> bool:
-        """The console has the graphics the light model is for, and Steam its games in a home
-        whose path launch options can name."""
+        """The console is one FSR 4 is offered on, and Steam has its games in a home whose path
+        launch options can name."""
         return board in BOARDS and carried(self._library) and steam_folder(self._home) is not None
 
     async def state(self) -> Fsr4State:
