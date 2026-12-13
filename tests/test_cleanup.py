@@ -149,10 +149,12 @@ def test_without_the_list_of_shortcuts_none_counts_as_removed(tmp_path: Path) ->
     steam.shaders(SHORTCUT)
     steam.prefix(SHORTCUT)
     steam.shaders(REMOVED)
+    steam.prefix(REMOVED)
     steam.game_folder("Left Behind")
     steam.shortcuts(b"not the list")
 
-    # A game folder may be a shortcut's too: it stays as well. A cache can go whoever's it is.
+    # A game folder may be a shortcut's too, and a removed game's prefix may hold what a shortcut
+    # runs: they stay as well. A cache can go whoever's it is.
     assert listed(scan(block)) == {
         (Kind.SHADERS, Owner.REMOVED, REMOVED, None),
         (Kind.SHADERS, Owner.UNKNOWN, SHORTCUT, None),
@@ -166,6 +168,44 @@ def test_a_folder_a_shortcut_runs_from_is_not_a_leftover(tmp_path: Path) -> None
     steam.shortcuts(shortcuts_vdf((SHORTCUT, "Kept", f"{kept}/bin/run.exe")))
 
     assert listed(scan(block)) == {(Kind.FOLDER, Owner.REMOVED, None, "Kept Game 2")}
+
+
+def test_a_prefix_a_shortcut_runs_from_is_not_a_leftover(tmp_path: Path) -> None:
+    block, steam = make_block(tmp_path)
+    # An installer added as a shortcut put the game into its own prefix. The game got a shortcut
+    # of its own, and the installer's was removed.
+    installer = steam.prefix(SHORTCUT)
+    game = installer / "pfx" / "drive_c" / "Games" / "Other" / "run.exe"
+    steam.prefix(REMOVED)
+    steam.shortcuts(shortcuts_vdf((SHORTCUT + 1, "Other Game", str(game))))
+
+    assert listed(scan(block)) == {(Kind.PREFIX, Owner.REMOVED, REMOVED, None)}
+
+    # A removed game's prefix a shortcut runs from stays as well.
+    tool = steam.folder / "steamapps" / "compatdata" / str(REMOVED) / "pfx" / "drive_c" / "tool.exe"
+    steam.shortcuts(
+        shortcuts_vdf((SHORTCUT + 1, "Other Game", str(game)), (SHORTCUT + 2, "Tool", str(tool)))
+    )
+    assert listed(scan(block)) == set()
+
+
+def test_a_shortcut_written_through_steam_s_link_keeps_what_it_runs_from(tmp_path: Path) -> None:
+    block, steam = make_block(tmp_path)
+    steam.prefix(SHORTCUT)
+    steam.game_folder("Kept Game")
+    # Steam's folder has a second name in the home, a link to the first.
+    link = steam.folder.parents[2] / ".steam" / "steam"
+    link.parent.mkdir()
+    link.symlink_to(steam.folder)
+    apps = link / "steamapps"
+    steam.shortcuts(
+        shortcuts_vdf(
+            (SHORTCUT + 1, "In A Prefix", f"{apps}/compatdata/{SHORTCUT}/pfx/drive_c/run.exe"),
+            (SHORTCUT + 2, "In A Folder", f"{apps}/common/Kept Game/run.exe"),
+        )
+    )
+
+    assert listed(scan(block)) == set()
 
 
 def test_a_library_that_is_not_mounted_keeps_its_games(

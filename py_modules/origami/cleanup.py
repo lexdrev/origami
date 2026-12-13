@@ -12,6 +12,9 @@ Steam's own list of libraries names it, so a library on a card that is not in th
 games. While a library cannot be read, nothing is taken for a leftover, and a library with a
 manifest that cannot be read keeps its game folders. A shader cache is listed all the same, as
 some game's: it can go whoever's it is.
+
+A non-Steam game has no manifest. It may lie in a folder among Steam's games or in the prefix of
+whatever set it up, so a folder or a prefix a shortcut runs something from is no leftover.
 """
 
 import os
@@ -23,9 +26,9 @@ from origami.steamfiles import (
     FIRST_SHORTCUT_ID,
     Library,
     Shortcut,
-    parse_shortcuts,
     read_libraries,
     read_manifest,
+    read_shortcuts,
 )
 
 SHADER_CACHES = "shadercache"
@@ -136,8 +139,9 @@ class _Known:
     names: dict[int, str]
     folders: tuple[frozenset[str] | None, ...]
     """The installed games' folders, library by library; None where a manifest tells none."""
-    shortcuts: tuple[Shortcut, ...] | None
-    """None when a list of shortcuts cannot be read."""
+    shortcut_paths: tuple[str, ...] | None
+    """Where the shortcuts' programs and their folders lie, links followed; None when a list of
+    shortcuts cannot be read."""
     complete: bool
     troubles: tuple[Trouble, ...]
 
@@ -148,7 +152,7 @@ class _Known:
         if app_id < FIRST_SHORTCUT_ID:
             return Owner.REMOVED if self.complete else None
         # Without the list of shortcuts a shortcut's files cannot be told from a removed one's.
-        return Owner.SHORTCUT if self.shortcuts is not None else None
+        return Owner.SHORTCUT if self.shortcut_paths is not None else None
 
 
 def survey(steam: Path, *, sizes: bool = True) -> Survey:
@@ -209,8 +213,15 @@ def _read(steam: Path, libraries: list[Library]) -> _Known:
     for shortcut in shortcuts or ():
         installed.add(shortcut.app_id)
         names.setdefault(shortcut.app_id, shortcut.name)
+    # Steam's folder has two names in a home, one a link to the other, and a shortcut may be
+    # written with either.
+    paths = (
+        None
+        if shortcuts is None
+        else tuple(os.path.realpath(path) for shortcut in shortcuts for path in shortcut.paths)
+    )
     complete = all(trouble.kind is TroubleKind.MANIFEST for trouble in troubles)
-    return _Known(frozenset(installed), names, tuple(folders), shortcuts, complete, tuple(troubles))
+    return _Known(frozenset(installed), names, tuple(folders), paths, complete, tuple(troubles))
 
 
 def _look(apps: Path) -> TroubleKind | None:
@@ -239,6 +250,10 @@ def _caches(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found
                 continue
             owner = owner or Owner.UNKNOWN
             path = Path(entry.path)
+            # A game set up from within another's prefix lies there, and its own shortcut runs
+            # it from there after the other one is removed.
+            if kind is Kind.PREFIX and _may_be_used(path, known.shortcut_paths):
+                continue
             prefix = kind is Kind.PREFIX and sizes
             item = Item(
                 _key(kind, index, entry.name),
@@ -258,14 +273,14 @@ def _caches(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found
 def _game_folders(index: int, apps: Path, known: _Known, *, sizes: bool) -> list[Found]:
     """The folders among a library's games that no installed game and no shortcut has."""
     own = known.folders[index]
-    if own is None or not known.complete or known.shortcuts is None:
+    if own is None or not known.complete:
         return []
     found: list[Found] = []
     for entry in _folders(apps / GAME_FOLDERS):
         path = Path(entry.path)
         if entry.name in own or entry.name in STEAM_OWN_FOLDERS:
             continue
-        if _used(path, known.shortcuts):
+        if _may_be_used(path, known.shortcut_paths):
             continue
         size = disk_usage(path) if sizes else 0
         item = Item(
@@ -306,23 +321,20 @@ def _folders(parent: Path) -> list[os.DirEntry[str]]:
 
 def _shortcuts(steam: Path) -> tuple[Shortcut, ...] | None:
     """The shortcuts of every Steam user here; None when a list of them cannot be read."""
-    shortcuts: list[Shortcut] = []
-    for path in sorted((steam / "userdata").glob("*/config/shortcuts.vdf")):
-        try:
-            shortcuts += parse_shortcuts(path.read_bytes())
-        except OSError, ValueError:
-            return None
-    return tuple(shortcuts)
+    try:
+        return tuple(read_shortcuts(steam))
+    except OSError, ValueError:
+        return None
 
 
-def _used(folder: Path, shortcuts: tuple[Shortcut, ...]) -> bool:
-    """Whether a shortcut runs something in this folder: a game kept there without a manifest."""
-    inside = str(folder) + os.sep
-    return any(
-        path == str(folder) or path.startswith(inside)
-        for shortcut in shortcuts
-        for path in shortcut.paths
-    )
+def _may_be_used(folder: Path, shortcut_paths: tuple[str, ...] | None) -> bool:
+    """Whether a shortcut runs something in this folder, a game kept there that no manifest
+    tells of; also while the shortcuts cannot be read, when nothing rules it out."""
+    if shortcut_paths is None:
+        return True
+    real = os.path.realpath(folder)
+    inside = real + os.sep
+    return any(path == real or path.startswith(inside) for path in shortcut_paths)
 
 
 def _hints(prefix: Path) -> tuple[str, ...]:

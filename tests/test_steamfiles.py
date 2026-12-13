@@ -87,9 +87,10 @@ def test_the_shortcuts_come_with_their_ids_names_and_paths() -> None:
     )
 
     assert parse_shortcuts(data) == [
-        Shortcut(3293947715, "Other Game", ("/games/other/run.exe", "/games/other")),
-        Shortcut(2500000000, "Tool", ("/opt/tool", "/opt")),
+        Shortcut(3293947715, "Other Game", "/games/other/run.exe", "/games/other"),
+        Shortcut(2500000000, "Tool", "/opt/tool", "/opt"),
     ]
+    assert parse_shortcuts(data)[0].paths == ("/games/other/run.exe", "/games/other")
     assert parse_shortcuts(shortcuts_vdf()) == []
 
 

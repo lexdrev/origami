@@ -19,6 +19,8 @@ LIBRARIES = Path("steamapps/libraryfolders.vdf")
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])|//[^\n]*')
 ESCAPED = re.compile(r"\\(.)")
 ESCAPES = {"n": "\n", "t": "\t"}
+SHORTCUTS = "userdata/*/config/shortcuts.vdf"
+"""Each Steam user's list of shortcuts, in Steam's folder."""
 SHORTCUTS_START = b"\x00shortcuts\x00"
 SHORTCUT = re.compile(rb"\x02appid\x00(.{4})", re.DOTALL | re.IGNORECASE)
 SHORTCUT_TEXT = re.compile(rb"\x01(appname|exe|startdir)\x00([^\x00]*)\x00", re.IGNORECASE)
@@ -145,8 +147,24 @@ class Shortcut:
 
     app_id: int
     name: str
-    paths: tuple[str, ...]
-    """Its program and the folder it starts in."""
+    exe: str
+    """Its program; empty where Steam wrote none."""
+    start_dir: str
+    """The folder the program starts in."""
+
+    @property
+    def paths(self) -> tuple[str, ...]:
+        """Where the shortcut reaches on the disk."""
+        return tuple(path for path in (self.exe, self.start_dir) if path)
+
+
+def read_shortcuts(steam: Path) -> list[Shortcut]:
+    """The shortcuts of every Steam user here; raise OSError or ValueError when a list of them
+    cannot be read."""
+    shortcuts: list[Shortcut] = []
+    for path in sorted(steam.glob(SHORTCUTS)):
+        shortcuts += parse_shortcuts(path.read_bytes())
+    return shortcuts
 
 
 def parse_shortcuts(data: bytes) -> list[Shortcut]:
@@ -164,11 +182,8 @@ def parse_shortcuts(data: bytes) -> list[Shortcut]:
             Shortcut(
                 int.from_bytes(start[1], "little"),
                 fields.get(b"appname", ""),
-                tuple(
-                    path.strip('"')
-                    for path in (fields.get(b"exe", ""), fields.get(b"startdir", ""))
-                    if path.strip('"')
-                ),
+                fields.get(b"exe", "").strip('"'),
+                fields.get(b"startdir", "").strip('"'),
             )
         )
     return shortcuts
