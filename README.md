@@ -41,23 +41,26 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 
 - **Power:** TDP from 7 to 35 W with Eco, Balance and Turbo presets, held through sleep, the charger and game
   starts. Power headroom for short bursts, CPU frequency boost with a cap from 3.0 to 4.5 GHz if you want one,
-  up to 35 W on battery when you allow it, and profiles for single games. On battery it shows how long the
-  charge lasts and what the whole console draws.
+  up to 35 W on battery when you allow it, and profiles for single games. The battery can have settings of
+  its own: ORIGAMI moves to them when the charger is unplugged and back when it returns. On battery it shows
+  how long the charge lasts and what the whole console draws.
 - **Fans:** one curve for both fans: Quiet, Balanced, Strong or your own points. Or a temperature to hold: you
-  choose it, and the fans run as quietly as it allows. From 80 °C the fans run at least at 50%, at 100 °C
-  always at 100%.
+  choose it, and the fans run as quietly as it allows. Each game can have its own curve or temperature. From
+  80 °C the fans run at least at 50%, at 100 °C always at 100%.
 - **Display & Light:** screen saturation from 0 to 200% for games and Steam; stick lighting with colours,
-  breathing, rainbow and spiral, brightness and a colour of your own.
+  breathing, rainbow and spiral, brightness and a colour of your own. Each game can have its own lighting.
 - **Gamepad:** handle vibration strength, trigger vibration from games, the gyro fix, QAM assist, the Bazzite
-  menu fix and actions for the Armoury Crate button, on a short and a long press.
+  menu fix and actions for the Armoury Crate button, on a short and a long press. Each game can have its own
+  vibration, for the handles and the triggers.
 - **Sound:** louder speakers with no crackle, at +4 or +6 dB, protected by the limits ASUS set for each model;
   wider stereo and clearer dialogue. Each game can have its own sound settings. It works on the built-in
   speakers and pauses while headphones are plugged in.
 - **Service:** sharpness for the games, the same sharpening as Radeon Image Sharpening on Windows, with one
   switch, a strength you choose and settings for single games; FSR 4.1.2 Lite, AMD's new upscaler, with one
-  switch for each game that has FSR 3.1: ORIGAMI finds these games, downloads what FSR 4 takes, a
-  GE-Proton build and AMD's library, and updates GE-Proton with one button when a newer build is out; and
-  a cleanup of the disk: the shader caches of installed games and what removed games left behind.
+  switch for each game that has FSR 3.1, non-Steam games too: ORIGAMI finds these games, downloads what
+  FSR 4 takes, a GE-Proton build and AMD's library, and updates GE-Proton with one button when a newer
+  build is out; and a cleanup of the disk: the shader caches of installed games and what removed games left
+  behind.
 - **Quick access tab:** the fox in Steam's quick access column at the place you choose, or ORIGAMI only inside the
   Decky tab.
 - **Languages:** English, Russian, German, Spanish, French and Simplified Chinese. ORIGAMI follows Steam's
@@ -90,7 +93,7 @@ Fixes you have not decided on yet are red in ORIGAMI. Once you switch one on or 
 
 ## Tested on
 
-- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261205, kernel 7.3.6-ogc4.1, InputPlumber 0.84.0,
+- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261207, kernel 7.3.6-ogc4.1, InputPlumber 0.84.0,
   Decky Loader 3.3.1
 - **ROG Ally** (board RC71L): SteamOS 3.9.5, kernel 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
@@ -110,8 +113,9 @@ of their own, and the other two models have none yet.
 The sharpness and the cleanup are on every model. The sharpness comes with its own copy of the layer that does
 the sharpening, so it does not depend on what the system has; so far it has been tried on Bazzite only.
 
-FSR 4.1.2 Lite is on the ROG Xbox Ally X and the X20, whose graphics its light model is made for; so far it has
-been tried on the ROG Xbox Ally X only.
+FSR 4.1.2 Lite is on all five models. AMD made its light model for the graphics of the ROG Xbox Ally X and the
+X20; so far it has been tried on the ROG Xbox Ally X only. On the other three it is not known yet whether it
+starts and how many frames it costs.
 
 ## Install
 
