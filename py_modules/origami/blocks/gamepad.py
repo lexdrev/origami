@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Gamepad tile: the handles' vibration strength, the trigger rumble and the gyroscope."""
+"""The Gamepad tile: the handles' vibration strength, the trigger rumble and the gyroscope; the
+running game's own vibration instead while it has a profile."""
 
 import asyncio
 import logging
@@ -60,52 +61,91 @@ class GamepadBlock:
         self._controller_lock = controller_lock
         self._board = board
         self._rumble = RumbleProgram(context.root, program, attach_bpf)
+        self._game: int | None = None
+        """The game Steam runs now, whose own vibration applies while it has an active profile."""
         self._pulsing = False
         self._pulse_device: str | None = None
         """InputPlumber's device a test pulse went through, where the gamepad is an Xbox 360 one."""
 
     async def send(self, before: Settings, after: Settings) -> None:
-        """Send a changed vibration strength and rumble program before the settings keep them."""
-        if after.vibration is not None and after.vibration != before.vibration:
-            await self._send_vibration(after.vibration)
-        triggers_changed = after.trigger_rumble != before.trigger_rumble
-        rumble_changed = triggers_changed or after.vibration != before.vibration
-        if rumble_changed and not await self._over_xpad():
-            try:
-                await self._send_rumble(after)
-            except (OSError, RuntimeError) as error:
-                # The grips' lift is extra: their strength has reached the MCU already.
-                if triggers_changed:
-                    raise
-                log.warning("Grips not lifted: %s", error)
+        """Send a changed vibration strength and rumble program before the settings keep them.
+
+        Only what applies now is sent: the running game's own while it has an active profile, else
+        the general. The vibration of a game that does not run waits for it. When the change is
+        the game's profile going on or off, what another plugin drives is left to that plugin.
+        """
+        game = self._game
+        vibration, triggers = after.vibration_for(game), after.trigger_rumble_for(game)
+        vibration_changed = vibration != before.vibration_for(game)
+        triggers_changed = triggers != before.trigger_rumble_for(game)
+        if not vibration_changed and not triggers_changed:
+            return
+        switched = (before.own_vibration(game) is None) != (after.own_vibration(game) is None)
+        owners = await self._context.conflicts()
+        if vibration_changed and not (switched and owners.vibration is not None):
+            await self._show_vibration(vibration)
+        if await self._over_xpad():
+            return
+        if switched and _triggers_taken(owners, triggers):
+            await asyncio.to_thread(self._rumble.close)
+            return
+        try:
+            await self._send_rumble(vibration, triggers)
+        except (OSError, RuntimeError) as error:
+            # The grips' lift is extra: their strength has reached the MCU already.
+            if triggers_changed:
+                raise
+            log.warning("Grips not lifted: %s", error)
 
     async def send_gyro(self, before: Settings, after: Settings) -> None:
         # Unset and off are the same axes: switching off a fix never set changes nothing.
         if bool(after.gyro_fix) != bool(before.gyro_fix):
             await self.set_gyro(on=bool(after.gyro_fix))
 
+    async def set_game(self, settings: Settings, app_id: int | None) -> None:
+        """Steam runs this game now, or none: the handles and the triggers rumble as the game's own
+        profile has them, if it has one.
+
+        Failures are only logged; what another plugin drives is left to it, without a word.
+        """
+        if app_id == self._game:
+            return
+        was = settings.vibration_for(self._game), settings.trigger_rumble_for(self._game)
+        self._game = app_id
+        vibration, triggers = settings.vibration_for(app_id), settings.trigger_rumble_for(app_id)
+        if (vibration, triggers) == was:
+            return
+        try:
+            await self._rumble_as(vibration, triggers)
+        except (OSError, RuntimeError) as error:
+            log.warning("Vibration not changed for the game: %s", error)
+            return
+        own = settings.own_vibration(app_id) is not None
+        log.info("Vibration: %s", f"the profile of game {app_id}" if own else "general again")
+
     async def restore(self, settings: Settings) -> list[str]:
-        """Send the saved vibration and rumble program again, at start and after sleep.
+        """Send the vibration and the rumble program that apply again, at start and after sleep.
 
         Return what was sent. Failures are only logged, as the controller may be gone; what another
         plugin drives is left to it without a word.
         """
         owners = await self._context.conflicts()
         restored: list[str] = []
-        vibration = settings.vibration
+        vibration = settings.vibration_for(self._game)
+        triggers = settings.trigger_rumble_for(self._game)
         if vibration is not None and owners.vibration is None:
             try:
                 await self._send_vibration(vibration)
                 restored.append("vibration")
             except (OSError, RuntimeError) as error:
                 log.warning("Vibration not restored: %s", error)
-        wants_program = vibration is not None or settings.trigger_rumble is not None
+        wants_program = vibration is not None or triggers is not None
         if wants_program and not await self._over_xpad():
-            if _triggers_taken(owners, settings):
+            if _triggers_taken(owners, triggers):
                 await asyncio.to_thread(self._rumble.close)
                 return restored
             try:
-                await self._send_rumble(settings)
+                await self._send_rumble(vibration, triggers)
                 restored.append("rumble program")
             except (OSError, RuntimeError) as error:
                 log.warning("Rumble program not restored: %s", error)
@@ -175,8 +215,12 @@ class GamepadBlock:
         except OSError as error:
             log.warning("Gyroscope fix not removed: %s", error)
 
-    async def test_vibration(self) -> None:
+    async def test_vibration(self, settings: Callable[[], Settings], game: int | None) -> None:
         """Rumble the handles for a second, so the strength can be felt without a game.
+
+        `game` is the game whose vibration the screen shows. While that is not what the controller
+        has now, as with a profile opened while its game does not run, the controller takes it
+        for the pulse and gets back what `settings` have for it by then.
 
         The controller keeps a rumble until it is told to stop, so the pulse always ends with a
         stop, also when the call is cancelled or the plugin unloads. A press during it is ignored.
@@ -192,13 +236,26 @@ class GamepadBlock:
             return
         self._pulsing = True
         self._pulse_device = device
-        log.info("Vibration test%s", "" if device is None else " through InputPlumber")
+        shown = settings().vibration_for(game)
+        lent = shown is not None and shown != settings().vibration_for(self._game)
+        log.info(
+            "Vibration test%s%s",
+            f" of game {game}" if lent else "",
+            "" if device is None else " through InputPlumber",
+        )
         try:
+            if lent:
+                await self._rumble_as(shown, settings().trigger_rumble_for(self._game))
             await asyncio.to_thread(self._start_handle_pulse)
             await asyncio.sleep(PULSE_SECONDS)
         finally:
             self._end_pulse()
             await asyncio.to_thread(self._rumble.unmute)
+            if lent:
+                now = settings()
+                await self._rumble_as(
+                    now.vibration_for(self._game), now.trigger_rumble_for(self._game)
+                )
 
     async def test_trigger_rumble(self, trigger_rumble: TriggerRumble | None) -> None:
         """Rumble the triggers at their level as a game's full rumble would: a second, or taps."""
@@ -236,26 +293,53 @@ class GamepadBlock:
             await asyncio.to_thread(self._record_vibration)
             await asyncio.to_thread(apply_vibration, self._context.root, vibration)
 
-    async def _send_rumble(self, settings: Settings) -> None:
+    async def _rumble_as(self, vibration: Vibration | None, triggers: TriggerRumble | None) -> None:
+        """Have the controller rumble like this; raise OSError when the strength does not reach it.
+
+        None for the strength is the controller's own, as before ORIGAMI: it comes when a game's
+        own vibration ends and the general one was never set. What another plugin drives is left
+        to it. The rumble program is extra, so its failure is only logged.
+        """
+        owners = await self._context.conflicts()
+        if owners.vibration is None:
+            await self._show_vibration(vibration)
+        if await self._over_xpad():
+            return
+        if _triggers_taken(owners, triggers):
+            await asyncio.to_thread(self._rumble.close)
+            return
+        try:
+            await self._send_rumble(vibration, triggers)
+        except (OSError, RuntimeError) as error:
+            log.warning("Rumble program not changed: %s", error)
+
+    async def _show_vibration(self, vibration: Vibration | None) -> None:
+        """Send the strength to the handles; None gives them back as they were before ORIGAMI."""
+        if vibration is not None:
+            await self._send_vibration(vibration)
+            return
+        owner = (await self._context.conflicts()).vibration
+        async with self._controller_lock:
+            await asyncio.to_thread(self.give_back_vibration, owner)
+
+    async def _send_rumble(
+        self, vibration: Vibration | None, triggers: TriggerRumble | None
+    ) -> None:
         """Have the rumble program fill the triggers as chosen and lift the grips ORIGAMI drives.
 
         The grips are lifted only under ORIGAMI's own strength: with another plugin setting it, or
         before the user sets one, games rumble the grips as before.
         """
         owners = await self._context.conflicts()
-        trigger_rumble = settings.trigger_rumble or TriggerRumble()
-        own_grips = (
-            settings.vibration is not None
-            and settings.vibration.enabled
-            and owners.vibration is None
-        )
+        trigger_rumble = triggers or TriggerRumble()
+        own_grips = vibration is not None and vibration.enabled and owners.vibration is None
         rumble = RumbleSettings(
             *trigger_rumble.strengths(),
             grips=GRIP_AT_GAME_FULL if own_grips else 0,
             taps=trigger_rumble.enabled and trigger_rumble.taps,
         )
         async with self._controller_lock:
-            if _triggers_taken(owners, settings):
+            if _triggers_taken(owners, triggers):
                 await asyncio.to_thread(self._rumble.close)
                 raise RuntimeError(
                     f"{owners.triggers} rumbles the triggers, so ORIGAMI leaves them alone"
@@ -295,6 +379,6 @@ class GamepadBlock:
             log.warning("Vibration test not stopped: %s", error)
 
 
-def _triggers_taken(owners: Conflicts, settings: Settings) -> bool:
+def _triggers_taken(owners: Conflicts, triggers: TriggerRumble | None) -> bool:
     """Another plugin's program rumbles the triggers, and ORIGAMI's would rumble them as well."""
-    return owners.triggers is not None and (settings.trigger_rumble or TriggerRumble()).enabled
+    return owners.triggers is not None and (triggers or TriggerRumble()).enabled

@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import { runningPlugins } from "../deckyPlugins";
 import { curveHere } from "../fans";
-import { fansFor, lightingFor, sharpnessFor, soundFor } from "../gameProfiles";
+import { fansFor, lightingFor, sharpnessFor, soundFor, vibrationFor } from "../gameProfiles";
 import { soundOwner } from "../sound";
 import { runningGame } from "../games";
 import { useMessages } from "../i18n";
@@ -104,10 +104,10 @@ export function MainScreen() {
     telemetry.status === "ready" ? telemetry.value : null,
     {
       saturation: level,
-      vibration: setting && others?.vibration === null ? setting.vibration : undefined,
+      vibration: setting && others?.vibration === null ? vibrationFor(setting, running).vibration : undefined,
       tdp: held.status === "ready" ? (held.value.limits?.spl ?? null) : null,
       lighting: setting && others?.lighting === null ? lightingFor(setting, running)?.enabled : undefined,
-      triggers: setting && ownTriggers ? setting.triggerRumble : undefined,
+      triggers: setting && ownTriggers ? vibrationFor(setting, running).triggerRumble : undefined,
       fanCurve: setting && others?.fans === null ? curveHere(fansFor(setting, running), fanHold) : undefined,
       sound:
         setting && others
@@ -140,6 +140,7 @@ export function MainScreen() {
     setting && others
       ? tileProblems({
           settings: setting,
+          running,
           conflicts: others,
           gyro: axes.status === "ready" ? axes.value : null,
           triggers: motors.status === "ready" ? motors.value : null,

@@ -510,6 +510,10 @@ export const fr: Messages = {
     vibrationOn: "Activée",
     vibrationStill: "Les moteurs des poignées sont muets",
     vibrationUnset: "Non réglée · par défaut",
+    gameVibration: "Vibration par jeu",
+    profilesTitleSub: "Vibration · réglages par jeu",
+    profilesHint:
+      "Pour ajouter un jeu, lancez-le et activez «\u00a0Vibration par jeu\u00a0» dans l'écran Manette. Son profil est d'abord une copie du général.",
     strength: "Intensité",
     handles: "Poignées",
     together: "Ensemble",

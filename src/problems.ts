@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { ButtonAction, ConsoleButton, Conflicts, GyroState, Settings, TriggerState } from "./backend";
+import { vibrationFor, type Game } from "./gameProfiles";
 import { separateTriggerOwner } from "./triggers";
 
 // What the screens show red, and so what a tile on the main screen counts: a fix of a system bug the
@@ -41,6 +42,8 @@ export function buttonUnset(press: ButtonAction | null, hold: ButtonAction | nul
 
 export interface ProblemSources {
   settings: Settings;
+  /** The game Steam runs: the Gamepad screen shows its own triggers while its vibration profile is active. */
+  running: Game | null;
   conflicts: Conflicts;
   /** Null until read: what is not known yet is not counted. */
   gyro: GyroState | null;
@@ -89,7 +92,7 @@ export function tileProblems(sources: ProblemSources): TileProblems {
     gamepad: count(
       conflicts.vibration !== null,
       conflicts.triggers === null
-        ? triggers === "available" && unset(settings.triggerRumble)
+        ? triggers === "available" && unset(vibrationFor(settings, sources.running).triggerRumble)
         : separateTriggerOwner(conflicts) !== null,
       drives(buttons, "quick_access") && unset(settings.qamAssist),
       sources.overlayMenu === true && unset(settings.overlayFix),

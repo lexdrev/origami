@@ -4,11 +4,29 @@
 import { useEffect, useState } from "react";
 
 import type { Settings } from "../backend";
-import { fansSummary, lightingSummary, sharpnessSummary, soundSummary, summary, without } from "../gameProfiles";
+import {
+  fansSummary,
+  lightingSummary,
+  sharpnessSummary,
+  soundSummary,
+  summary,
+  vibrationSummary,
+  without,
+} from "../gameProfiles";
 import { openedProfile } from "../games";
 import { useMessages, type Messages } from "../i18n";
 import { back, navigate, type ScreenId } from "../navigation";
-import { setGameFans, setGameLighting, setGamePower, setGameSharpness, setGameSound, settings } from "../state";
+import {
+  conflicts,
+  setGameFans,
+  setGameLighting,
+  setGamePower,
+  setGameSharpness,
+  setGameSound,
+  setGameVibration,
+  settings,
+  triggerState,
+} from "../state";
 import { useStore } from "../store";
 import { Header, Screen } from "../ui/blocks";
 import { NavRow } from "../ui/controls";
@@ -58,6 +76,29 @@ export function LightingProfilesScreen() {
       select={(setting) => setting.gameLighting}
       describe={(profile, messages) => lightingSummary(profile.lighting, messages)}
       keep={setGameLighting}
+    />
+  );
+}
+
+/** The games with a vibration of their own. */
+export function VibrationProfilesScreen() {
+  const t = useMessages();
+  const motors = useStore(triggerState);
+  const owners = useStore(conflicts);
+  // The triggers have a word in a game's line only where ORIGAMI rumbles them.
+  const triggers =
+    motors.status === "ready" &&
+    motors.value === "available" &&
+    owners.status === "ready" &&
+    owners.value.triggers === null;
+  return (
+    <GameList
+      subtitle={t.gamepad.profilesTitleSub}
+      hint={t.gamepad.profilesHint}
+      opens="vibrationProfile"
+      select={(setting) => setting.gameVibration}
+      describe={(profile, messages) => vibrationSummary(profile, triggers, messages)}
+      keep={setGameVibration}
     />
   );
 }

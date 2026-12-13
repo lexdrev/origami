@@ -510,6 +510,10 @@ export const en: Messages = {
     vibrationOn: "On",
     vibrationStill: "The handle motors are silent",
     vibrationUnset: "Not set · default",
+    gameVibration: "Per-game vibration",
+    profilesTitleSub: "Vibration · per-game settings",
+    profilesHint:
+      "To add a game, start it and switch on Per-game vibration on the Gamepad screen. Its profile starts as a copy of the general one.",
     strength: "Strength",
     handles: "Handles",
     together: "Together",

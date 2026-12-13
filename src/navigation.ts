@@ -25,6 +25,8 @@ export type ScreenId =
   | "lightingProfile"
   | "customColour"
   | "gamepad"
+  | "vibrationProfiles"
+  | "vibrationProfile"
   | "armouryCrate"
   | "settings"
   | "language"

@@ -21,7 +21,7 @@ from origami.settings import (
 )
 from origami.sound import GameSound, Sound
 from origami.triggers import TriggerLevel, TriggerRumble, Triggers
-from origami.vibration import Vibration
+from origami.vibration import GameVibration, Vibration
 
 
 def test_defaults_when_there_is_no_file(tmp_path: Path) -> None:
@@ -475,6 +475,73 @@ def test_bad_game_lighting_is_rejected() -> None:
         Settings().updated({"game_lighting": [{**game, "lighting": {"mode": "disco"}}]})
     with pytest.raises(ValueError, match="lighting must be an object"):
         Settings().updated({"game_lighting": [{"app_id": 1, "name": "Game"}]})
+
+
+def test_a_game_keeps_its_own_vibration_and_restoring_leaves_it_waiting(tmp_path: Path) -> None:
+    store = SettingsStore(tmp_path / "settings.json")
+    game = {
+        "app_id": 1920490,
+        "name": "  The Outer Worlds  ",
+        "vibration": {"left": 80, "right": 80},
+        "trigger_rumble": {"enabled": True, "triggers": "both", "taps": True},
+    }
+    # Made while nothing general was set: the controller's own strength, the triggers not chosen.
+    unset = {"app_id": 7, "name": "Other", "vibration": None, "trigger_rumble": None}
+    waiting = {"app_id": 8, "name": "Third", "vibration": {"enabled": False}, "active": False}
+
+    store.save(
+        Settings().updated(
+            {"vibration": {"left": 30, "right": 30}, "game_vibration": [game, unset, waiting]}
+        )
+    )
+    loaded = store.load()
+
+    own = GameVibration(
+        1920490,
+        "The Outer Worlds",
+        Vibration(left=80, right=80),
+        TriggerRumble(enabled=True, triggers=Triggers.BOTH, taps=True),
+    )
+    assert loaded.game_vibration == (
+        own,
+        GameVibration(7, "Other", None, None),
+        GameVibration(8, "Third", Vibration(enabled=False), None, active=False),
+    )
+    assert loaded.own_vibration(1920490) == own
+    assert loaded.vibration_for(1920490) == own.vibration
+    assert loaded.trigger_rumble_for(1920490) == own.trigger_rumble
+    # A profile that leaves the handles to the controller does so while its game runs.
+    assert loaded.vibration_for(7) is None
+    # A game whose profile waits, a game without one and no game at all rumble as the general says.
+    general = Vibration(left=30, right=30)
+    assert loaded.vibration_for(8) == loaded.vibration_for(42) == loaded.vibration_for(None)
+    assert loaded.vibration_for(None) == general
+    assert loaded.trigger_rumble_for(8) is None
+    # After "restore everything" no game takes the handles from the controller by itself.
+    restored = loaded.restored()
+    assert [profile.active for profile in restored.game_vibration] == [False, False, False]
+    assert restored.vibration_for(1920490) is None
+
+
+def test_bad_game_vibration_is_rejected() -> None:
+    game = {"app_id": 1, "name": "Game", "vibration": {"left": 50, "right": 50}}
+    with pytest.raises(ValueError, match="list"):
+        Settings().updated({"game_vibration": game})
+    with pytest.raises(ValueError, match="only one vibration"):
+        Settings().updated({"game_vibration": [game, game]})
+    with pytest.raises(ValueError, match="strength"):
+        Settings().updated({"game_vibration": [{**game, "vibration": {"left": 101}}]})
+    with pytest.raises(ValueError, match="trigger rumble must be an object"):
+        Settings().updated({"game_vibration": [{**game, "trigger_rumble": "taps"}]})
+
+
+def test_a_games_vibration_is_told_by_itself() -> None:
+    game = GameVibration(1245620, "Elden Ring", Vibration(left=80, right=80), None)
+
+    assert describe_changes(Settings(), Settings(game_vibration=(game,))) == (
+        'game vibration 1245620 {"app_id":1245620,"name":"Elden Ring",'
+        '"vibration":{"enabled":true,"left":80,"right":80},"trigger_rumble":null,"active":true}'
+    )
 
 
 def test_a_games_fans_and_lighting_are_told_by_themselves() -> None:

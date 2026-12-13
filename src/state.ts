@@ -195,14 +195,17 @@ export function previewLighting(lighting: Lighting): Promise<boolean> {
   return act(() => backend.previewLighting(lighting));
 }
 
-/** Rumbles the handles for a moment at the current strength. */
-export function testVibration(): Promise<boolean> {
-  return act(backend.testVibration);
+/**
+ * Rumbles the handles for a moment at the strength the screen shows: the own one of the game
+ * `shownGame` while its profile is active, else the general one.
+ */
+export function testVibration(shownGame: number | null): Promise<boolean> {
+  return act(() => backend.testVibration(shownGame));
 }
 
-/** Rumbles the chosen triggers for a moment, as a game's full rumble would. */
-export function testTriggerRumble(): Promise<boolean> {
-  return act(backend.testTriggerRumble);
+/** Rumbles the triggers the screen shows for a moment, as a game's full rumble would. */
+export function testTriggerRumble(shownGame: number | null): Promise<boolean> {
+  return act(() => backend.testTriggerRumble(shownGame));
 }
 
 /** Saves settings changes; the backend keeps only what the hardware took. */
@@ -242,6 +245,8 @@ function liveSetting<K extends keyof Settings>(key: K, after?: () => Promise<voi
 export const setVibration = liveSetting("vibration");
 /** Saves the trigger rumble. */
 export const setTriggerRumble = liveSetting("triggerRumble");
+/** Saves the games' own vibration; the running game's goes to the controller at once. */
+export const setGameVibration = liveSetting("gameVibration");
 /** Saves the power settings; the limits ORIGAMI holds follow them. */
 export const setPower = liveSetting("power", refreshHeldPower);
 /** Saves the battery's own power settings; null and switched off, the charger's hold on both supplies. */

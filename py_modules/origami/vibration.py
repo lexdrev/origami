@@ -19,8 +19,10 @@ from pathlib import Path
 from typing import cast
 
 from origami.controller import VENDOR_REPORT, configure, rumble
+from origami.games import parse_game
 from origami.jsonio import JsonValue, expect_bool
 from origami.sysfs import read_text
+from origami.triggers import TriggerRumble
 
 MAX_STRENGTH = 100
 DEFAULT_STRENGTH = 50
@@ -57,6 +59,50 @@ class Vibration:
     def strengths(self) -> tuple[int, int]:
         """What the MCU gets for the left and the right handle."""
         return (self.left, self.right) if self.enabled else (0, 0)
+
+
+@dataclass(frozen=True, slots=True)
+class GameVibration:
+    """A game's own vibration, the handles' strength and the triggers' rumble, made as a copy of
+    the general ones when it is first chosen."""
+
+    app_id: int
+    """Steam's app id; non-Steam shortcuts have one as well."""
+    name: str
+    """The game's name as Steam showed it, for the list while the game is not running."""
+    vibration: Vibration | None
+    """None where the general strength was never set either: the controller keeps its own."""
+    trigger_rumble: TriggerRumble | None
+    """None until the user chooses, as the general one, and the triggers stay still."""
+    active: bool = True
+    """The controller rumbles like this while the game runs; off, as the general settings have
+    it, and this waits."""
+
+    @classmethod
+    def from_json(cls, value: object) -> GameVibration:
+        """Parse a game's vibration sent by the frontend or saved; raise ValueError on bad input."""
+        data, app_id, name, active = parse_game(value, "vibration")
+        vibration, trigger_rumble = data.get("vibration"), data.get("trigger_rumble")
+        return cls(
+            app_id=app_id,
+            name=name,
+            vibration=None if vibration is None else Vibration.from_json(vibration),
+            trigger_rumble=(
+                None if trigger_rumble is None else TriggerRumble.from_json(trigger_rumble)
+            ),
+            active=active,
+        )
+
+    def to_json(self) -> dict[str, JsonValue]:
+        return {
+            "app_id": self.app_id,
+            "name": self.name,
+            "vibration": None if self.vibration is None else self.vibration.to_json(),
+            "trigger_rumble": (
+                None if self.trigger_rumble is None else self.trigger_rumble.to_json()
+            ),
+            "active": self.active,
+        }
 
 
 def original_vibration(original: JsonValue) -> Vibration:

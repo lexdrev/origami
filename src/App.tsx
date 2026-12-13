@@ -12,7 +12,7 @@ import { CustomColourScreen } from "./screens/CustomColourScreen";
 import { DisplayScreen, GameLightingScreen } from "./screens/DisplayScreen";
 import { FansScreen, GameFansScreen } from "./screens/FansScreen";
 import { Fsr4Screen } from "./screens/Fsr4Screen";
-import { GamepadScreen } from "./screens/GamepadScreen";
+import { GamepadScreen, GameVibrationScreen } from "./screens/GamepadScreen";
 import { LanguageScreen } from "./screens/LanguageScreen";
 import { MainScreen } from "./screens/MainScreen";
 import {
@@ -21,6 +21,7 @@ import {
   GameSoundsScreen,
   LightingProfilesScreen,
   SharpnessProfilesScreen,
+  VibrationProfilesScreen,
 } from "./screens/GameProfilesScreen";
 import { GameProfileScreen, PowerScreen } from "./screens/PowerScreen";
 import { QamTabScreen } from "./screens/QamTabScreen";
@@ -57,6 +58,8 @@ const screens: Record<ScreenId, ComponentType> = {
   lightingProfile: GameLightingScreen,
   customColour: CustomColourScreen,
   gamepad: GamepadScreen,
+  vibrationProfiles: VibrationProfilesScreen,
+  vibrationProfile: GameVibrationScreen,
   armouryCrate: ArmouryCrateScreen,
   settings: SettingsScreen,
   language: LanguageScreen,

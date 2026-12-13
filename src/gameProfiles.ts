@@ -9,6 +9,7 @@ import type {
   GamePower,
   GameSharpness,
   GameSound,
+  GameVibration,
   Lighting,
   Power,
   Settings,
@@ -19,11 +20,13 @@ import { curveName, heldTarget } from "./fans";
 import type { Messages } from "./i18n";
 import { withUnit } from "./i18n/format";
 import { hasLevels, levelOf, LIGHT_LEVELS, paletteColour, usesColour } from "./lighting";
+import { triggerMode } from "./triggers";
+import { formatVibration } from "./vibration";
 
-// A game can have power settings, a fan curve, a lighting, a sound and a sharpness of its own
-// (ORIGAMI.md, game profiles), each with its own switch. The first time the user switches a profile
-// on, it starts as a copy of the general settings; switched off, it is kept, waiting, until it is
-// switched on again or removed from the list.
+// A game can have power settings, a fan curve, a lighting, a vibration, a sound and a sharpness of
+// its own (ORIGAMI.md, game profiles), each with its own switch. The first time the user switches
+// a profile on, it starts as a copy of the general settings; switched off, it is kept, waiting,
+// until it is switched on again or removed from the list.
 
 /** A game on the Power screen: the one Steam runs, or one picked from the list of profiles. */
 export interface Game {
@@ -149,6 +152,56 @@ export function lightingSummary(lighting: Lighting, t: Messages): string {
   ]
     .filter((part) => part !== false)
     .join(" · ");
+}
+
+/** The handles' strength and the triggers' rumble: the general ones, or a game's own. */
+export type Rumble = Pick<GameVibration, "vibration" | "triggerRumble">;
+
+/** The vibrations after the game is set to rumble with its own vibration or with the general one. */
+export function chooseOwnVibration(
+  profiles: readonly GameVibration[],
+  game: Game,
+  general: Rumble,
+  own: boolean,
+): GameVibration[] {
+  return choose(profiles, game, own, () => ({
+    appId: game.appId,
+    name: game.name,
+    vibration: general.vibration,
+    triggerRumble: general.triggerRumble,
+    active: true,
+  }));
+}
+
+export function withVibration(
+  profiles: readonly GameVibration[],
+  appId: number,
+  changes: Partial<Rumble>,
+): GameVibration[] {
+  return profiles.map((profile) => (profile.appId === appId ? { ...profile, ...changes } : profile));
+}
+
+/** How the controller rumbles now: as the running game's own profile has it while that is active, else as the general. */
+export function vibrationFor(
+  setting: Pick<Settings, "vibration" | "triggerRumble" | "gameVibration">,
+  running: Game | null,
+): Rumble {
+  const profile = running === null ? undefined : profileOf(setting.gameVibration, running.appId);
+  return profile?.active === true ? profile : setting;
+}
+
+/**
+ * What the game's vibration sets, in a line of the list: the handles, and the triggers on a console
+ * where ORIGAMI rumbles them.
+ */
+export function vibrationSummary({ vibration, triggerRumble }: Rumble, triggers: boolean, t: Messages): string {
+  const handles =
+    vibration === null
+      ? t.gamepad.vibrationUnset
+      : vibration.enabled
+        ? `${t.gamepad.handles} ${formatVibration(vibration, t.gamepad.off)}`
+        : t.gamepad.vibrationStill;
+  return triggers ? `${handles} · ${t.main.triggers[triggerMode(triggerRumble)]}` : handles;
 }
 
 /** The sounds after the game is set to run with its own sound or with the general one. */

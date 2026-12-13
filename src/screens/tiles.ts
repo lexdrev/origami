@@ -16,6 +16,7 @@ import { curveName, heldTarget } from "../fans";
 import type { Messages } from "../i18n";
 import { formatNumber, withUnit } from "../i18n/format";
 import { soundStatus } from "../sound";
+import { triggerMode } from "../triggers";
 import { currentVibration, formatVibration } from "../vibration";
 
 export interface TileText {
@@ -115,7 +116,7 @@ export function tileTexts(telemetry: Telemetry | null, own: OwnValues, t: Messag
     },
     gamepad: {
       value: vibration !== null ? formatVibration(vibration, t.gamepad.off) : t.unknown,
-      subtitle: line(t.main.gamepadSub, own.triggers !== undefined && t.main.triggers[triggerLine(own.triggers)]),
+      subtitle: line(t.main.gamepadSub, own.triggers !== undefined && t.main.triggers[triggerMode(own.triggers)]),
     },
     sound: soundText(own.sound, own.soundState, t),
     service: serviceText(own.sharpness, own.storage, t),
@@ -153,9 +154,4 @@ function soundText(sound: OwnValues["sound"], state: SoundState | null, t: Messa
     value: t.sound.volumes[sound.volumeDb],
     subtitle: line(t.main.soundWidths[sound.width], sound.voices && t.main.soundVoices),
   };
-}
-
-function triggerLine(rumble: TriggerRumble | null): keyof Messages["main"]["triggers"] {
-  if (!rumble?.enabled) return "off";
-  return rumble.taps ? "taps" : "steady";
 }

@@ -514,6 +514,10 @@ export const es: Messages = {
     vibrationOn: "Activada",
     vibrationStill: "Motores de los agarres en silencio",
     vibrationUnset: "Sin definir · de fábrica",
+    gameVibration: "Vibración por juego",
+    profilesTitleSub: "Vibración · ajustes por juego",
+    profilesHint:
+      "Para añadir un juego, inícialo y activa «Vibración por juego» en la pantalla «Mando». Su perfil empieza como copia del general.",
     strength: "Intensidad",
     handles: "Agarres",
     together: "Juntos",

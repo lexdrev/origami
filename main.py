@@ -68,11 +68,15 @@ class Plugin:
     async def get_trigger_state(self) -> JsonValue:
         return (await self._app.trigger_state()).value
 
-    async def test_trigger_rumble(self) -> None:
-        await self._app.test_trigger_rumble()
+    async def test_trigger_rumble(self, app_id: object = None) -> None:
+        if app_id is not None and not _app_id(app_id):
+            raise TypeError("The game whose vibration is tested is a Steam app id or none")
+        await self._app.test_trigger_rumble(app_id)
 
-    async def test_vibration(self) -> None:
-        await self._app.test_vibration()
+    async def test_vibration(self, app_id: object = None) -> None:
+        if app_id is not None and not _app_id(app_id):
+            raise TypeError("The game whose vibration is tested is a Steam app id or none")
+        await self._app.test_vibration(app_id)
 
     async def paste(self) -> bool:
         return await self._app.paste()

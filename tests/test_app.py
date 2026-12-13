@@ -1233,6 +1233,206 @@ def test_the_strength_is_kept_when_the_grips_cannot_be_lifted(
     assert sent_vibration == [Vibration(left=80, right=80)]
 
 
+LOUD_GAME = {
+    "app_id": 1920490,
+    "name": "The Outer Worlds",
+    "vibration": {"left": 80, "right": 80},
+    "trigger_rumble": {"enabled": True, "triggers": "both", "level": "strong"},
+}
+LOUD = Vibration(left=80, right=80)
+
+
+def test_a_running_game_gets_its_own_vibration_while_its_profile_is_active(
+    ally_x: FakeRoot, tmp_path: Path, sent_vibration: list[Vibration]
+) -> None:
+    ally_x.ally_controller()
+    bpf = FakeHidBpf()
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path, bpf=bpf)
+        await app.start()
+        await app.update_settings(
+            {"vibration": {"left": 30, "right": 30}, "game_vibration": [LOUD_GAME]}
+        )
+        # The vibration of a game that does not run waits for it.
+        assert sent_vibration == [Vibration(left=30, right=30)]
+        [program] = bpf.attached()
+        assert program.maps[SETTINGS_MAP] == [bytes([0, 0, 70, 0])]
+
+        await app.set_game(1920490)
+        assert sent_vibration[-1] == LOUD
+        assert program.maps[SETTINGS_MAP][-1] == bytes([100, 100, 70, 0])
+
+        # Changed while its game runs, it reaches the controller at once, and the general waits.
+        softer = {**LOUD_GAME, "vibration": {"left": 60, "right": 60}}
+        await app.update_settings(
+            {"vibration": {"left": 10, "right": 10}, "game_vibration": [softer]}
+        )
+        assert sent_vibration[-1] == Vibration(left=60, right=60)
+
+        # Back on the general vibration, the profile waits.
+        await app.update_settings({"game_vibration": [{**softer, "active": False}]})
+        assert sent_vibration[-1] == Vibration(left=10, right=10)
+        assert program.maps[SETTINGS_MAP][-1] == bytes([0, 0, 70, 0])
+
+        await app.update_settings({"game_vibration": [softer]})
+        assert program.maps[SETTINGS_MAP][-1] == bytes([100, 100, 70, 0])
+        await app.set_game(None)
+        assert sent_vibration[-1] == Vibration(left=10, right=10)
+        assert program.maps[SETTINGS_MAP][-1] == bytes([0, 0, 70, 0])
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_after_a_game_with_its_own_vibration_the_handles_go_back_to_the_controllers_own(
+    ally_x: FakeRoot, tmp_path: Path, sent_vibration: list[Vibration]
+) -> None:
+    ally_x.ally_controller()
+    bpf = FakeHidBpf()
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path, bpf=bpf)
+        await app.start()
+        await app.update_settings({"game_vibration": [LOUD_GAME]})
+        assert sent_vibration == []
+        assert bpf.programs == []
+
+        await app.set_game(1920490)
+        assert sent_vibration == [LOUD]
+        assert await app.changes() == [Change("gamepad", "vibration", [50, 50])]
+        assert bpf.attached()[0].maps[SETTINGS_MAP] == [bytes([100, 100, 70, 0])]
+
+        # The general strength was never set: the handles get back what the driver held, and
+        # games rumble them as before ORIGAMI.
+        await app.set_game(None)
+        assert sent_vibration == [LOUD, Vibration(left=50, right=50)]
+        assert await app.changes() == []
+        assert bpf.attached() == []
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_a_games_own_strength_is_left_alone_while_a_vibration_plugin_runs(
+    ally_x: FakeRoot, tmp_path: Path, sent_vibration: list[Vibration]
+) -> None:
+    ally_x.ally_controller()
+    waiting = {**LOUD_GAME, "trigger_rumble": None, "active": False}
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_vibration": [waiting]})
+        install_plugin(tmp_path, VIBRATION_OWNERS[0])
+        await app.set_game(1920490)
+
+        # Its switch goes on all the same: the profile may hold triggers the plugin leaves alone.
+        settings = await app.update_settings({"game_vibration": [{**waiting, "active": True}]})
+        await app.set_game(None)
+        await app.set_game(1920490)
+
+        assert settings.own_vibration(1920490) is not None
+        assert sent_vibration == []
+        assert await app.changes() == []
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_running_games_own_vibration_comes_back_after_sleep(
+    ally_x: FakeRoot,
+    tmp_path: Path,
+    sent_vibration: list[Vibration],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wake, woke = asyncio.Event(), asyncio.Event()
+
+    async def one_resume() -> AsyncGenerator[None]:
+        await wake.wait()
+        yield
+        woke.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(app_module, "resumes", one_resume)
+    monkeypatch.setattr(app_module, "RESUME_SETTLE_SECONDS", 0)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_vibration": [{**LOUD_GAME, "trigger_rumble": None}]})
+        await app.set_game(1920490)
+        sent_vibration.clear()
+
+        wake.set()
+        async with asyncio.timeout(1):
+            await woke.wait()
+
+        assert sent_vibration == [LOUD]
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_handle_test_of_a_game_that_does_not_run_lends_it_the_controller(
+    ally_x: FakeRoot, tmp_path: Path, rumbles: list[str], sent_vibration: list[Vibration]
+) -> None:
+    ally_x.ally_controller()
+    bpf = FakeHidBpf()
+    general = Vibration(enabled=False, left=30, right=30)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path, bpf=bpf)
+        await app.start()
+        await app.update_settings({"vibration": general.to_json(), "game_vibration": [LOUD_GAME]})
+        sent_vibration.clear()
+        assert bpf.attached() == []
+
+        await app.test_vibration(1920490)
+
+        # The game's strength with its lift for the pulse, then what the controller had.
+        assert sent_vibration == [LOUD, general]
+        [program] = bpf.programs
+        assert program.maps[SETTINGS_MAP][0] == bytes([0, 0, 70, 0])
+        assert bpf.attached() == []
+
+        await app.test_vibration()  # the general one is on the controller already
+        await app.set_game(1920490)
+        sent_vibration.clear()
+        await app.test_vibration(1920490)  # and so is the game's own while it runs
+        assert sent_vibration == []
+        app.stop()
+
+    asyncio.run(scenario())
+    assert rumbles == ["pulse", "stop"] * 3
+
+
+def test_the_trigger_test_of_a_game_pulses_its_own_triggers(
+    ally_x: FakeRoot, tmp_path: Path, rumbles: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ally_x.ally_controller()
+    pulses: list[TriggerRumble] = []
+
+    def pulse(_root: Path, trigger_rumble: TriggerRumble) -> None:
+        pulses.append(trigger_rumble)
+
+    monkeypatch.setattr(gamepad_block, "start_trigger_pulse", pulse)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_vibration": [LOUD_GAME]})
+
+        await app.test_trigger_rumble()  # the general triggers were never chosen
+        await app.test_trigger_rumble(1920490)
+
+        app.stop()
+
+    asyncio.run(scenario())
+    assert pulses == [TriggerRumble(True, Triggers.BOTH, TriggerLevel.STRONG)]
+    assert rumbles == ["stop"]
+
+
 def test_paste_presses_ctrl_v_through_inputplumber(
     ally_x: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -518,6 +518,10 @@ export const ru: Messages = {
     vibrationOn: "Включена",
     vibrationStill: "Моторы ручек молчат",
     vibrationUnset: "Не задана · по дефолту",
+    gameVibration: "Своя вибрация для игры",
+    profilesTitleSub: "Вибрация · свои настройки для\u00a0игр",
+    profilesHint:
+      "Чтобы добавить игру, запустите её и\u00a0включите «Своя вибрация для\u00a0игры» на\u00a0экране «Геймпад». Профиль создастся копией общего.",
     strength: "Сила",
     handles: "Ручки",
     together: "Вместе",

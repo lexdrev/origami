@@ -512,6 +512,10 @@ export const de: Messages = {
     vibrationOn: "An",
     vibrationStill: "Die Griffmotoren sind still",
     vibrationUnset: "Nicht gesetzt · Standard",
+    gameVibration: "Vibration pro Spiel",
+    profilesTitleSub: "Vibration · Einstellungen pro Spiel",
+    profilesHint:
+      "Um ein Spiel hinzuzufügen, starten Sie es und schalten Sie im Bildschirm „Gamepad“ „Vibration pro Spiel“ ein. Sein Profil beginnt als Kopie des allgemeinen.",
     strength: "Stärke",
     handles: "Griffe",
     together: "Zusammen",

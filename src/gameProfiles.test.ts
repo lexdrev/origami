@@ -10,10 +10,13 @@ import type {
   GamePower,
   GameSharpness,
   GameSound,
+  GameVibration,
   Lighting,
   Power,
   Sharpness,
   Sound,
+  TriggerRumble,
+  Vibration,
 } from "./backend";
 import {
   chooseOwn,
@@ -21,6 +24,7 @@ import {
   chooseOwnLighting,
   chooseOwnSharpness,
   chooseOwnSound,
+  chooseOwnVibration,
   fansFor,
   fansSummary,
   lightingFor,
@@ -31,12 +35,15 @@ import {
   soundFor,
   soundSummary,
   summary,
+  vibrationFor,
+  vibrationSummary,
   withFans,
   withLighting,
   withBatteryPower,
   withPower,
   withSharpness,
   withSound,
+  withVibration,
   without,
 } from "./gameProfiles";
 import { en } from "./i18n/en";
@@ -190,6 +197,58 @@ describe("a game's own lighting", () => {
     // Rainbow and spiral bring their own colours and dim by the controller's three levels.
     expect(lightingSummary(spiral, ru)).toBe("Спираль · Средняя");
     expect(lightingSummary(dark.lighting, en)).toBe("Off");
+  });
+});
+
+describe("a game's own vibration", () => {
+  const middle: Vibration = { enabled: true, left: 50, right: 50 };
+  const taps: TriggerRumble = { enabled: true, triggers: "both", level: "medium", taps: true };
+  const general = { vibration: middle, triggerRumble: null };
+  const still: GameVibration = {
+    appId: 7,
+    name: "Other",
+    vibration: { ...middle, enabled: false },
+    triggerRumble: null,
+    active: true,
+  };
+
+  it("starts as a copy of the general one, the handles and the triggers, and waits when switched off", () => {
+    const made = chooseOwnVibration([still], game, general, true);
+    expect(made).toEqual([still, { ...game, vibration: middle, triggerRumble: null, active: true }]);
+    expect(chooseOwnVibration([still], game, general, false)).toEqual([still]);
+    // Made while the general strength was never set, it leaves the handles to the controller too.
+    expect(chooseOwnVibration([], game, { vibration: null, triggerRumble: taps }, true)).toEqual([
+      { ...game, vibration: null, triggerRumble: taps, active: true },
+    ]);
+
+    // The handles and the triggers change each by itself.
+    const strong = withVibration(made, game.appId, { vibration: { ...middle, left: 80, right: 80 } });
+    const changed = withVibration(strong, game.appId, { triggerRumble: taps });
+    const waiting = chooseOwnVibration(changed, game, general, false);
+    expect(profileOf(waiting, game.appId)).toEqual({
+      ...game,
+      vibration: { ...middle, left: 80, right: 80 },
+      triggerRumble: taps,
+      active: false,
+    });
+    expect(profileOf(waiting, 7)).toBe(still);
+  });
+
+  it("is what the controller has while its game runs and its profile is active", () => {
+    const own = { ...game, vibration: { ...middle, left: 80, right: 80 }, triggerRumble: taps, active: true };
+    const setting = { ...general, gameVibration: [own, { ...still, active: false }] };
+
+    expect(vibrationFor(setting, game)).toBe(own);
+    expect(vibrationFor(setting, { appId: 7, name: "Other" })).toBe(setting);
+    expect(vibrationFor(setting, null)).toBe(setting);
+  });
+
+  it("is told in a line: the handles, and the triggers where the console has them", () => {
+    const own = { vibration: { ...middle, left: 40, right: 60 }, triggerRumble: taps };
+    expect(vibrationSummary(own, true, ru)).toBe(`Ручки 40 / 60% · триггеры${NBSP}толчками`);
+    expect(vibrationSummary(own, false, en)).toBe("Handles 40 / 60%");
+    expect(vibrationSummary(still, true, en)).toBe(`The handle motors are silent · triggers${NBSP}off`);
+    expect(vibrationSummary({ vibration: null, triggerRumble: null }, false, ru)).toBe("Не задана · по дефолту");
   });
 });
 

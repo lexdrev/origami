@@ -19,7 +19,7 @@ from origami.saturation import MAX_PERCENT as MAX_SATURATION
 from origami.sharpness import GameSharpness, Sharpness
 from origami.sound import GameSound, Sound
 from origami.triggers import TriggerRumble
-from origami.vibration import Vibration
+from origami.vibration import GameVibration, Vibration
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +73,8 @@ class Settings:
     is too strong. None, after "restore everything", leaves the controller's own until it is set."""
     trigger_rumble: TriggerRumble | None = None
     """Rumble of the impulse triggers (B19); None until the user chooses, and they stay still."""
+    game_vibration: tuple[GameVibration, ...] = ()
+    """Games with a vibration of their own, the handles' and the triggers', one profile each."""
     armoury_crate: ButtonAction | None = None
     """What a short press of the upper left button does; nothing reaches Steam from it (B17).
     None until the user sets it, and nothing then too."""
@@ -130,6 +132,26 @@ class Settings:
                 return profile.lighting
         return self.lighting
 
+    def own_vibration(self, game: int | None) -> GameVibration | None:
+        """The game's own vibration while its profile is active; None has it rumble as the general
+        settings say."""
+        for profile in self.game_vibration:
+            if profile.app_id == game and profile.active:
+                return profile
+        return None
+
+    def vibration_for(self, game: int | None) -> Vibration | None:
+        """The handles' strength while a game runs: its own profile's while that is active, else
+        the general one."""
+        own = self.own_vibration(game)
+        return self.vibration if own is None else own.vibration
+
+    def trigger_rumble_for(self, game: int | None) -> TriggerRumble | None:
+        """The triggers' rumble while a game runs: its own profile's while that is active, else
+        the general one."""
+        own = self.own_vibration(game)
+        return self.trigger_rumble if own is None else own.trigger_rumble
+
     def fans_for(self, game: int | None) -> FanCurve | None:
         """The curve the fans follow while a game runs: its own profile while that is active,
         else the general one."""
@@ -160,9 +182,9 @@ class Settings:
         and Steam sets the TDP, which is a problem too until the user decides. The interface and the
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
         manages it, without their CPU boost and its frequency cap: the CPU is the system's
-        again. The games' lighting, fan curves, sounds and sharpness stay too, but waiting: none
-        of them applies until its game's switch goes on again. The mark of FSR 4 stays as it is:
-        the launch options of the games that still have FSR 4 carry it.
+        again. The games' lighting, vibration, fan curves, sounds and sharpness stay too, but
+        waiting: none of them applies until its game's switch goes on again. The mark of FSR 4
+        stays as it is: the launch options of the games that still have FSR 4 carry it.
         """
         on_battery = self.power_on_battery
         return Settings(
@@ -172,6 +194,7 @@ class Settings:
             update_check=self.update_check,
             game_lighting=tuple(replace(profile, active=False) for profile in self.game_lighting),
             vibration=None,
+            game_vibration=tuple(replace(profile, active=False) for profile in self.game_vibration),
             manage_tdp=None,
             power=self.power.left_to_the_system(),
             power_on_battery=(None if on_battery is None else on_battery.left_to_the_system()),
@@ -230,6 +253,7 @@ class Settings:
             "trigger_rumble": (
                 None if self.trigger_rumble is None else self.trigger_rumble.to_json()
             ),
+            "game_vibration": [profile.to_json() for profile in self.game_vibration],
             "armoury_crate": None if self.armoury_crate is None else self.armoury_crate.value,
             "armoury_crate_hold": (
                 None if self.armoury_crate_hold is None else self.armoury_crate_hold.value
@@ -280,10 +304,11 @@ def _saturation(value: object) -> int | None:
     raise ValueError(f"Saturation must be a percentage from 0 to {MAX_SATURATION}")
 
 
-type GameProfile = GameLighting | GamePower | GameFans | GameSound | GameSharpness
+type GameProfile = GameLighting | GameVibration | GamePower | GameFans | GameSound | GameSharpness
 
 _GAME_PROFILES: dict[str, type[GameProfile]] = {
     "game_lighting": GameLighting,
+    "game_vibration": GameVibration,
     "game_power": GamePower,
     "game_fans": GameFans,
     "game_sound": GameSound,
@@ -329,6 +354,7 @@ def describe_changes(before: Settings, after: Settings) -> str:
         if key not in _GAME_PROFILES and value != old.get(key)
     ]
     told += _game_changes("game lighting", before.game_lighting, after.game_lighting)
+    told += _game_changes("game vibration", before.game_vibration, after.game_vibration)
     told += _game_changes("game", before.game_power, after.game_power)
     told += _game_changes("game fans", before.game_fans, after.game_fans)
     told += _game_changes("game sound", before.game_sound, after.game_sound)

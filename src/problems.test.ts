@@ -20,6 +20,7 @@ const fresh: Settings = {
   saturation: null,
   vibration: null,
   triggerRumble: null,
+  gameVibration: [],
   armouryCrate: null,
   armouryCrateHold: null,
   manageTdp: true,
@@ -51,6 +52,7 @@ const alone: Conflicts = {
 
 const sources = (changes: Partial<ProblemSources> = {}): ProblemSources => ({
   settings: fresh,
+  running: null,
   conflicts: alone,
   gyro: "wrong",
   triggers: "available",
@@ -80,6 +82,24 @@ describe("problems on the tiles", () => {
     };
 
     expect(tileProblems(sources({ settings, gyro: "fixed" }))).toEqual(clear);
+  });
+
+  it("count the triggers the Gamepad screen shows: the running game's own while its profile is active", () => {
+    const game = { appId: 1920490, name: "The Outer Worlds" };
+    const chosen = { enabled: true, triggers: "both", level: "soft", taps: true } as const;
+    const own = { ...game, vibration: null, triggerRumble: chosen, active: true };
+    const settings: Settings = { ...fresh, gameVibration: [own] };
+    const before = tileProblems(sources()).gamepad;
+
+    expect(tileProblems(sources({ settings, running: game })).gamepad).toBe(before - 1);
+    // Its game does not run, or its profile waits: the general triggers, never chosen.
+    expect(tileProblems(sources({ settings })).gamepad).toBe(before);
+    const waiting: Settings = { ...fresh, gameVibration: [{ ...own, active: false }] };
+    expect(tileProblems(sources({ settings: waiting, running: game })).gamepad).toBe(before);
+    // A profile made before the triggers were chosen leaves them unset for its game too.
+    const unset: Settings = { ...settings, triggerRumble: chosen, gameVibration: [{ ...own, triggerRumble: null }] };
+    expect(tileProblems(sources({ settings: unset })).gamepad).toBe(before - 1);
+    expect(tileProblems(sources({ settings: unset, running: game })).gamepad).toBe(before);
   });
 
   it("count only what the console has and what is known", () => {

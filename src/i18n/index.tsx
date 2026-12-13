@@ -552,6 +552,10 @@ export interface Messages {
     vibrationStill: string;
     /** Never set: the controller's own strength, without ORIGAMI's lift. */
     vibrationUnset: string;
+    /** The switch of a game's own vibration, the handles' and the triggers'. */
+    gameVibration: string;
+    profilesTitleSub: string;
+    profilesHint: string;
     strength: string;
     handles: string;
     together: string;

@@ -509,6 +509,10 @@ export const zh: Messages = {
     vibrationOn: "开启",
     vibrationStill: "握把马达不振动",
     vibrationUnset: "未设置 · 默认",
+    gameVibration: "游戏专属振动",
+    profilesTitleSub: "振动 · 各游戏的专属设置",
+    profilesHint:
+      "要添加游戏，请启动它，然后在“手柄”界面开启“游戏专属振动”。其配置文件最初是通用配置的副本。",
     strength: "强度",
     handles: "握把",
     together: "同步",

@@ -185,6 +185,23 @@ export interface TriggerRumble {
   taps: boolean;
 }
 
+/**
+ * A game's own vibration, the handles' and the triggers', made as a copy of the general ones
+ * (origami.vibration.GameVibration).
+ */
+export interface GameVibration {
+  /** Steam's app id; non-Steam shortcuts have one as well. */
+  appId: number;
+  /** The game's name as Steam showed it, for the list while the game is not running. */
+  name: string;
+  /** Null where the general strength was never set either: the controller keeps its own. */
+  vibration: Vibration | null;
+  /** Null until the user chooses, as the general one; the triggers stay still until then. */
+  triggerRumble: TriggerRumble | null;
+  /** The controller rumbles like this while the game runs; off, as the general settings have it, and this waits. */
+  active: boolean;
+}
+
 /** Whether the triggers here have motors ORIGAMI can rumble (origami.triggers.TriggerState). */
 export type TriggerState = "unavailable" | "available";
 
@@ -357,6 +374,8 @@ export interface Settings {
   vibration: Vibration | null;
   /** Null until the user chooses; the triggers stay still until then. */
   triggerRumble: TriggerRumble | null;
+  /** Games with a vibration of their own, one profile each. */
+  gameVibration: GameVibration[];
   /** What a short press of the upper left button does; nothing reaches Steam from it. Null until set: nothing. */
   armouryCrate: ButtonAction | null;
   /** What holding the upper left button does, besides the L5 Steam gets from it. Null until set: nothing. */
@@ -544,10 +563,10 @@ export const backend = {
   getConflicts: callable<[], Conflicts>("get_conflicts"),
   restoreAll: callable<[], Settings>("restore_all"),
   previewLighting: callable<[lighting: Lighting]>("preview_lighting"),
-  testVibration: callable("test_vibration"),
+  testVibration: callable<[appId: number | null]>("test_vibration"),
   paste: callable<[], boolean>("paste"),
   getTriggerState: callable<[], TriggerState>("get_trigger_state"),
-  testTriggerRumble: callable("test_trigger_rumble"),
+  testTriggerRumble: callable<[appId: number | null]>("test_trigger_rumble"),
   getGyro: callable<[], GyroState>("get_gyro"),
   getSaturation: callable<[], number | null>("get_saturation"),
   restoreSaturation: callable("restore_saturation"),

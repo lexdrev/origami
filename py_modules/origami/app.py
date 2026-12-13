@@ -260,14 +260,21 @@ class Origami:
         """Whether the triggers here have motors ORIGAMI can rumble."""
         return await self._gamepad.trigger_state()
 
-    async def test_vibration(self) -> None:
-        """Rumble the handles for a second, so the strength can be felt without a game."""
-        await self._gamepad.test_vibration()
+    async def test_vibration(self, game: int | None = None) -> None:
+        """Rumble the handles for a second, so the strength can be felt without a game.
 
-    async def test_trigger_rumble(self) -> None:
-        """Rumble the triggers at their level as a game's full rumble would: a second, or taps."""
+        `game` is the game whose vibration the screen shows, its own while its profile is active;
+        None for the general one.
+        """
+        await self._gamepad.test_vibration(lambda: self._settings, game)
+
+    async def test_trigger_rumble(self, game: int | None = None) -> None:
+        """Rumble the triggers at their level as a game's full rumble would: a second, or taps.
+
+        `game` is the game whose vibration the screen shows; None for the general one.
+        """
         await self._started()
-        await self._gamepad.test_trigger_rumble(self._settings.trigger_rumble)
+        await self._gamepad.test_trigger_rumble(self._settings.trigger_rumble_for(game))
 
     async def paste(self) -> bool:
         """Press Ctrl+V for the paste key of Steam's on-screen keyboard, through InputPlumber.
@@ -368,14 +375,15 @@ class Origami:
         await self._fsr4.disabled(app_id)
 
     async def set_game(self, app_id: int | None) -> None:
-        """Steam runs this game now, or none: the power, the fans, the lighting, the sound and
-        the sharpness follow its own profiles."""
+        """Steam runs this game now, or none: the power, the fans, the lighting, the vibration,
+        the sound and the sharpness follow its own profiles."""
         await self._started()
         self._battery.set_game(app_id)
         async with self._settings_lock:
             await self._power.set_game(self._settings, app_id)
             await self._fans.set_game(self._settings, app_id)
             await self._display.set_game(self._settings, app_id)
+            await self._gamepad.set_game(self._settings, app_id)
             await self._sound.set_game(self._settings, app_id)
             await self._sharpness.set_game(self._settings, app_id)
         await self._fsr4.set_game(app_id)
@@ -511,6 +519,7 @@ class Origami:
             or any(profile.active for profile in settings.game_lighting)
             or settings.vibration is not None
             or settings.trigger_rumble is not None
+            or any(profile.active for profile in settings.game_vibration)
             or settings.saturation is not None
             or settings.clock_fix is True
         )

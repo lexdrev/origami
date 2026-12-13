@@ -27,6 +27,12 @@ export function currentTriggerRumble(setting: TriggerRumble | null): TriggerRumb
   return setting ?? STOCK_TRIGGER_RUMBLE;
 }
 
+/** What the triggers do, for a line of a tile or of a list: still, steady rumble, or taps. */
+export function triggerMode(rumble: TriggerRumble | null): "off" | TriggerPattern {
+  if (!rumble?.enabled) return "off";
+  return rumble.taps ? "taps" : "steady";
+}
+
 /**
  * The plugin that keeps ORIGAMI off the triggers, when the screen should say so in its own block.
  * A plugin that owns the handle vibration too is named once, in the vibration's block.
