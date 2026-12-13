@@ -229,8 +229,7 @@ class Origami:
             if updated.saturation is not None and updated.saturation != self._settings.saturation:
                 await self._display.send_saturation(updated.saturation)
             await self._gamepad.send(self._settings, updated)
-            if updated.fans != self._settings.fans:
-                await self._fans.send(updated.fans)
+            await self._fans.send(self._settings, updated)
             await self._gamepad.send_gyro(self._settings, updated)
             await asyncio.to_thread(self._settings_store.save, updated)
             log.info("Settings changed: %s", describe_changes(self._settings, updated))
@@ -370,12 +369,13 @@ class Origami:
         await self._fsr4.disabled(app_id)
 
     async def set_game(self, app_id: int | None) -> None:
-        """Steam runs this game now, or none: the power, the sound and the sharpness follow its
-        own profiles."""
+        """Steam runs this game now, or none: the power, the fans, the sound and the sharpness
+        follow its own profiles."""
         await self._started()
         self._battery.set_game(app_id)
         async with self._settings_lock:
             await self._power.set_game(self._settings, app_id)
+            await self._fans.set_game(self._settings, app_id)
             await self._sound.set_game(self._settings, app_id)
             await self._sharpness.set_game(self._settings, app_id)
         await self._fsr4.set_game(app_id)

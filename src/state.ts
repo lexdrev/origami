@@ -245,6 +245,8 @@ export const setTriggerRumble = liveSetting("triggerRumble");
 export const setPower = liveSetting("power", refreshHeldPower);
 /** Saves the fan curve. */
 export const setFans = liveSetting("fans");
+/** Saves the games' own fan curves; the running game's goes to the fans at once. */
+export const setGameFans = liveSetting("gameFans");
 /** Saves the speaker sound; the filter takes it at once. */
 export const setSound = liveSetting("sound", refreshSound);
 /** Saves the games' own sounds; the running game's goes into the filter at once. */

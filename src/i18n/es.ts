@@ -218,6 +218,10 @@ export const es: Messages = {
     holdFull: "Ventiladores al máximo · un TDP menor lo enfría: cerca de 1\u00a0°C por vatio",
     floorNote: (from, speed, back) =>
       `Desde\u00a0${from} el firmware de esta consola lleva por sí solo los ventiladores a cerca del ${speed}, hasta que el chip vuelve a\u00a0${back}`,
+    gameFans: "Ventiladores por juego",
+    profilesTitleSub: "Ventiladores · ajustes por juego",
+    profilesHint:
+      "Para añadir un juego, inícialo y activa «Ventiladores por juego» arriba, en la pantalla «Ventiladores». Su perfil empieza como copia del general.",
     ownedBy: (plugin) => `${plugin} controla los ventiladores`,
     ownedText: (plugin) =>
       `Solo un plugin puede fijar la curva, así que ORIGAMI no la toca. Desactiva o elimina ${plugin} en Decky y los ajustes de la curva aparecerán aquí.`,

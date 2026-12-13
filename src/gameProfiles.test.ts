@@ -3,17 +3,21 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { GamePower, GameSharpness, GameSound, Power, Sharpness, Sound } from "./backend";
+import type { FanCurve, GameFans, GamePower, GameSharpness, GameSound, Power, Sharpness, Sound } from "./backend";
 import {
   chooseOwn,
+  chooseOwnFans,
   chooseOwnSharpness,
   chooseOwnSound,
+  fansFor,
+  fansSummary,
   profileOf,
   sharpnessFor,
   sharpnessSummary,
   soundFor,
   soundSummary,
   summary,
+  withFans,
   withPower,
   withSharpness,
   withSound,
@@ -93,6 +97,40 @@ describe("a game's own sound", () => {
     expect(soundSummary(generalSound, ru)).toBe(`+4${NBSP}дБ · объём${NBSP}умеренно · голоса${NBSP}чётче`);
     expect(soundSummary({ ...generalSound, volumeDb: 0, width: "off", voices: false }, en)).toBe(`Normal · width${NBSP}off`);
     expect(soundSummary(quiet.sound, en)).toBe("Off · the system's sound");
+  });
+});
+
+describe("a game's own fan curve", () => {
+  const balance: FanCurve = { enabled: true, points: [0, 10, 25, 40, 55, 75, 100], hold: false, target: 60 };
+  const firmware: GameFans = { appId: 7, name: "Other", fans: { ...balance, enabled: false }, active: true };
+
+  it("starts as a copy of the general curve and waits with its values when switched off", () => {
+    const made = chooseOwnFans([firmware], game, balance, true);
+    expect(made).toEqual([firmware, { ...game, fans: balance, active: true }]);
+    expect(chooseOwnFans([firmware], game, balance, false)).toEqual([firmware]);
+
+    const held = withFans(made, game.appId, { ...balance, hold: true, target: 70 });
+    const waiting = chooseOwnFans(held, game, balance, false);
+    expect(profileOf(waiting, game.appId)).toEqual({ ...game, fans: { ...balance, hold: true, target: 70 }, active: false });
+  });
+
+  it("runs the fans while its game runs and its profile is active", () => {
+    const own = { ...game, fans: { ...balance, hold: true }, active: true };
+    const setting = { fans: balance, gameFans: [own, { ...firmware, active: false }] };
+
+    expect(fansFor(setting, game)).toEqual(own.fans);
+    expect(fansFor(setting, { appId: 7, name: "Other" })).toBe(balance);
+    expect(fansFor(setting, null)).toBe(balance);
+    // A game can have its own curve while the general one was never switched on.
+    expect(fansFor({ fans: null, gameFans: [own] }, game)).toEqual(own.fans);
+    expect(fansFor({ fans: null, gameFans: [own] }, null)).toBeNull();
+  });
+
+  it("is told in a line as the card's head tells it", () => {
+    expect(fansSummary(balance, ru)).toBe("Кривая · Баланс");
+    expect(fansSummary({ ...balance, hold: true, target: 70 }, en)).toBe(`Target · 70${NBSP}°C`);
+    // Switched off, the fans follow the firmware's own curve.
+    expect(fansSummary(firmware.fans, ru)).toBe("Кривая · Дефолт");
   });
 });
 

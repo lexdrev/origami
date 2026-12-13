@@ -8,6 +8,8 @@ export type ScreenId =
   | "main"
   | "power"
   | "fans"
+  | "fanProfiles"
+  | "fanProfile"
   | "sound"
   | "gameProfiles"
   | "gameProfile"

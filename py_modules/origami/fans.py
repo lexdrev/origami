@@ -34,6 +34,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import cast
 
+from origami.games import parse_game
 from origami.jsonio import JsonValue, expect_bool
 from origami.sysfs import find_hwmon, read_int
 
@@ -220,6 +221,35 @@ class FanCurve:
             "points": list(self.points),
             "hold": self.hold,
             "target": self.target,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class GameFans:
+    """A game's own fan curve, made as a copy of the general one when it is first chosen."""
+
+    app_id: int
+    """Steam's app id; non-Steam shortcuts have one as well."""
+    name: str
+    """The game's name as Steam showed it, for the list while the game is not running."""
+    fans: FanCurve
+    active: bool = True
+    """The game runs with this curve; off, it runs with the general one and this waits."""
+
+    @classmethod
+    def from_json(cls, value: object) -> GameFans:
+        """Parse a game's fan curve sent by the frontend or saved; raise ValueError on bad input."""
+        data, app_id, name, active = parse_game(value, "fans")
+        return cls(
+            app_id=app_id, name=name, fans=FanCurve.from_json(data.get("fans")), active=active
+        )
+
+    def to_json(self) -> dict[str, JsonValue]:
+        return {
+            "app_id": self.app_id,
+            "name": self.name,
+            "fans": self.fans.to_json(),
+            "active": self.active,
         }
 
 

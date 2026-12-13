@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from origami.buttons import ButtonAction
-from origami.fans import FanCurve
+from origami.fans import FanCurve, GameFans
 from origami.lighting import Lighting, LightMode
 from origami.power import GamePower, Power
 from origami.settings import (
@@ -401,6 +401,42 @@ def test_a_game_sound_is_told_by_itself() -> None:
         'game sound 7 {"app_id":7,"name":"Other","sound":{"enabled":false,"volume_db":4,'
         '"width":"moderate","voices":true},"active":false}; game sound 1245620 removed'
     )
+
+
+def test_a_game_keeps_its_own_fan_curve_and_restoring_leaves_it_waiting(tmp_path: Path) -> None:
+    store = SettingsStore(tmp_path / "settings.json")
+    quiet = [0, 0, 15, 25, 40, 60, 90]
+    game = {"app_id": 1920490, "name": "  The Outer Worlds  ", "fans": {"points": quiet}}
+    waiting = {"app_id": 7, "name": "Other", "fans": {"hold": True, "target": 70}, "active": False}
+
+    store.save(Settings().updated({"fans": {"hold": True}, "game_fans": [game, waiting]}))
+    loaded = store.load()
+
+    assert loaded.game_fans == (
+        GameFans(1920490, "The Outer Worlds", FanCurve(points=tuple(quiet))),
+        GameFans(7, "Other", FanCurve(hold=True, target=70), active=False),
+    )
+    assert loaded.fans_for(1920490) == FanCurve(points=tuple(quiet))
+    # A game whose profile waits, a game without one and no game at all get the general curve.
+    assert loaded.fans_for(7) == loaded.fans_for(42) == loaded.fans_for(None) == FanCurve(hold=True)
+    # After "restore everything" no game takes the fans from the firmware by itself.
+    restored = loaded.restored()
+    assert [profile.active for profile in restored.game_fans] == [False, False]
+    assert restored.fans_for(1920490) is None
+
+
+def test_bad_game_fans_are_rejected() -> None:
+    game = {"app_id": 1, "name": "Game", "fans": {"hold": True}}
+    with pytest.raises(ValueError, match="list"):
+        Settings().updated({"game_fans": game})
+    with pytest.raises(ValueError, match="only one fans"):
+        Settings().updated({"game_fans": [game, game]})
+    with pytest.raises(ValueError, match="name"):
+        Settings().updated({"game_fans": [{**game, "name": ""}]})
+    with pytest.raises(ValueError, match="must not fall"):
+        Settings().updated({"game_fans": [{**game, "fans": {"points": [9, 8, 7, 6, 60, 60, 60]}}]})
+    with pytest.raises(ValueError, match="fans must be an object"):
+        Settings().updated({"game_fans": [{"app_id": 1, "name": "Game"}]})
 
 
 def test_the_fan_curve_stays_off_until_switched_on_and_keeps_its_points(tmp_path: Path) -> None:

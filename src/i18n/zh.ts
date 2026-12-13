@@ -219,6 +219,10 @@ export const zh: Messages = {
     holdFull: "风扇已全速运转 · 降低 TDP 可降温：每瓦约 1\u00a0°C",
     floorNote: (from, speed, back) =>
       `从 ${from} 起，本机固件会自行让风扇保持约 ${speed}，直到芯片降回 ${back}`,
+    gameFans: "游戏专属风扇",
+    profilesTitleSub: "风扇 · 各游戏的专属设置",
+    profilesHint:
+      "要添加游戏，请启动它，然后在“风扇”界面顶部开启“游戏专属风扇”。其配置文件最初是通用配置的副本。",
     ownedBy: (plugin) => `风扇由 ${plugin} 控制`,
     ownedText: (plugin) =>
       `曲线只能由一个插件设置，因此 ORIGAMI 不干预。在 Decky 中关闭或卸载 ${plugin} 后，曲线设置就会出现在这里。`,

@@ -2097,6 +2097,44 @@ def test_a_running_game_gets_its_own_power_while_its_profile_is_active(
     asyncio.run(scenario())
 
 
+@pytest.mark.usefixtures("quick_power")
+def test_a_running_game_gets_its_own_fan_curve_while_its_profile_is_active(
+    powered: FakeRoot, fan_curves: Path, tmp_path: Path
+) -> None:
+    loud = {"points": [20, 30, 45, 60, 75, 90, 100]}
+    quiet = {"points": [0, 0, 15, 25, 40, 60, 90]}
+    game = {"app_id": 1920490, "name": "The Outer Worlds", "fans": loud}
+    other = {"app_id": 7, "name": "Other", "fans": {"hold": True}}
+
+    async def scenario() -> None:
+        app = make_app(powered, tmp_path)
+        await app.start()
+        await app.update_settings({"game_fans": [game, other]})
+        # No game runs and the general curve was never switched on: the fans are the firmware's.
+        assert fan_mode(fan_curves) == [2, 2]
+
+        await app.set_game(1920490)
+        assert fan_mode(fan_curves) == [1, 1]
+        assert fan_speeds(fan_curves) == [51, 77, 115, 153, 191, 230, 255, 255]
+
+        # Changed while its game runs, the curve goes to the fans at once.
+        await app.update_settings({"game_fans": [{**game, "fans": quiet}, other]})
+        assert fan_speeds(fan_curves) == [0, 0, 38, 64, 102, 153, 230, 255]
+
+        # Back on the general settings, the profile waits: the firmware has the fans again.
+        await app.update_settings({"game_fans": [{**game, "fans": quiet, "active": False}, other]})
+        assert fan_mode(fan_curves) == [2, 2]
+
+        await app.update_settings({"fans": {}, "game_fans": [{**game, "fans": quiet}, other]})
+        assert fan_speeds(fan_curves) == [0, 0, 38, 64, 102, 153, 230, 255]
+        await app.set_game(None)
+        assert fan_mode(fan_curves) == [1, 1]
+        assert fan_speeds(fan_curves) == [0, 26, 64, 102, 140, 191, 255, 255]
+        app.stop()
+
+    asyncio.run(scenario())
+
+
 def test_new_settings_reach_the_hardware_before_the_next_look(
     powered: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

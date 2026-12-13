@@ -218,6 +218,10 @@ export const en: Messages = {
     holdFull: "The fans run at full speed · a lower TDP cools it: about 1\u00a0°C a watt",
     floorNote: (from, speed, back) =>
       `From\u00a0${from} this console's firmware runs the fans at about ${speed} by itself, until the chip is back at\u00a0${back}`,
+    gameFans: "Per-game fans",
+    profilesTitleSub: "Fans · per-game settings",
+    profilesHint:
+      "To add a game, start it and switch on Per-game fans at the top of the Fans screen. Its profile starts as a copy of the general one.",
     ownedBy: (plugin) => `${plugin} controls the fans`,
     ownedText: (plugin) =>
       `Only one plugin can set the curve, so ORIGAMI leaves it alone. Switch off or remove ${plugin} in Decky, and the curve settings appear here.`,

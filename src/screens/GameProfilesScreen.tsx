@@ -4,11 +4,11 @@
 import { useEffect, useState } from "react";
 
 import type { Settings } from "../backend";
-import { sharpnessSummary, soundSummary, summary, without } from "../gameProfiles";
+import { fansSummary, sharpnessSummary, soundSummary, summary, without } from "../gameProfiles";
 import { openedProfile } from "../games";
 import { useMessages, type Messages } from "../i18n";
 import { back, navigate, type ScreenId } from "../navigation";
-import { setGamePower, setGameSharpness, setGameSound, settings } from "../state";
+import { setGameFans, setGamePower, setGameSharpness, setGameSound, settings } from "../state";
 import { useStore } from "../store";
 import { Header, Screen } from "../ui/blocks";
 import { NavRow } from "../ui/controls";
@@ -28,6 +28,21 @@ export function GameProfilesScreen() {
       select={(setting) => setting.gamePower}
       describe={(profile, messages) => summary(profile.power, messages)}
       keep={setGamePower}
+    />
+  );
+}
+
+/** The games with a fan curve of their own. */
+export function FanProfilesScreen() {
+  const t = useMessages();
+  return (
+    <GameList
+      subtitle={t.fans.profilesTitleSub}
+      hint={t.fans.profilesHint}
+      opens="fanProfile"
+      select={(setting) => setting.gameFans}
+      describe={(profile, messages) => fansSummary(profile.fans, messages)}
+      keep={setGameFans}
     />
   );
 }

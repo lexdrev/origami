@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Fans tile: ORIGAMI's curve on both fans while it is on, else the firmware's own."""
+"""The Fans tile: ORIGAMI's curve on both fans while it is on, else the firmware's own; the
+running game's own curve instead while it has a profile."""
 
 import asyncio
 import logging
@@ -52,6 +53,10 @@ class FansBlock:
         self._board = board
         self._limits_again = limits_again
         self._look = look
+        self._game: int | None = None
+        """The game Steam runs now, whose own curve applies while it has an active profile."""
+        self._own: int | None = None
+        """The game whose own curve the fans follow now, as the log told last."""
         self._curve: FanCurve | None = None
         """The curve of the settings followed last, which the keeper keeps in the firmware."""
         self._written: Curve | None = None
@@ -63,9 +68,16 @@ class FansBlock:
         keeper leaves behind, so it looks under this lock whether the fans are still ORIGAMI's."""
         self._keeper = BackgroundTask("origami-fans", self._keep_curve)
 
-    async def send(self, curve: FanCurve | None) -> None:
-        """Send a changed curve before it is saved, so a curve the firmware refused is not kept."""
+    async def send(self, before: Settings, after: Settings) -> None:
+        """Send a changed curve before it is saved, so a curve the firmware refused is not kept.
+
+        Only the curve that applies now is sent: the running game's own while it has an active
+        profile, else the general one. The curve of a game that does not run waits for it.
+        """
         root = self._context.root
+        curve = after.fans_for(self._game)
+        if curve == before.fans_for(self._game):
+            return
         if curve is None or not curve.enabled or await asyncio.to_thread(curve_dir, root) is None:
             return
         owner = (await self._context.conflicts()).fans
@@ -73,10 +85,22 @@ class FansBlock:
             raise RuntimeError(f"{owner} sets the fans, so ORIGAMI leaves them alone")
         await asyncio.to_thread(self._write, self._wanted(curve))
 
+    async def set_game(self, settings: Settings, app_id: int | None) -> None:
+        """Steam runs this game now, or none: the fans follow the game's own curve, if any."""
+        if app_id == self._game:
+            return
+        self._game = app_id
+        await self.follow(settings)
+
     async def follow(self, settings: Settings) -> None:
         """Hold the fan curve while it is on and no plugin drives the fans; else give them back."""
         root = self._context.root
-        curve = self._curve = settings.fans
+        curve = self._curve = settings.fans_for(self._game)
+        # Told once each time the curve in use changes hands, by a game starting or by its switch.
+        own = self._game if curve is not settings.fans else None
+        if own != self._own:
+            log.info("Fans: %s", "general again" if own is None else f"the profile of game {own}")
+            self._own = own
         owner = (await self._context.conflicts()).fans
         keep = (
             curve is not None

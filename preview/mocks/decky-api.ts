@@ -131,6 +131,26 @@ let settings: Settings = {
   ],
   // "?hold" starts with the fans holding a temperature.
   fans: { enabled: true, points: [0, 10, 25, 40, 55, 75, 100], hold: query.has("hold"), target: 60 },
+  gameFans: [
+    {
+      appId: 1920490,
+      name: "The Outer Worlds: Spacer's Choice Edition",
+      fans: { enabled: true, points: [0, 0, 15, 25, 40, 60, 90], hold: false, target: 60 },
+      active: true,
+    },
+    {
+      appId: 1091500,
+      name: "Cyberpunk 2077",
+      fans: { enabled: true, points: [0, 10, 25, 40, 55, 75, 100], hold: true, target: 68 },
+      active: true,
+    },
+    {
+      appId: 990080,
+      name: "Hogwarts Legacy",
+      fans: { enabled: false, points: [0, 10, 25, 40, 55, 75, 100], hold: false, target: 60 },
+      active: false,
+    },
+  ],
   sound: { enabled: true, volumeDb: 4, width: "moderate", voices: true },
   gameSound: [
     {
@@ -198,6 +218,7 @@ function restoreAll(): Settings {
     power: withoutBoost(settings.power),
     gamePower: settings.gamePower.map((game) => ({ ...game, power: withoutBoost(game.power) })),
     fans: null,
+    gameFans: settings.gameFans.map((game) => ({ ...game, active: false })),
     sound: null,
     gameSound: settings.gameSound.map((game) => ({ ...game, active: false })),
     sharpness: null,
@@ -218,8 +239,15 @@ function holdCurve(asked: number): [number, number][] {
   return [[30, level], ...net, [target + 10, 100], [100, 100]];
 }
 
+// The curve the fans follow: the running game's own ("?game") while it has an active profile.
+function fansNow(): Settings["fans"] {
+  const own = query.has("game") ? settings.gameFans.find((game) => game.appId === 1920490 && game.active) : undefined;
+  return own?.fans ?? settings.fans;
+}
+
 function holding(): boolean {
-  return settings.fans !== null && settings.fans.enabled && settings.fans.hold;
+  const fans = fansNow();
+  return fans !== null && fans.enabled && fans.hold;
 }
 
 // The ROG Ally in a game: on a curve its firmware has the fans at the floor, 5400 rpm at 64 °C; with
@@ -228,7 +256,7 @@ function holding(): boolean {
 function allyFans(): Telemetry["fans"] | null {
   if (!ally) return null;
   if (!holding()) return { speedsRpm: [5400, 5200], cpuTempC: 64, gpuTempC: 63, holdCurve: null };
-  const target = settings.fans?.target ?? 60;
+  const target = fansNow()?.target ?? 60;
   if (atFloor) return { speedsRpm: [5400, 5200], cpuTempC: target - 2, gpuTempC: target - 4, holdCurve: holdCurve(target) };
   return { speedsRpm: [4900, 4900], cpuTempC: 58.2, gpuTempC: 56, holdCurve: holdCurve(target) };
 }
@@ -253,7 +281,7 @@ function telemetry(): Telemetry {
       speedsRpm: [5200 + Math.round(wobble * 80), 5300],
       cpuTempC: 63.4,
       gpuTempC: 61,
-      holdCurve: holding() ? holdCurve(settings.fans?.target ?? 60) : null,
+      holdCurve: holding() ? holdCurve(fansNow()?.target ?? 60) : null,
     },
     gamepad: { vibrationPct: [100, 100] },
   };

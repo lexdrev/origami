@@ -218,6 +218,10 @@ export const de: Messages = {
     holdFull: "Die Lüfter laufen mit voller Drehzahl · weniger TDP kühlt: etwa 1\u00a0°C pro Watt",
     floorNote: (from, speed, back) =>
       `Ab\u00a0${from} lässt die Firmware dieser Konsole die Lüfter von selbst mit etwa ${speed} laufen, bis der Chip wieder bei\u00a0${back} ist`,
+    gameFans: "Lüfter pro Spiel",
+    profilesTitleSub: "Lüfter · Einstellungen pro Spiel",
+    profilesHint:
+      "Um ein Spiel hinzuzufügen, starten Sie es und schalten Sie oben im Bildschirm „Lüfter“ „Lüfter pro Spiel“ ein. Sein Profil beginnt als Kopie des allgemeinen.",
     ownedBy: (plugin) => `${plugin} steuert die Lüfter`,
     ownedText: (plugin) =>
       `Nur ein Plugin kann die Kurve setzen, daher lässt ORIGAMI sie in Ruhe. Schalten Sie ${plugin} in Decky aus oder entfernen Sie es, dann erscheinen die Kurveneinstellungen hier.`,

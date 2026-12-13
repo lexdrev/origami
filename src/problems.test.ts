@@ -27,6 +27,7 @@ const fresh: Settings = {
   batteryHighTdp: false,
   gamePower: [],
   gameSound: [],
+  gameFans: [],
   fans: null,
   sound: null,
   sharpness: null,

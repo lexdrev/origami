@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import cast
 
 from origami.buttons import ButtonAction
-from origami.fans import FanCurve
+from origami.fans import FanCurve, GameFans
 from origami.fsutil import atomic_write_text, set_aside
 from origami.jsonio import expect_bool, parse_object
 from origami.lighting import Lighting
@@ -89,6 +89,8 @@ class Settings:
     """Games with power settings of their own, one profile each."""
     fans: FanCurve | None = None
     """ORIGAMI's curve for both fans (B07); None until switched on: the firmware's own."""
+    game_fans: tuple[GameFans, ...] = ()
+    """Games with a fan curve of their own, one profile each."""
     sound: Sound | None = None
     """ORIGAMI's filter in front of the speakers; None until switched on: the system's sound."""
     game_sound: tuple[GameSound, ...] = ()
@@ -106,6 +108,14 @@ class Settings:
             if profile.app_id == game and profile.active:
                 return profile.power
         return self.power
+
+    def fans_for(self, game: int | None) -> FanCurve | None:
+        """The curve the fans follow while a game runs: its own profile while that is active,
+        else the general one."""
+        for profile in self.game_fans:
+            if profile.app_id == game and profile.active:
+                return profile.fans
+        return self.fans
 
     def sound_for(self, game: int | None) -> Sound | None:
         """The sound a game runs with: its own profile while that is active, else the general."""
@@ -129,9 +139,9 @@ class Settings:
         and Steam sets the TDP, which is a problem too until the user decides. The interface and the
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
         manages it, without their CPU boost and its frequency cap: the CPU is the system's
-        again. The games' sounds and sharpness stay too, but waiting: none of them applies until
-        its game's switch goes on again. The mark of FSR 4 stays as it is: the launch options of
-        the games that still have FSR 4 carry it.
+        again. The games' fan curves, sounds and sharpness stay too, but waiting: none of them
+        applies until its game's switch goes on again. The mark of FSR 4 stays as it is: the
+        launch options of the games that still have FSR 4 carry it.
         """
         return Settings(
             language=self.language,
@@ -146,6 +156,7 @@ class Settings:
                 replace(profile, power=profile.power.left_to_the_system())
                 for profile in self.game_power
             ),
+            game_fans=tuple(replace(profile, active=False) for profile in self.game_fans),
             game_sound=tuple(replace(profile, active=False) for profile in self.game_sound),
             game_sharpness=tuple(replace(profile, active=False) for profile in self.game_sharpness),
             fsr4_mark=self.fsr4_mark,
@@ -174,7 +185,7 @@ class Settings:
                     parsed[key] = None if value is None else _hold_action(value)
                 case "power":
                     parsed[key] = Power.from_json(value)
-                case "game_power" | "game_sound" | "game_sharpness":
+                case key if key in _GAME_PROFILES:
                     parsed[key] = _game_profiles(key, value)
                 case _:
                     raise ValueError(f"Unknown setting: {key}")
@@ -206,6 +217,7 @@ class Settings:
             "battery_high_tdp": self.battery_high_tdp,
             "game_power": [profile.to_json() for profile in self.game_power],
             "fans": None if self.fans is None else self.fans.to_json(),
+            "game_fans": [profile.to_json() for profile in self.game_fans],
             "sound": None if self.sound is None else self.sound.to_json(),
             "game_sound": [profile.to_json() for profile in self.game_sound],
             "sharpness": None if self.sharpness is None else self.sharpness.to_json(),
@@ -240,10 +252,11 @@ def _saturation(value: object) -> int | None:
     raise ValueError(f"Saturation must be a percentage from 0 to {MAX_SATURATION}")
 
 
-type GameProfile = GamePower | GameSound | GameSharpness
+type GameProfile = GamePower | GameFans | GameSound | GameSharpness
 
 _GAME_PROFILES: dict[str, type[GameProfile]] = {
     "game_power": GamePower,
+    "game_fans": GameFans,
     "game_sound": GameSound,
     "game_sharpness": GameSharpness,
 }
@@ -251,7 +264,7 @@ _GAME_PROFILES: dict[str, type[GameProfile]] = {
 
 
 def _game_profiles(key: str, value: object) -> tuple[GameProfile, ...]:
-    """The games' own power, sound or sharpness: a list with one profile a game."""
+    """The games' own settings of one kind: a list with one profile a game."""
     kind, what = _GAME_PROFILES[key], key.removeprefix("game_")
     if not isinstance(value, list):
         raise ValueError(f"{key} must be a list")
@@ -287,6 +300,7 @@ def describe_changes(before: Settings, after: Settings) -> str:
         if key not in _GAME_PROFILES and value != old.get(key)
     ]
     told += _game_changes("game", before.game_power, after.game_power)
+    told += _game_changes("game fans", before.game_fans, after.game_fans)
     told += _game_changes("game sound", before.game_sound, after.game_sound)
     told += _game_changes("game sharpness", before.game_sharpness, after.game_sharpness)
     return "; ".join(told)

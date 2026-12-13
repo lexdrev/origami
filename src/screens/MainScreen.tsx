@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import { runningPlugins } from "../deckyPlugins";
 import { curveHere } from "../fans";
-import { sharpnessFor, soundFor } from "../gameProfiles";
+import { fansFor, sharpnessFor, soundFor } from "../gameProfiles";
 import { soundOwner } from "../sound";
 import { runningGame } from "../games";
 import { useMessages } from "../i18n";
@@ -108,7 +108,7 @@ export function MainScreen() {
       tdp: held.status === "ready" ? (held.value.limits?.spl ?? null) : null,
       lighting: setting?.lighting && others?.lighting === null ? setting.lighting.enabled : undefined,
       triggers: setting && ownTriggers ? setting.triggerRumble : undefined,
-      fanCurve: setting && others?.fans === null ? curveHere(setting.fans, fanHold) : undefined,
+      fanCurve: setting && others?.fans === null ? curveHere(fansFor(setting, running), fanHold) : undefined,
       sound:
         setting && others
           ? soundTaken === null

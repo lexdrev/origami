@@ -10,12 +10,17 @@ import { ArmouryCrateScreen } from "./screens/ArmouryCrateScreen";
 import { ChangesScreen } from "./screens/ChangesScreen";
 import { CustomColourScreen } from "./screens/CustomColourScreen";
 import { DisplayScreen } from "./screens/DisplayScreen";
-import { FansScreen } from "./screens/FansScreen";
+import { FansScreen, GameFansScreen } from "./screens/FansScreen";
 import { Fsr4Screen } from "./screens/Fsr4Screen";
 import { GamepadScreen } from "./screens/GamepadScreen";
 import { LanguageScreen } from "./screens/LanguageScreen";
 import { MainScreen } from "./screens/MainScreen";
-import { GameProfilesScreen, GameSoundsScreen, SharpnessProfilesScreen } from "./screens/GameProfilesScreen";
+import {
+  FanProfilesScreen,
+  GameProfilesScreen,
+  GameSoundsScreen,
+  SharpnessProfilesScreen,
+} from "./screens/GameProfilesScreen";
 import { GameProfileScreen, PowerScreen } from "./screens/PowerScreen";
 import { QamTabScreen } from "./screens/QamTabScreen";
 import { CleanupScreen } from "./screens/CleanupScreen";
@@ -34,6 +39,8 @@ const screens: Record<ScreenId, ComponentType> = {
   main: MainScreen,
   power: PowerScreen,
   fans: FansScreen,
+  fanProfiles: FanProfilesScreen,
+  fanProfile: GameFansScreen,
   sound: SoundScreen,
   gameProfiles: GameProfilesScreen,
   gameProfile: GameProfileScreen,

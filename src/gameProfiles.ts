@@ -1,13 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { GamePower, GameSharpness, GameSound, Power, Settings, Sharpness, Sound } from "./backend";
+import type {
+  FanCurve,
+  GameFans,
+  GamePower,
+  GameSharpness,
+  GameSound,
+  Power,
+  Settings,
+  Sharpness,
+  Sound,
+} from "./backend";
+import { curveName, heldTarget } from "./fans";
 import type { Messages } from "./i18n";
 import { withUnit } from "./i18n/format";
 
-// A game can have power settings, a sound and a sharpness of its own (ORIGAMI.md, game profiles),
-// each with its own switch. The first time the user switches a profile on, it starts as a copy of the general
-// settings; switched off, it is kept, waiting, until it is switched on again or removed from the list.
+// A game can have power settings, a fan curve, a sound and a sharpness of its own (ORIGAMI.md, game
+// profiles), each with its own switch. The first time the user switches a profile on, it starts as a
+// copy of the general settings; switched off, it is kept, waiting, until it is switched on again or
+// removed from the list.
 
 /** A game on the Power screen: the one Steam runs, or one picked from the list of profiles. */
 export interface Game {
@@ -19,12 +31,23 @@ export function profileOf<T extends { appId: number }>(profiles: readonly T[], a
   return profiles.find((profile) => profile.appId === appId);
 }
 
+/**
+ * The profiles after the game is set to run with its own settings or with the general ones: a game
+ * without a profile gets the one `make` gives when it is first switched on, and none before that.
+ */
+function choose<T extends { appId: number; active: boolean }>(
+  profiles: readonly T[],
+  game: Game,
+  own: boolean,
+  make: () => T,
+): T[] {
+  if (profileOf(profiles, game.appId) === undefined) return own ? [...profiles, make()] : [...profiles];
+  return profiles.map((profile) => (profile.appId === game.appId ? { ...profile, active: own } : profile));
+}
+
 /** The profiles after the game is set to run with its own settings or with the general ones. */
 export function chooseOwn(profiles: readonly GamePower[], game: Game, general: Power, own: boolean): GamePower[] {
-  if (profileOf(profiles, game.appId) === undefined) {
-    return own ? [...profiles, { appId: game.appId, name: game.name, power: general, active: true }] : [...profiles];
-  }
-  return profiles.map((profile) => (profile.appId === game.appId ? { ...profile, active: own } : profile));
+  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, power: general, active: true }));
 }
 
 export function withPower(profiles: readonly GamePower[], appId: number, power: Power): GamePower[] {
@@ -46,12 +69,30 @@ export function summary(power: Power, t: Messages): string {
     .join(" · ");
 }
 
+/** The curves after the game is set to run with its own fan curve or with the general one. */
+export function chooseOwnFans(profiles: readonly GameFans[], game: Game, general: FanCurve, own: boolean): GameFans[] {
+  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, fans: general, active: true }));
+}
+
+export function withFans(profiles: readonly GameFans[], appId: number, fans: FanCurve): GameFans[] {
+  return profiles.map((profile) => (profile.appId === appId ? { ...profile, fans } : profile));
+}
+
+/** The curve the fans follow now: the running game's own while it has an active profile, else the general. */
+export function fansFor(setting: Pick<Settings, "fans" | "gameFans">, running: Game | null): FanCurve | null {
+  const profile = running === null ? undefined : profileOf(setting.gameFans, running.appId);
+  return profile?.active === true ? profile.fans : setting.fans;
+}
+
+/** What the game's curve sets, in the words of the Fans screen's card. */
+export function fansSummary(fans: FanCurve, t: Messages): string {
+  const target = heldTarget(fans);
+  return target === null ? t.fans.curve(curveName(fans, t)) : t.fans.holds(withUnit(String(target), t.units.celsius));
+}
+
 /** The sounds after the game is set to run with its own sound or with the general one. */
 export function chooseOwnSound(profiles: readonly GameSound[], game: Game, general: Sound, own: boolean): GameSound[] {
-  if (profileOf(profiles, game.appId) === undefined) {
-    return own ? [...profiles, { appId: game.appId, name: game.name, sound: general, active: true }] : [...profiles];
-  }
-  return profiles.map((profile) => (profile.appId === game.appId ? { ...profile, active: own } : profile));
+  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, sound: general, active: true }));
 }
 
 export function withSound(profiles: readonly GameSound[], appId: number, sound: Sound): GameSound[] {
@@ -79,12 +120,7 @@ export function chooseOwnSharpness(
   general: Sharpness,
   own: boolean,
 ): GameSharpness[] {
-  if (profileOf(profiles, game.appId) === undefined) {
-    return own
-      ? [...profiles, { appId: game.appId, name: game.name, sharpness: general, active: true }]
-      : [...profiles];
-  }
-  return profiles.map((profile) => (profile.appId === game.appId ? { ...profile, active: own } : profile));
+  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, sharpness: general, active: true }));
 }
 
 export function withSharpness(profiles: readonly GameSharpness[], appId: number, sharpness: Sharpness): GameSharpness[] {

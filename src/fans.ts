@@ -40,6 +40,8 @@ export const DEFAULT_FAN_CURVE: FanCurve = {
   hold: false,
   target: 60,
 };
+/** What a game's own curve starts from until the general one is first switched on: the firmware's. */
+export const UNSET_FAN_CURVE: FanCurve = { ...DEFAULT_FAN_CURVE, enabled: false };
 
 export function presetOf(points: readonly number[]): FanPreset | undefined {
   return FAN_PRESETS.find((preset) => preset.points.every((point, index) => point === points[index]));

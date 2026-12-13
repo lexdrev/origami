@@ -283,6 +283,10 @@ export interface Messages {
     holdFull: string;
     /** Under the settings where the firmware has a floor: from where, how fast, and until when. */
     floorNote(from: string, speed: string, back: string): string;
+    /** The switch of the running game's own fan curve, and the list of such games. */
+    gameFans: string;
+    profilesTitleSub: string;
+    profilesHint: string;
     ownedBy(plugin: string): string;
     ownedText(plugin: string): string;
   };

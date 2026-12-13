@@ -139,6 +139,17 @@ export interface FanCurve {
   target: number;
 }
 
+/** A game's own fan curve, made as a copy of the general one (origami.fans.GameFans). */
+export interface GameFans {
+  /** Steam's app id; non-Steam shortcuts have one as well. */
+  appId: number;
+  /** The game's name as Steam showed it, for the list while the game is not running. */
+  name: string;
+  fans: FanCurve;
+  /** The game runs with this curve; off, it runs with the general one and this waits. */
+  active: boolean;
+}
+
 /** Handle vibration (origami.vibration.Vibration); strengths in percent. */
 export interface Vibration {
   /** Off keeps the handles still; the strengths wait for the next time it is on. */
@@ -340,6 +351,8 @@ export interface Settings {
   gamePower: GamePower[];
   /** Null until the user switches it on; the fans run the firmware's own curve until then. */
   fans: FanCurve | null;
+  /** Games with a fan curve of their own, one profile each. */
+  gameFans: GameFans[];
   /** Null until the user switches it on; the speakers play as the system has them until then. */
   sound: Sound | null;
   gameSound: GameSound[];

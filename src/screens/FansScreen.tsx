@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { FanCurve, HoldFans, Telemetry } from "../backend";
+import type { FanCurve, HoldFans, Settings, Telemetry } from "../backend";
 import { fanHistory } from "../fanHistory";
 import {
   curveHere,
@@ -23,14 +23,17 @@ import {
   speedNow,
   type CurvePoint,
   type FanSpeed,
+  UNSET_FAN_CURVE,
 } from "../fans";
+import { chooseOwnFans, profileOf, withFans, type Game } from "../gameProfiles";
+import { openedProfile, runningGame } from "../games";
 import { useMessages, type Messages } from "../i18n";
 import { formatNumber, withUnit } from "../i18n/format";
-import { back } from "../navigation";
-import { conflicts, info, refreshConflicts, setFans, settings } from "../state";
+import { back, navigate } from "../navigation";
+import { conflicts, info, refreshConflicts, setFans, setGameFans, settings } from "../state";
 import { useStore } from "../store";
 import { Card, Header, Screen } from "../ui/blocks";
-import { ChoiceGroup, filledTrack, Slider } from "../ui/controls";
+import { ChoiceGroup, filledTrack, NavRow, Slider, ToggleRow } from "../ui/controls";
 import { ThermometerIcon } from "../ui/icons";
 import { useTelemetry } from "../useTelemetry";
 import { LoadFailed } from "./LoadFailed";
@@ -45,11 +48,40 @@ const GAUGE_DEGREES = 240;
 /** The picked point when the screen opens: 60 °C, where games spend most of the time. */
 const FIRST_POINT = 3;
 
+/** The Fans screen: the running game's own curve switch on top, or the way to the games' curves while none runs. */
 export function FansScreen() {
+  const t = useMessages();
+  return <FansView title={t.fans.title} game={useStore(runningGame)} />;
+}
+
+/** A game's fan curve opened from the list: the Fans screen as it is while that game runs. */
+export function GameFansScreen() {
+  const t = useMessages();
+  const game = useStore(openedProfile);
+  const running = useStore(runningGame);
+  if (game === null) return <FansView title={t.fans.title} game={null} />;
+  return (
+    <FansView
+      title={game.name}
+      subtitle={running?.appId === game.appId ? undefined : t.power.profileSub}
+      game={game}
+    />
+  );
+}
+
+interface FansViewProps {
+  title: string;
+  subtitle?: string | undefined;
+  /** The game whose curve switch is on top; null for the general curve and the way to the games' curves. */
+  game: Game | null;
+}
+
+function FansView({ title, subtitle, game }: FansViewProps) {
   const t = useMessages();
   const current = useStore(settings);
   const owners = useStore(conflicts);
   const plugin = useStore(info);
+  const running = useStore(runningGame);
   const readings = useTelemetry();
 
   useEffect(() => {
@@ -59,20 +91,77 @@ export function FansScreen() {
   const fans = readings.status === "ready" ? readings.value.fans : null;
   const owner = owners.status === "ready" ? owners.value.fans : null;
   const holdFans = plugin.status === "ready" ? plugin.value.fanHold : null;
+  const setting = current.status === "ready" && owners.status === "ready" ? current.value : null;
+  const profile = game === null || setting === null ? undefined : profileOf(setting.gameFans, game.appId);
+  const own = profile?.active === true;
+  // The speeds and the temperatures are the console's now, and so is the dot on the chart: they
+  // go with the curve that applies now, the running game's own while it has an active profile.
+  const runningProfile = running === null || setting === null ? undefined : profileOf(setting.gameFans, running.appId);
+  const appliedGame = runningProfile?.active === true ? runningProfile.appId : null;
+  const applied = appliedGame === (own ? game?.appId : null);
+  const elsewhere = game !== null && running?.appId !== game.appId;
+  const save = (next: FanCurve) => {
+    if (setting !== null && game !== null && own) setGameFans(withFans(setting.gameFans, game.appId, next));
+    else setFans(next);
+  };
   return (
     <Screen onBack={back}>
-      <Header onBack={back} title={t.fans.title} />
-      <FanCards fans={fans} />
-      <Temperatures fans={fans} />
+      <Header onBack={back} title={title} subtitle={subtitle} />
+      {setting !== null && owner === null && <ProfileRow setting={setting} game={game} own={own} />}
+      {!elsewhere && (
+        <>
+          <FanCards fans={fans} />
+          <Temperatures fans={fans} />
+        </>
+      )}
       <LoadFailed loads={[current, owners]} />
-      {current.status === "ready" &&
-        owners.status === "ready" &&
+      {setting !== null &&
         (owner !== null ? (
           <OwnedBy title={t.fans.ownedBy(owner)} text={t.fans.ownedText(owner)} />
         ) : (
-          <CurveCard curve={curveHere(current.value.fans, holdFans !== null)} fans={fans} holdFans={holdFans} />
+          <CurveCard
+            curve={curveHere(profile !== undefined && own ? profile.fans : setting.fans, holdFans !== null)}
+            fans={applied ? fans : null}
+            holdFans={holdFans}
+            onChange={save}
+          />
         ))}
     </Screen>
+  );
+}
+
+/**
+ * On top of the screen: the game's own curve, switched on and off like its own power, or the way to
+ * the games' curves while no game runs. Nothing is made until the switch goes on: the first time
+ * copies the general curve, and switched off, the profile is kept for the next time.
+ */
+function ProfileRow({ setting, game, own }: { setting: Settings; game: Game | null; own: boolean }) {
+  const t = useMessages();
+  if (game === null) {
+    return (
+      <NavRow
+        title={t.power.profiles}
+        count={setting.gameFans.length}
+        subtitle={t.power.profilesSub}
+        action={t.actions.open}
+        onPress={() => {
+          navigate("fanProfiles");
+        }}
+      />
+    );
+  }
+  const kept = profileOf(setting.gameFans, game.appId) !== undefined;
+  return (
+    <ToggleRow
+      title={t.fans.gameFans}
+      subtitle={own ? t.power.gameProfileOn(game.name) : t.power.gameProfileOff(game.name)}
+      {...(!own && kept ? { note: t.power.gameProfileKept } : {})}
+      value={own}
+      action={t.actions.toggle}
+      onChange={(on) => {
+        setGameFans(chooseOwnFans(setting.gameFans, game, setting.fans ?? UNSET_FAN_CURVE, on));
+      }}
+    />
   );
 }
 
@@ -192,6 +281,8 @@ interface CurveCardProps {
   fans: FanReadings | null;
   /** What is measured of this console's fans; null where they hold no temperature. */
   holdFans: HoldFans | null;
+  /** Saves the curve: the game's own while the screen shows one, else the general. */
+  onChange: (curve: FanCurve) => void;
 }
 
 /**
@@ -200,7 +291,7 @@ interface CurveCardProps {
  * A console whose fans hold no temperature has the curve alone, and no step told by the fans' speed.
  * Where the firmware has a floor of its own, a note under the settings tells of it.
  */
-function CurveCard({ curve, fans, holdFans }: CurveCardProps) {
+function CurveCard({ curve, fans, holdFans, onChange }: CurveCardProps) {
   const t = useMessages();
   const current = curve ?? DEFAULT_FAN_CURVE;
   const on = curve?.enabled ?? false;
@@ -229,7 +320,7 @@ function CurveCard({ curve, fans, holdFans }: CurveCardProps) {
         value: on,
         action: t.actions.toggle,
         onChange: (enabled) => {
-          setFans({ ...current, enabled });
+          onChange({ ...current, enabled });
         },
       }}
     >
@@ -245,7 +336,7 @@ function CurveCard({ curve, fans, holdFans }: CurveCardProps) {
             value={current.hold ? "hold" : "curve"}
             action={t.actions.select}
             onChange={(mode) => {
-              setFans({ ...current, enabled: true, hold: mode === "hold" });
+              onChange({ ...current, enabled: true, hold: mode === "hold" });
             }}
           />
         </>
@@ -258,9 +349,10 @@ function CurveCard({ curve, fans, holdFans }: CurveCardProps) {
           rpm={rpm}
           holdFans={holdFans}
           full={state === "full"}
+          onChange={onChange}
         />
       ) : (
-        <CurveSettings curve={current} hottest={hottest} rpm={rpm} holdFans={holdFans} />
+        <CurveSettings curve={current} hottest={hottest} rpm={rpm} holdFans={holdFans} onChange={onChange} />
       )}
       {floor !== null && (
         <span className="og-choices__note">
@@ -278,9 +370,10 @@ interface CurveSettingsProps {
   /** Fan 1 now: it tells the step the fans are on, where the fans are measured. */
   rpm: number | null;
   holdFans: HoldFans | null;
+  onChange: (curve: FanCurve) => void;
 }
 
-function CurveSettings({ curve, hottest, rpm, holdFans }: CurveSettingsProps) {
+function CurveSettings({ curve, hottest, rpm, holdFans, onChange }: CurveSettingsProps) {
   const t = useMessages();
   const [point, setPoint] = useState(FIRST_POINT);
   const { points } = curve;
@@ -302,7 +395,7 @@ function CurveSettings({ curve, hottest, rpm, holdFans }: CurveSettingsProps) {
         action={t.actions.select}
         onChange={(id) => {
           const choice = FAN_PRESETS.find((candidate) => candidate.id === id);
-          if (choice !== undefined) setFans({ ...curve, enabled: true, points: [...choice.points] });
+          if (choice !== undefined) onChange({ ...curve, enabled: true, points: [...choice.points] });
         }}
         custom={{ label: t.fans.presets.custom, selected: preset === undefined }}
       />
@@ -335,7 +428,7 @@ function CurveSettings({ curve, hottest, rpm, holdFans }: CurveSettingsProps) {
         lessLabel={t.actions.less}
         moreLabel={t.actions.more}
         onChange={(value) => {
-          setFans({ ...curve, enabled: true, points: movePoint(points, point, value) });
+          onChange({ ...curve, enabled: true, points: movePoint(points, point, value) });
         }}
       />
       <span className="og-choices__note">{t.fans.safety}</span>
@@ -352,13 +445,14 @@ interface HoldSettingsProps {
   holdFans: HoldFans | null;
   /** The fans run at full speed and the chip is still warmer than asked. */
   full: boolean;
+  onChange: (curve: FanCurve) => void;
 }
 
 /**
  * A temperature to hold: the curve the firmware follows now with the temperature it holds marked,
  * and the target on a slider.
  */
-function HoldSettings({ curve, held, hottest, rpm, holdFans, full }: HoldSettingsProps) {
+function HoldSettings({ curve, held, hottest, rpm, holdFans, full, onChange }: HoldSettingsProps) {
   const t = useMessages();
   const now = held === null || hottest === null ? null : speedNow(held, hottest, rpm, holdFans);
   const temp = (value: number) => withUnit(String(value), t.units.celsius);
@@ -389,7 +483,7 @@ function HoldSettings({ curve, held, hottest, rpm, holdFans, full }: HoldSetting
         lessLabel={t.actions.less}
         moreLabel={t.actions.more}
         onChange={(target) => {
-          setFans({ ...curve, enabled: true, target });
+          onChange({ ...curve, enabled: true, target });
         }}
       />
       <span className="og-choices__note">{full ? t.fans.holdFull : t.fans.holdNote}</span>
