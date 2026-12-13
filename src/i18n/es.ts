@@ -480,6 +480,10 @@ export const es: Messages = {
     brightness: "Brillo",
     brightnessSteps: "El mando dibuja el arcoíris y la espiral: solo tienen 3\u00a0niveles",
     levels: { low: "Bajo", medium: "Medio", high: "Alto" },
+    gameLighting: "Luz por juego",
+    profilesTitleSub: "Luz · ajustes por juego",
+    profilesHint:
+      "Para añadir un juego, inícialo y activa «Luz por juego» en la pantalla «Pantalla y luz». Su perfil empieza como copia del general.",
     ownedBy: (plugin) => `${plugin} controla la luz`,
     ownedText: (plugin) =>
       `Los anillos solo pueden tener un dueño, así que ORIGAMI no los toca. Desactiva o elimina ${plugin} en Decky y los ajustes de luz aparecerán aquí.`,
@@ -493,6 +497,7 @@ export const es: Messages = {
     white: "Blanco",
     pure: "Color puro",
     hint: "Los anillos de la consola cambian de color al instante. Los LED muestran los colores de otro modo que la pantalla, así que fíjate en los anillos.",
+    hintWaiting: "El juego no está en ejecución: los anillos mostrarán este color cuando se inicie.",
     cancel: "Cancelar",
     apply: "Aplicar",
   },

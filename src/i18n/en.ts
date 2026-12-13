@@ -476,6 +476,10 @@ export const en: Messages = {
     brightness: "Brightness",
     brightnessSteps: "The controller draws rainbow and spiral: they have only 3\u00a0steps",
     levels: { low: "Low", medium: "Medium", high: "High" },
+    gameLighting: "Per-game lighting",
+    profilesTitleSub: "Lighting · per-game settings",
+    profilesHint:
+      "To add a game, start it and switch on Per-game lighting on the Display & Light screen. Its profile starts as a copy of the general one.",
     ownedBy: (plugin) => `${plugin} controls the lighting`,
     ownedText: (plugin) =>
       `The rings can have only one owner, so ORIGAMI leaves them alone. Switch off or remove ${plugin} in Decky, and the lighting settings appear here.`,
@@ -489,6 +493,7 @@ export const en: Messages = {
     white: "White",
     pure: "Pure colour",
     hint: "The rings on the console change colour right away. LEDs show colours differently from the screen, so look at the rings.",
+    hintWaiting: "The game is not running: the rings will show this colour when it starts.",
     cancel: "Cancel",
     apply: "Apply",
   },

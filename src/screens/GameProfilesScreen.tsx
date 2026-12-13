@@ -4,11 +4,11 @@
 import { useEffect, useState } from "react";
 
 import type { Settings } from "../backend";
-import { fansSummary, sharpnessSummary, soundSummary, summary, without } from "../gameProfiles";
+import { fansSummary, lightingSummary, sharpnessSummary, soundSummary, summary, without } from "../gameProfiles";
 import { openedProfile } from "../games";
 import { useMessages, type Messages } from "../i18n";
 import { back, navigate, type ScreenId } from "../navigation";
-import { setGameFans, setGamePower, setGameSharpness, setGameSound, settings } from "../state";
+import { setGameFans, setGameLighting, setGamePower, setGameSharpness, setGameSound, settings } from "../state";
 import { useStore } from "../store";
 import { Header, Screen } from "../ui/blocks";
 import { NavRow } from "../ui/controls";
@@ -43,6 +43,21 @@ export function FanProfilesScreen() {
       select={(setting) => setting.gameFans}
       describe={(profile, messages) => fansSummary(profile.fans, messages)}
       keep={setGameFans}
+    />
+  );
+}
+
+/** The games with a lighting of their own. */
+export function LightingProfilesScreen() {
+  const t = useMessages();
+  return (
+    <GameList
+      subtitle={t.display.profilesTitleSub}
+      hint={t.display.profilesHint}
+      opens="lightingProfile"
+      select={(setting) => setting.gameLighting}
+      describe={(profile, messages) => lightingSummary(profile.lighting, messages)}
+      keep={setGameLighting}
     />
   );
 }

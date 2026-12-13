@@ -3,14 +3,28 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { FanCurve, GameFans, GamePower, GameSharpness, GameSound, Power, Sharpness, Sound } from "./backend";
+import type {
+  FanCurve,
+  GameFans,
+  GameLighting,
+  GamePower,
+  GameSharpness,
+  GameSound,
+  Lighting,
+  Power,
+  Sharpness,
+  Sound,
+} from "./backend";
 import {
   chooseOwn,
   chooseOwnFans,
+  chooseOwnLighting,
   chooseOwnSharpness,
   chooseOwnSound,
   fansFor,
   fansSummary,
+  lightingFor,
+  lightingSummary,
   profileOf,
   sharpnessFor,
   sharpnessSummary,
@@ -18,6 +32,7 @@ import {
   soundSummary,
   summary,
   withFans,
+  withLighting,
   withPower,
   withSharpness,
   withSound,
@@ -131,6 +146,43 @@ describe("a game's own fan curve", () => {
     expect(fansSummary({ ...balance, hold: true, target: 70 }, en)).toBe(`Target · 70${NBSP}°C`);
     // Switched off, the fans follow the firmware's own curve.
     expect(fansSummary(firmware.fans, ru)).toBe("Кривая · Дефолт");
+  });
+});
+
+describe("a game's own lighting", () => {
+  const spiral: Lighting = { enabled: true, mode: "spiral", left: 0xffd200, right: 0xffd200, speed: "medium", brightness: 70 };
+  const red: Lighting = { ...spiral, mode: "static", left: 0xff0000, right: 0xff0000 };
+  const dark: GameLighting = { appId: 7, name: "Other", lighting: { ...spiral, enabled: false }, active: true };
+
+  it("starts as a copy of the general lighting and waits with its values when switched off", () => {
+    const made = chooseOwnLighting([dark], game, spiral, true);
+    expect(made).toEqual([dark, { ...game, lighting: spiral, active: true }]);
+    expect(chooseOwnLighting([dark], game, spiral, false)).toEqual([dark]);
+
+    const waiting = chooseOwnLighting(withLighting(made, game.appId, red), game, spiral, false);
+    expect(profileOf(waiting, game.appId)).toEqual({ ...game, lighting: red, active: false });
+  });
+
+  it("is on the rings while its game runs and its profile is active", () => {
+    const own = { ...game, lighting: red, active: true };
+    const setting = { lighting: spiral, gameLighting: [own, { ...dark, active: false }] };
+
+    expect(lightingFor(setting, game)).toBe(red);
+    expect(lightingFor(setting, { appId: 7, name: "Other" })).toBe(spiral);
+    expect(lightingFor(setting, null)).toBe(spiral);
+    // A game can have its own lighting while the general one was never set.
+    expect(lightingFor({ lighting: null, gameLighting: [own] }, game)).toBe(red);
+    expect(lightingFor({ lighting: null, gameLighting: [own] }, null)).toBeNull();
+  });
+
+  it("is told in a line: the mode, its colour and the brightness", () => {
+    expect(lightingSummary(red, ru)).toBe("Цвет · Красный · 70%");
+    expect(lightingSummary({ ...red, mode: "breathing", right: 0x123456, brightness: 100 }, en)).toBe(
+      "Breathe · Custom · 100%",
+    );
+    // Rainbow and spiral bring their own colours and dim by the controller's three levels.
+    expect(lightingSummary(spiral, ru)).toBe("Спираль · Средняя");
+    expect(lightingSummary(dark.lighting, en)).toBe("Off");
   });
 });
 

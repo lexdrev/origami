@@ -6,6 +6,7 @@ import json
 import logging
 import os
 from collections.abc import AsyncGenerator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -464,6 +465,114 @@ def test_previewed_lighting_is_shown_but_not_kept(
 
         assert sent_lighting == [preview]
         assert (await app.settings()).lighting is None
+
+    asyncio.run(scenario())
+
+
+RED = Lighting(mode=LightMode.STATIC, left=0xFF0000, right=0xFF0000)
+RED_GAME = {"app_id": 1920490, "name": "The Outer Worlds", "lighting": RED.to_json()}
+
+
+def test_a_running_game_gets_its_own_lighting_while_its_profile_is_active(
+    ally_x: FakeRoot, tmp_path: Path, sent_lighting: list[Lighting]
+) -> None:
+    other = {"app_id": 7, "name": "Other", "lighting": {"enabled": False}}
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"lighting": RAINBOW, "game_lighting": [RED_GAME, other]})
+        # The lighting of the games that do not run waits for them.
+        assert sent_lighting == [Lighting.from_json(RAINBOW)]
+
+        await app.set_game(1920490)
+        assert sent_lighting[-1] == RED
+
+        # Changed while its game runs, it goes to the rings at once, and the general one waits.
+        blue = {**RED_GAME, "lighting": {**RED.to_json(), "left": 0x0000FF}}
+        await app.update_settings({"lighting": {"mode": "spiral"}, "game_lighting": [blue, other]})
+        assert sent_lighting[-1] == replace(RED, left=0x0000FF)
+
+        # Back on the general lighting, the profile waits.
+        await app.update_settings({"game_lighting": [{**blue, "active": False}, other]})
+        assert sent_lighting[-1] == Lighting(mode=LightMode.SPIRAL)
+
+        await app.update_settings({"game_lighting": [blue, other]})
+        await app.set_game(None)
+        assert sent_lighting[-1] == Lighting(mode=LightMode.SPIRAL)
+        assert len(sent_lighting) == 6
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_after_a_game_with_its_own_lighting_the_rings_go_back_to_the_controllers_own(
+    ally_x: FakeRoot, tmp_path: Path, sent_lighting: list[Lighting]
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_lighting": [RED_GAME]})
+        assert sent_lighting == []
+
+        await app.set_game(1920490)
+        assert sent_lighting == [RED]
+        assert await app.changes() == [Change("lighting", "rings", None)]
+
+        # The general lighting was never set: the rings get their own animation back.
+        await app.set_game(None)
+        assert sent_lighting == [RED, CONTROLLER_LIGHTING]
+        assert await app.changes() == []
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_a_games_own_lighting_is_left_alone_while_a_lighting_plugin_runs(
+    ally_x: FakeRoot, tmp_path: Path, sent_lighting: list[Lighting]
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_lighting": [RED_GAME]})
+        install_plugin(tmp_path, LIGHTING_OWNERS[0])
+
+        await app.set_game(1920490)
+        await app.set_game(None)
+
+        assert sent_lighting == []
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_running_games_own_lighting_comes_back_after_sleep(
+    ally_x: FakeRoot, tmp_path: Path, sent_lighting: list[Lighting], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wake, woke = asyncio.Event(), asyncio.Event()
+
+    async def one_resume() -> AsyncGenerator[None]:
+        await wake.wait()
+        yield
+        woke.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(app_module, "resumes", one_resume)
+    monkeypatch.setattr(app_module, "RESUME_SETTLE_SECONDS", 0)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"game_lighting": [RED_GAME]})
+        await app.set_game(1920490)
+        sent_lighting.clear()
+
+        wake.set()
+        async with asyncio.timeout(1):
+            await woke.wait()
+
+        assert sent_lighting == [RED]
+        app.stop()
 
     asyncio.run(scenario())
 

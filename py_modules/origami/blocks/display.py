@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Display & Light tile: gamescope's saturation and the lighting of the stick rings."""
+"""The Display & Light tile: gamescope's saturation and the lighting of the stick rings, the
+running game's own lighting instead while it has a profile."""
 
 import asyncio
 import logging
@@ -41,6 +42,9 @@ class DisplayBlock:
         self._controller_lock = controller_lock
         self._top = saturation_top
         """The top of the saturation scale on this system: 200% on Bazzite, 100% on SteamOS."""
+        self._game: int | None = None
+        """The game Steam runs now, whose own lighting the rings show while it has an active
+        profile."""
 
     async def saturation(self) -> int | None:
         """The saturation gamescope shows now, ORIGAMI's or not; None without gamescope."""
@@ -124,15 +128,45 @@ class DisplayBlock:
             await asyncio.to_thread(self._context.journal.record, "lighting", "rings", None)
             await asyncio.to_thread(apply_lighting, self._context.root, lighting)
 
-    async def restore_lighting(self, settings: Settings) -> bool:
-        """Send the saved lighting again, at start and after sleep; whether it was sent.
+    async def send_changed_lighting(self, before: Settings, after: Settings) -> None:
+        """Send the lighting a change of the settings brings, before the settings keep it.
+
+        Only the lighting that applies now is sent: the running game's own while it has an active
+        profile, else the general one. The lighting of a game that does not run waits for it.
+        """
+        lighting = after.lighting_for(self._game)
+        if lighting != before.lighting_for(self._game):
+            await self._show(lighting)
+
+    async def set_game(self, settings: Settings, app_id: int | None) -> None:
+        """Steam runs this game now, or none: the rings show the game's own lighting, if any.
 
         Failures are only logged; lighting another plugin drives is left to it, without a word.
         """
-        if settings.lighting is None or (await self._context.conflicts()).lighting is not None:
+        if app_id == self._game:
+            return
+        before, self._game = settings.lighting_for(self._game), app_id
+        lighting = settings.lighting_for(app_id)
+        if lighting == before or (await self._context.conflicts()).lighting is not None:
+            return
+        try:
+            await self._show(lighting)
+        except (OSError, RuntimeError) as error:
+            log.warning("Lighting not changed for the game: %s", error)
+            return
+        own = lighting is not settings.lighting
+        log.info("Lighting: %s", f"the profile of game {app_id}" if own else "general again")
+
+    async def restore_lighting(self, settings: Settings) -> bool:
+        """Send the lighting that applies again, at start and after sleep; whether it was sent.
+
+        Failures are only logged; lighting another plugin drives is left to it, without a word.
+        """
+        lighting = settings.lighting_for(self._game)
+        if lighting is None or (await self._context.conflicts()).lighting is not None:
             return False
         try:
-            await self.send_lighting(settings.lighting)
+            await self.send_lighting(lighting)
         except (OSError, RuntimeError) as error:
             log.warning("Lighting not restored: %s", error)
             return False
@@ -152,6 +186,18 @@ class DisplayBlock:
             journal.forget("lighting", "rings")
         except OSError as error:
             log.warning("Lighting not given back: %s", error)
+
+    async def _show(self, lighting: Lighting | None) -> None:
+        """Have the rings show this lighting; None is the rings' own animation, as before ORIGAMI.
+
+        None comes when a game's own lighting ends and the general one was never set.
+        """
+        if lighting is not None:
+            await self.send_lighting(lighting)
+            return
+        owner = (await self._context.conflicts()).lighting
+        async with self._controller_lock:
+            await asyncio.to_thread(self.give_back_lighting, owner)
 
     def _saturation_before(self) -> int:
         """The saturation before ORIGAMI; nobody had set it (None) while gamescope showed sRGB."""

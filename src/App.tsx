@@ -9,7 +9,7 @@ import { useCurrentScreen, type ScreenId } from "./navigation";
 import { ArmouryCrateScreen } from "./screens/ArmouryCrateScreen";
 import { ChangesScreen } from "./screens/ChangesScreen";
 import { CustomColourScreen } from "./screens/CustomColourScreen";
-import { DisplayScreen } from "./screens/DisplayScreen";
+import { DisplayScreen, GameLightingScreen } from "./screens/DisplayScreen";
 import { FansScreen, GameFansScreen } from "./screens/FansScreen";
 import { Fsr4Screen } from "./screens/Fsr4Screen";
 import { GamepadScreen } from "./screens/GamepadScreen";
@@ -19,6 +19,7 @@ import {
   FanProfilesScreen,
   GameProfilesScreen,
   GameSoundsScreen,
+  LightingProfilesScreen,
   SharpnessProfilesScreen,
 } from "./screens/GameProfilesScreen";
 import { GameProfileScreen, PowerScreen } from "./screens/PowerScreen";
@@ -52,6 +53,8 @@ const screens: Record<ScreenId, ComponentType> = {
   sharpnessProfiles: SharpnessProfilesScreen,
   sharpnessProfile: SharpnessProfileScreen,
   display: DisplayScreen,
+  lightingProfiles: LightingProfilesScreen,
+  lightingProfile: GameLightingScreen,
   customColour: CustomColourScreen,
   gamepad: GamepadScreen,
   armouryCrate: ArmouryCrateScreen,

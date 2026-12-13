@@ -224,8 +224,7 @@ class Origami:
                 if owner is not None:
                     raise RuntimeError(f"{owner} sets the power, so ORIGAMI leaves it alone")
             # Sent before saving: a change the hardware did not take is not kept.
-            if updated.lighting is not None and updated.lighting != self._settings.lighting:
-                await self._display.send_lighting(updated.lighting)
+            await self._display.send_changed_lighting(self._settings, updated)
             if updated.saturation is not None and updated.saturation != self._settings.saturation:
                 await self._display.send_saturation(updated.saturation)
             await self._gamepad.send(self._settings, updated)
@@ -369,13 +368,14 @@ class Origami:
         await self._fsr4.disabled(app_id)
 
     async def set_game(self, app_id: int | None) -> None:
-        """Steam runs this game now, or none: the power, the fans, the sound and the sharpness
-        follow its own profiles."""
+        """Steam runs this game now, or none: the power, the fans, the lighting, the sound and
+        the sharpness follow its own profiles."""
         await self._started()
         self._battery.set_game(app_id)
         async with self._settings_lock:
             await self._power.set_game(self._settings, app_id)
             await self._fans.set_game(self._settings, app_id)
+            await self._display.set_game(self._settings, app_id)
             await self._sound.set_game(self._settings, app_id)
             await self._sharpness.set_game(self._settings, app_id)
         await self._fsr4.set_game(app_id)
@@ -508,6 +508,7 @@ class Origami:
         # and the clock comes back off where the hardware clock keeps local time.
         await self._after_resume.run_while(
             on=settings.lighting is not None
+            or any(profile.active for profile in settings.game_lighting)
             or settings.vibration is not None
             or settings.trigger_rumble is not None
             or settings.saturation is not None

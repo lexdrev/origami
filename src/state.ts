@@ -19,6 +19,7 @@ import {
   type TriggerState,
 } from "./backend";
 import { turnOffEverywhere } from "./fsr4Steam";
+import { profileOf, withLighting } from "./gameProfiles";
 import { messagesFor, resolveLanguage, type Language, type Messages } from "./i18n";
 import { DEFAULT_LIGHTING } from "./lighting";
 import { readSteamLanguage } from "./steam";
@@ -259,15 +260,26 @@ export const setSharpness = liveSetting("sharpness", refreshSharpness);
 export const setGameSharpness = liveSetting("gameSharpness", refreshSharpness);
 /** Saves the stick lighting; the rings follow it, and its brightness slider follows a held D-pad. */
 export const setLighting = liveSetting("lighting");
+/** Saves the games' own lighting; the running game's goes to the rings at once. */
+export const setGameLighting = liveSetting("gameLighting");
 
-/** Switches the stick lighting on or off; it comes on as ORIGAMI's default the first time. */
-export function toggleLighting(): Promise<boolean> {
+/**
+ * Switches the stick lighting on or off; it comes on as ORIGAMI's default the first time. While the
+ * game Steam runs (`runningAppId`) has its own lighting, that is the one on the rings, and the one
+ * switched.
+ */
+export function toggleLighting(runningAppId: number | null): Promise<boolean> {
   const current = settings.get();
   if (current.status !== "ready") {
     // Pressed before the settings loaded: the error says so, not whatever failed before.
     actionError.set(currentMessages().errors.backend);
     return Promise.resolve(false);
   }
-  const lighting = current.value.lighting;
+  const { lighting, gameLighting } = current.value;
+  const own = runningAppId === null ? undefined : profileOf(gameLighting, runningAppId);
+  if (own?.active === true) {
+    const switched = { ...own.lighting, enabled: !own.lighting.enabled };
+    return updateSettings({ gameLighting: withLighting(gameLighting, own.appId, switched) });
+  }
   return updateSettings({ lighting: { ...(lighting ?? DEFAULT_LIGHTING), enabled: !(lighting?.enabled ?? false) } });
 }

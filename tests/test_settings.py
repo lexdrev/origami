@@ -9,7 +9,7 @@ import pytest
 
 from origami.buttons import ButtonAction
 from origami.fans import FanCurve, GameFans
-from origami.lighting import Lighting, LightMode
+from origami.lighting import GameLighting, Lighting, LightMode
 from origami.power import GamePower, Power
 from origami.settings import (
     FIRST_TAB,
@@ -437,6 +437,58 @@ def test_bad_game_fans_are_rejected() -> None:
         Settings().updated({"game_fans": [{**game, "fans": {"points": [9, 8, 7, 6, 60, 60, 60]}}]})
     with pytest.raises(ValueError, match="fans must be an object"):
         Settings().updated({"game_fans": [{"app_id": 1, "name": "Game"}]})
+
+
+def test_a_game_keeps_its_own_lighting_and_restoring_leaves_it_waiting(tmp_path: Path) -> None:
+    store = SettingsStore(tmp_path / "settings.json")
+    red = {"mode": "static", "left": 0xFF0000, "right": 0xFF0000}
+    game = {"app_id": 1920490, "name": "  The Outer Worlds  ", "lighting": red}
+    waiting = {"app_id": 7, "name": "Other", "lighting": {"enabled": False}, "active": False}
+
+    store.save(
+        Settings().updated({"lighting": {"mode": "rainbow"}, "game_lighting": [game, waiting]})
+    )
+    loaded = store.load()
+
+    own = Lighting(mode=LightMode.STATIC, left=0xFF0000, right=0xFF0000)
+    assert loaded.game_lighting == (
+        GameLighting(1920490, "The Outer Worlds", own),
+        GameLighting(7, "Other", Lighting(enabled=False), active=False),
+    )
+    assert loaded.lighting_for(1920490) == own
+    # A game whose profile waits, a game without one and no game at all get the general lighting.
+    general = Lighting(mode=LightMode.RAINBOW)
+    assert loaded.lighting_for(7) == loaded.lighting_for(42) == loaded.lighting_for(None) == general
+    # After "restore everything" no game takes the rings from the controller by itself.
+    restored = loaded.restored()
+    assert [profile.active for profile in restored.game_lighting] == [False, False]
+    assert restored.lighting_for(1920490) is None
+
+
+def test_bad_game_lighting_is_rejected() -> None:
+    game = {"app_id": 1, "name": "Game", "lighting": {"mode": "static"}}
+    with pytest.raises(ValueError, match="list"):
+        Settings().updated({"game_lighting": game})
+    with pytest.raises(ValueError, match="only one lighting"):
+        Settings().updated({"game_lighting": [game, game]})
+    with pytest.raises(ValueError, match="mode"):
+        Settings().updated({"game_lighting": [{**game, "lighting": {"mode": "disco"}}]})
+    with pytest.raises(ValueError, match="lighting must be an object"):
+        Settings().updated({"game_lighting": [{"app_id": 1, "name": "Game"}]})
+
+
+def test_a_games_fans_and_lighting_are_told_by_themselves() -> None:
+    curve = GameFans(1091500, "Cyberpunk 2077", FanCurve(hold=True, target=70))
+    rings = GameLighting(1245620, "Elden Ring", Lighting())
+    before = Settings(game_fans=(curve,), game_lighting=(rings,))
+
+    after = Settings(game_fans=(GameFans(1091500, "Cyberpunk 2077", FanCurve(), active=False),))
+
+    assert describe_changes(before, after) == (
+        'game lighting 1245620 removed; game fans 1091500 {"app_id":1091500,'
+        '"name":"Cyberpunk 2077","fans":{"enabled":true,"points":[0,10,25,40,55,75,100],'
+        '"hold":false,"target":60},"active":false}'
+    )
 
 
 def test_the_fan_curve_stays_off_until_switched_on_and_keeps_its_points(tmp_path: Path) -> None:

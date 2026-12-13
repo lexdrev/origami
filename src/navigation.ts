@@ -21,6 +21,8 @@ export type ScreenId =
   | "cleanup"
   | "fsr4"
   | "display"
+  | "lightingProfiles"
+  | "lightingProfile"
   | "customColour"
   | "gamepad"
   | "armouryCrate"

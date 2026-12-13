@@ -478,6 +478,10 @@ export const de: Messages = {
     brightness: "Helligkeit",
     brightnessSteps: "Spektrum und Spirale zeichnet der Controller: sie haben nur 3\u00a0Stufen",
     levels: { low: "Niedrig", medium: "Mittel", high: "Hoch" },
+    gameLighting: "Beleuchtung pro Spiel",
+    profilesTitleSub: "Beleuchtung · Einstellungen pro Spiel",
+    profilesHint:
+      "Um ein Spiel hinzuzufügen, starten Sie es und schalten Sie im Bildschirm „Display & Licht“ „Beleuchtung pro Spiel“ ein. Sein Profil beginnt als Kopie des allgemeinen.",
     ownedBy: (plugin) => `${plugin} steuert die Beleuchtung`,
     ownedText: (plugin) =>
       `Die Ringe können nur einen Besitzer haben, daher lässt ORIGAMI sie in Ruhe. Schalten Sie ${plugin} in Decky aus oder entfernen Sie es, dann erscheinen die Beleuchtungseinstellungen hier.`,
@@ -491,6 +495,7 @@ export const de: Messages = {
     white: "Weiß",
     pure: "Reine Farbe",
     hint: "Die Ringe an der Konsole wechseln die Farbe sofort. LEDs zeigen Farben anders als der Bildschirm, schauen Sie also auf die Ringe.",
+    hintWaiting: "Das Spiel läuft nicht: Die Ringe zeigen diese Farbe, sobald es startet.",
     cancel: "Abbrechen",
     apply: "Anwenden",
   },

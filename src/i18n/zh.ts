@@ -475,6 +475,10 @@ export const zh: Messages = {
     brightness: "亮度",
     brightnessSteps: "彩虹和螺旋由控制器绘制：亮度只有 3\u00a0档",
     levels: { low: "低", medium: "中", high: "高" },
+    gameLighting: "游戏专属灯光",
+    profilesTitleSub: "灯光 · 各游戏的专属设置",
+    profilesHint:
+      "要添加游戏，请启动它，然后在“显示与灯光”界面开启“游戏专属灯光”。其配置文件最初是通用配置的副本。",
     ownedBy: (plugin) => `灯光由 ${plugin} 控制`,
     ownedText: (plugin) =>
       `灯环只能有一个主人，因此 ORIGAMI 不干预。在 Decky 中关闭或卸载 ${plugin} 后，灯光设置就会出现在这里。`,
@@ -488,6 +492,7 @@ export const zh: Messages = {
     white: "白色",
     pure: "纯色",
     hint: "掌机上的灯环会立即变色。LED 显示的颜色与屏幕不同，请以灯环为准。",
+    hintWaiting: "游戏未运行：游戏启动后，灯环会显示此颜色。",
     cancel: "取消",
     apply: "应用",
   },

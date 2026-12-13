@@ -13,7 +13,7 @@ from origami.buttons import ButtonAction
 from origami.fans import FanCurve, GameFans
 from origami.fsutil import atomic_write_text, set_aside
 from origami.jsonio import expect_bool, parse_object
-from origami.lighting import Lighting
+from origami.lighting import GameLighting, Lighting
 from origami.power import GamePower, Power
 from origami.saturation import MAX_PERCENT as MAX_SATURATION
 from origami.sharpness import GameSharpness, Sharpness
@@ -64,6 +64,8 @@ class Settings:
     """ORIGAMI keeps the system's overlay menu in sight after its first time (B18)."""
     lighting: Lighting | None = None
     """Lighting of the stick rings; None until the user sets it, so the controller keeps its own."""
+    game_lighting: tuple[GameLighting, ...] = ()
+    """Games with a lighting of their own, one profile each."""
     saturation: int | None = None
     """Screen saturation in percent (100 = sRGB); None until the user sets it."""
     vibration: Vibration | None = field(default_factory=Vibration)
@@ -109,6 +111,14 @@ class Settings:
                 return profile.power
         return self.power
 
+    def lighting_for(self, game: int | None) -> Lighting | None:
+        """The lighting the rings show while a game runs: its own profile while that is active,
+        else the general one."""
+        for profile in self.game_lighting:
+            if profile.app_id == game and profile.active:
+                return profile.lighting
+        return self.lighting
+
     def fans_for(self, game: int | None) -> FanCurve | None:
         """The curve the fans follow while a game runs: its own profile while that is active,
         else the general one."""
@@ -139,15 +149,16 @@ class Settings:
         and Steam sets the TDP, which is a problem too until the user decides. The interface and the
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
         manages it, without their CPU boost and its frequency cap: the CPU is the system's
-        again. The games' fan curves, sounds and sharpness stay too, but waiting: none of them
-        applies until its game's switch goes on again. The mark of FSR 4 stays as it is: the
-        launch options of the games that still have FSR 4 carry it.
+        again. The games' lighting, fan curves, sounds and sharpness stay too, but waiting: none
+        of them applies until its game's switch goes on again. The mark of FSR 4 stays as it is:
+        the launch options of the games that still have FSR 4 carry it.
         """
         return Settings(
             language=self.language,
             qam_tab=self.qam_tab,
             qam_tab_before=self.qam_tab_before,
             update_check=self.update_check,
+            game_lighting=tuple(replace(profile, active=False) for profile in self.game_lighting),
             vibration=None,
             manage_tdp=None,
             power=self.power.left_to_the_system(),
@@ -203,6 +214,7 @@ class Settings:
             "clock_fix": self.clock_fix,
             "overlay_fix": self.overlay_fix,
             "lighting": None if self.lighting is None else self.lighting.to_json(),
+            "game_lighting": [profile.to_json() for profile in self.game_lighting],
             "saturation": self.saturation,
             "vibration": None if self.vibration is None else self.vibration.to_json(),
             "trigger_rumble": (
@@ -252,9 +264,10 @@ def _saturation(value: object) -> int | None:
     raise ValueError(f"Saturation must be a percentage from 0 to {MAX_SATURATION}")
 
 
-type GameProfile = GamePower | GameFans | GameSound | GameSharpness
+type GameProfile = GameLighting | GamePower | GameFans | GameSound | GameSharpness
 
 _GAME_PROFILES: dict[str, type[GameProfile]] = {
+    "game_lighting": GameLighting,
     "game_power": GamePower,
     "game_fans": GameFans,
     "game_sound": GameSound,
@@ -299,6 +312,7 @@ def describe_changes(before: Settings, after: Settings) -> str:
         for key, value in new.items()
         if key not in _GAME_PROFILES and value != old.get(key)
     ]
+    told += _game_changes("game lighting", before.game_lighting, after.game_lighting)
     told += _game_changes("game", before.game_power, after.game_power)
     told += _game_changes("game fans", before.game_fans, after.game_fans)
     told += _game_changes("game sound", before.game_sound, after.game_sound)

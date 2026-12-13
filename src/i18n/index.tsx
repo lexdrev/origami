@@ -513,6 +513,10 @@ export interface Messages {
     /** Over the slider of rainbow and spiral, which only the controller's three levels dim. */
     brightnessSteps: string;
     levels: Record<LightLevel, string>;
+    /** The switch of the running game's own lighting, and the list of such games. */
+    gameLighting: string;
+    profilesTitleSub: string;
+    profilesHint: string;
     ownedBy(plugin: string): string;
     ownedText(plugin: string): string;
   };
@@ -525,6 +529,8 @@ export interface Messages {
     white: string;
     pure: string;
     hint: string;
+    /** In place of the hint while the lighting edited is of a game that does not run. */
+    hintWaiting: string;
     cancel: string;
     apply: string;
   };

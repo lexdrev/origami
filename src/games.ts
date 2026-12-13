@@ -22,6 +22,9 @@ export const runningGame = createStore<Game | null>(null);
 /** The game whose profile is open from the list of profiles. */
 export const openedProfile = createStore<Game | null>(null);
 
+/** The game whose own lighting the custom colour screen edits; null while it edits the general one. */
+export const colourGame = createStore<Game | null>(null);
+
 function readRunningGame(): Game | null {
   const app = Router.MainRunningApp;
   if (app === undefined) return null;

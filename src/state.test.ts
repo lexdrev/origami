@@ -3,14 +3,20 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Settings, Vibration } from "./backend";
-import { actionError, reloadFailed, setVibration, settings } from "./state";
+import type { Lighting, Settings, Vibration } from "./backend";
+import { actionError, reloadFailed, setVibration, settings, toggleLighting } from "./state";
 
 // The backend, which Decky reaches only inside Steam; it keeps what it accepts.
 const fake = vi.hoisted(() => {
-  const state: { refuse: boolean; sent: (Vibration | null | undefined)[]; kept: Vibration | null } = {
+  const state: {
+    refuse: boolean;
+    sent: (Vibration | null | undefined)[];
+    changes: Partial<Settings>[];
+    kept: Vibration | null;
+  } = {
     refuse: false,
     sent: [],
+    changes: [],
     kept: null,
   };
   return state;
@@ -20,6 +26,7 @@ vi.mock("./backend", () => ({
   backend: {
     updateSettings: (changes: Partial<Settings>) => {
       fake.sent.push(changes.vibration);
+      fake.changes.push(changes);
       if (fake.refuse) return Promise.reject(new Error("Vibration Plugin sets the vibration strength"));
       fake.kept = changes.vibration ?? null;
       return Promise.resolve({ vibration: fake.kept });
@@ -37,7 +44,35 @@ const shown = () => {
 afterEach(() => {
   settings.set({ status: "loading" });
   actionError.set(null);
-  Object.assign(fake, { refuse: false, sent: [], kept: null });
+  Object.assign(fake, { refuse: false, sent: [], changes: [], kept: null });
+});
+
+describe("the lighting switched by a button", () => {
+  const spiral: Lighting = { enabled: true, mode: "spiral", left: 0xffd200, right: 0xffd200, speed: "medium", brightness: 70 };
+  const red: Lighting = { ...spiral, mode: "static", left: 0xff0000, right: 0xff0000 };
+  const own = { appId: 1920490, name: "The Outer Worlds", lighting: red, active: true };
+  const loaded = (gameLighting: Settings["gameLighting"]) => {
+    settings.set({ status: "ready", value: { lighting: spiral, gameLighting } as Settings });
+  };
+
+  it("is the general one while no game runs or the running game has none of its own", async () => {
+    for (const running of [null, 7, 42]) {
+      loaded([own, { ...own, appId: 7, active: false }]);
+      await toggleLighting(running);
+    }
+
+    expect(fake.changes).toEqual(Array(3).fill({ lighting: { ...spiral, enabled: false } }));
+  });
+
+  it("is the running game's own while its profile is active", async () => {
+    loaded([own, { ...own, appId: 7 }]);
+
+    await toggleLighting(1920490);
+
+    expect(fake.changes).toEqual([
+      { gameLighting: [{ ...own, lighting: { ...red, enabled: false } }, { ...own, appId: 7 }] },
+    ]);
+  });
 });
 
 describe("vibration strength", () => {

@@ -5,6 +5,8 @@ import { Focusable } from "@decky/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Lighting } from "../backend";
+import { lightingFor, profileOf, withLighting } from "../gameProfiles";
+import { colourGame, runningGame } from "../games";
 import { useMessages } from "../i18n";
 import { BRIGHTNESS, hex, hsToRgb, rgbToHs, type HueSaturation } from "../lighting";
 import { back } from "../navigation";
@@ -20,39 +22,67 @@ const TARGETS: readonly Target[] = ["both", "left", "right"];
 const HUE_TRACK = "linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)";
 const STEP = 5;
 
+/** Mixes a colour for the general lighting, or for the own lighting of the game the card showed. */
 export function CustomColourScreen() {
   const t = useMessages();
   const current = useStore(settings);
-  const saved = current.status === "ready" ? current.value.lighting : null;
+  const game = useStore(colourGame);
+  const running = useStore(runningGame);
+  const setting = current.status === "ready" ? current.value : null;
+  const profiles = setting?.gameLighting ?? [];
+  const saved = game === null ? (setting?.lighting ?? null) : (profileOf(profiles, game.appId)?.lighting ?? null);
 
   // The palette opens this screen only while the lighting is on, so this is a passing state.
-  if (saved === null) {
+  if (setting === null || saved === null) {
     return (
       <Screen onBack={back}>
         <Header onBack={back} title={t.customColour.title} subtitle={t.customColour.subtitle} />
       </Screen>
     );
   }
-  return <CustomColourEditor saved={saved} />;
+  return (
+    <CustomColourEditor
+      saved={saved}
+      // The rings follow the picking only while this lighting is the one on them: a game's own
+      // waits for its game.
+      live={lightingFor(setting, running) === saved}
+      onApply={(lighting) => {
+        void updateSettings(
+          game === null ? { lighting } : { gameLighting: withLighting(profiles, game.appId, lighting) },
+        );
+      }}
+    />
+  );
 }
 
-function CustomColourEditor({ saved }: { saved: Lighting }) {
+interface CustomColourEditorProps {
+  saved: Lighting;
+  /** The rings show this lighting now, so they show the colours as they are picked. */
+  live: boolean;
+  onApply: (lighting: Lighting) => void;
+}
+
+function CustomColourEditor({ saved, live, onApply }: CustomColourEditorProps) {
   const t = useMessages();
   const [target, setTarget] = useState<Target>("both");
   const [colours, setColours] = useState(() => ({ left: rgbToHs(saved.left), right: rgbToHs(saved.right) }));
   const preview = useMemo(() => latestOnly(previewLighting), []);
   const finished = useRef(false);
   // The saved lighting can change while the editor is open (another save comes back): leaving takes
-  // the newest, and that change alone must not put the saved colours on the rings mid-edit.
-  const latestSaved = useRef(saved);
+  // the newest, and that change alone must not put the saved colours on the rings mid-edit. Its
+  // game can start or end meanwhile too.
+  const latest = useRef({ saved, live });
   useEffect(() => {
-    latestSaved.current = saved;
-  }, [saved]);
+    latest.current = { saved, live };
+  }, [saved, live]);
+  const show = (lighting: Lighting) => {
+    if (live) preview.send(lighting);
+  };
 
   // Leaving any other way than Apply (B, the back button, the menu closing) puts the saved colours back.
   useEffect(
     () => () => {
-      if (!finished.current) preview.send(latestSaved.current);
+      if (!finished.current && latest.current.live) preview.send(latest.current.saved);
     },
     [preview],
   );
@@ -67,17 +97,17 @@ function CustomColourEditor({ saved }: { saved: Lighting }) {
       right: target === "left" ? colours.right : value,
     };
     setColours(next);
-    preview.send({ ...saved, left: hsToRgb(next.left), right: hsToRgb(next.right) });
+    show({ ...saved, left: hsToRgb(next.left), right: hsToRgb(next.right) });
   };
   const cancel = () => {
     finished.current = true;
-    preview.send(saved);
+    show(saved);
     back();
   };
   const apply = () => {
     finished.current = true;
     preview.drop();
-    void updateSettings({ lighting });
+    onApply(lighting);
     back();
   };
 
@@ -142,7 +172,7 @@ function CustomColourEditor({ saved }: { saved: Lighting }) {
           <span>{t.customColour.pure}</span>
         </div>
       </Card>
-      <p className="og-note">{t.customColour.hint}</p>
+      <p className="og-note">{live ? t.customColour.hint : t.customColour.hintWaiting}</p>
       <Focusable className="og-actions" flow-children="row">
         <Pressable className="og-button" action={t.customColour.cancel} onPress={cancel}>
           {t.customColour.cancel}

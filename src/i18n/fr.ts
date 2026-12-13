@@ -476,6 +476,10 @@ export const fr: Messages = {
     brightness: "Luminosité",
     brightnessSteps: "Le contrôleur dessine spectre et spirale\u00a0: ils n'ont que 3\u00a0niveaux",
     levels: { low: "Faible", medium: "Moyenne", high: "Forte" },
+    gameLighting: "Éclairage par jeu",
+    profilesTitleSub: "Éclairage · réglages par jeu",
+    profilesHint:
+      "Pour ajouter un jeu, lancez-le et activez «\u00a0Éclairage par jeu\u00a0» dans l'écran Écran et lumière. Son profil est d'abord une copie du général.",
     ownedBy: (plugin) => `${plugin} gère l'éclairage`,
     ownedText: (plugin) =>
       `Les anneaux ne peuvent avoir qu'un seul maître, ORIGAMI n'y touche donc pas. Désactivez ou désinstallez ${plugin} dans Decky, et les réglages d'éclairage apparaîtront ici.`,
@@ -489,6 +493,7 @@ export const fr: Messages = {
     white: "Blanc",
     pure: "Couleur pure",
     hint: "Les anneaux de la console changent de couleur aussitôt. Les LED rendent les couleurs autrement que l'écran\u00a0: regardez les anneaux.",
+    hintWaiting: "Le jeu n'est pas lancé\u00a0: les anneaux prendront cette couleur à son lancement.",
     cancel: "Annuler",
     apply: "Appliquer",
   },

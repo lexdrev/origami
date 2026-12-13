@@ -4,10 +4,13 @@
 import { Focusable } from "@decky/ui";
 import { useEffect } from "react";
 
-import type { Lighting } from "../backend";
+import type { Lighting, Settings } from "../backend";
+import { chooseOwnLighting, profileOf, withLighting, type Game } from "../gameProfiles";
+import { colourGame, openedProfile, runningGame } from "../games";
 import { useMessages } from "../i18n";
 import {
   BRIGHTNESS,
+  CONTROLLER_LIGHTING,
   DEFAULT_LIGHTING,
   hasLevels,
   hasSpeed,
@@ -32,18 +35,47 @@ import {
   setSaturation,
 } from "../saturation";
 import { UISound } from "../sounds";
-import { conflicts, info, refreshConflicts, setLighting, settings } from "../state";
+import { conflicts, info, refreshConflicts, setGameLighting, setLighting, settings } from "../state";
 import { useStore } from "../store";
 import { Card, Header, Screen } from "../ui/blocks";
-import { ChoiceGroup, filledTrack, Pressable, Slider } from "../ui/controls";
+import { ChoiceGroup, filledTrack, NavRow, Pressable, Slider, ToggleRow } from "../ui/controls";
 import { Rings } from "../ui/rings";
 import { LoadFailed } from "./LoadFailed";
 import { OwnedBy } from "./OwnedBy";
 
+/** The Display screen: over the lighting, the running game's own switch, or the way to the games' lighting while none runs. */
 export function DisplayScreen() {
+  const t = useMessages();
+  return <DisplayView title={t.display.title} game={useStore(runningGame)} />;
+}
+
+/** A game's lighting opened from the list: the lighting of the Display screen as it is while that game runs. */
+export function GameLightingScreen() {
+  const t = useMessages();
+  const game = useStore(openedProfile);
+  const running = useStore(runningGame);
+  if (game === null) return <DisplayView title={t.display.title} game={null} />;
+  return (
+    <DisplayView
+      title={game.name}
+      subtitle={running?.appId === game.appId ? undefined : t.power.profileSub}
+      game={game}
+    />
+  );
+}
+
+interface DisplayViewProps {
+  title: string;
+  subtitle?: string | undefined;
+  /** The game whose lighting switch stands over the card; null for the general lighting and the way to the games'. */
+  game: Game | null;
+}
+
+function DisplayView({ title, subtitle, game }: DisplayViewProps) {
   const t = useMessages();
   const current = useStore(settings);
   const owners = useStore(conflicts);
+  const running = useStore(runningGame);
 
   useEffect(() => {
     void refreshConflicts();
@@ -53,27 +85,30 @@ export function DisplayScreen() {
   if (owners.status !== "ready") {
     return (
       <Screen onBack={back}>
-        <Header onBack={back} title={t.display.title} />
+        <Header onBack={back} title={title} subtitle={subtitle} />
         <LoadFailed loads={[owners]} />
       </Screen>
     );
   }
   const { saturation: saturationOwner, lighting: lightingOwner } = owners.value;
+  // The saturation is the screen's, not a game's: a profile opened from the list leaves it out.
+  const elsewhere = game !== null && running?.appId !== game.appId;
   return (
     <Screen onBack={back}>
-      <Header onBack={back} title={t.display.title} />
-      {saturationOwner === null ? (
-        <SaturationSettings />
-      ) : (
-        <OwnedBy
-          section={t.display.saturation}
-          title={t.display.saturationOwnedBy(saturationOwner)}
-          text={t.display.saturationOwnedText(saturationOwner)}
-        />
-      )}
+      <Header onBack={back} title={title} subtitle={subtitle} />
+      {!elsewhere &&
+        (saturationOwner === null ? (
+          <SaturationSettings />
+        ) : (
+          <OwnedBy
+            section={t.display.saturation}
+            title={t.display.saturationOwnedBy(saturationOwner)}
+            text={t.display.saturationOwnedText(saturationOwner)}
+          />
+        ))}
       <LoadFailed loads={[current]} />
       {lightingOwner === null ? (
-        current.status === "ready" && <LightingSettings lighting={current.value.lighting} />
+        current.status === "ready" && <OwnLighting setting={current.value} game={game} />
       ) : (
         <OwnedBy
           section={t.display.lighting}
@@ -82,6 +117,66 @@ export function DisplayScreen() {
         />
       )}
     </Screen>
+  );
+}
+
+/**
+ * The profile row and the lighting card. With a game, the card sets its own lighting while it has
+ * an active profile, else the general one.
+ */
+function OwnLighting({ setting, game }: { setting: Settings; game: Game | null }) {
+  const t = useMessages();
+  const profile = game === null ? undefined : profileOf(setting.gameLighting, game.appId);
+  const own = profile?.active === true;
+  const save = (next: Lighting) => {
+    if (game !== null && own) setGameLighting(withLighting(setting.gameLighting, game.appId, next));
+    else setLighting(next);
+  };
+  return (
+    <>
+      {game === null ? (
+        <NavRow
+          title={t.power.profiles}
+          count={setting.gameLighting.length}
+          subtitle={t.power.profilesSub}
+          action={t.actions.open}
+          onPress={() => {
+            navigate("lightingProfiles");
+          }}
+        />
+      ) : (
+        <GameLightingRow setting={setting} game={game} own={own} />
+      )}
+      <LightingSettings
+        lighting={profile !== undefined && own ? profile.lighting : setting.lighting}
+        colourOf={own ? game : null}
+        onChange={save}
+      />
+    </>
+  );
+}
+
+/**
+ * The game's own lighting, switched on and off like its own sound. Nothing is made until it is
+ * switched on: the first time copies the general lighting, and switched off, the profile is kept
+ * for the next time.
+ */
+function GameLightingRow({ setting, game, own }: { setting: Settings; game: Game; own: boolean }) {
+  const t = useMessages();
+  const kept = profileOf(setting.gameLighting, game.appId) !== undefined;
+  return (
+    <ToggleRow
+      title={t.display.gameLighting}
+      subtitle={own ? t.power.gameProfileOn(game.name) : t.power.gameProfileOff(game.name)}
+      {...(!own && kept ? { note: t.power.gameProfileKept } : {})}
+      value={own}
+      action={t.actions.toggle}
+      onChange={(on) => {
+        setGameLighting(
+          chooseOwnLighting(setting.gameLighting, game, setting.lighting ?? CONTROLLER_LIGHTING, on),
+        );
+      }}
+    />
   );
 }
 
@@ -147,12 +242,20 @@ function SaturationSettings() {
   );
 }
 
+interface LightingSettingsProps {
+  lighting: Lighting | null;
+  /** The game whose own lighting the card shows; null for the general one. */
+  colourOf: Game | null;
+  /** Saves the lighting: the game's own while the card shows one, else the general. */
+  onChange: (lighting: Lighting) => void;
+}
+
 /** One card: the switch in its head, then the mode, the colour, the speed and the brightness. */
-function LightingSettings({ lighting }: { lighting: Lighting | null }) {
+function LightingSettings({ lighting, colourOf, onChange }: LightingSettingsProps) {
   const t = useMessages();
   // Until the lighting is first switched on, ORIGAMI leaves the rings to the controller.
   const change = (changes: Partial<Lighting>) => {
-    setLighting({ ...(lighting ?? DEFAULT_LIGHTING), ...changes });
+    onChange({ ...(lighting ?? DEFAULT_LIGHTING), ...changes });
   };
   const enabled = lighting?.enabled ?? false;
 
@@ -186,6 +289,10 @@ function LightingSettings({ lighting }: { lighting: Lighting | null }) {
               lighting={lighting}
               onPick={(rgb) => {
                 change({ left: rgb, right: rgb });
+              }}
+              onCustom={() => {
+                colourGame.set(colourOf);
+                navigate("customColour");
               }}
             />
           )}
@@ -282,7 +389,14 @@ function Brightness({ lighting, onChange }: { lighting: Lighting; onChange: (bri
   );
 }
 
-function Colours({ lighting, onPick }: { lighting: Lighting; onPick: (rgb: number) => void }) {
+interface ColoursProps {
+  lighting: Lighting;
+  onPick: (rgb: number) => void;
+  /** Opens the screen that mixes a colour of the user's own. */
+  onCustom: () => void;
+}
+
+function Colours({ lighting, onPick, onCustom }: ColoursProps) {
   const t = useMessages();
   const picked = paletteColour(lighting);
   const colours = lighting.left === lighting.right ? hex(lighting.left) : `${hex(lighting.left)} ${hex(lighting.right)}`;
@@ -315,9 +429,7 @@ function Colours({ lighting, onPick }: { lighting: Lighting; onPick: (rgb: numbe
           label={t.display.customColour}
           pressed={picked === null}
           action={t.actions.open}
-          onPress={() => {
-            navigate("customColour");
-          }}
+          onPress={onCustom}
         />
       </Focusable>
     </>

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 from origami.controller import VENDOR_REPORT, configure
+from origami.games import parse_game
 from origami.jsonio import JsonValue, expect_bool
 
 YELLOW = 0xFFD200
@@ -77,6 +78,38 @@ class Lighting:
 
     def to_json(self) -> dict[str, JsonValue]:
         return {field.name: _json(getattr(self, field.name)) for field in fields(self)}
+
+
+@dataclass(frozen=True, slots=True)
+class GameLighting:
+    """A game's own lighting, made as a copy of the general one when it is first chosen."""
+
+    app_id: int
+    """Steam's app id; non-Steam shortcuts have one as well."""
+    name: str
+    """The game's name as Steam showed it, for the list while the game is not running."""
+    lighting: Lighting
+    active: bool = True
+    """The rings show this while the game runs; off, they show the general one and this waits."""
+
+    @classmethod
+    def from_json(cls, value: object) -> GameLighting:
+        """Parse a game's lighting sent by the frontend or saved; raise ValueError on bad input."""
+        data, app_id, name, active = parse_game(value, "lighting")
+        return cls(
+            app_id=app_id,
+            name=name,
+            lighting=Lighting.from_json(data.get("lighting")),
+            active=active,
+        )
+
+    def to_json(self) -> dict[str, JsonValue]:
+        return {
+            "app_id": self.app_id,
+            "name": self.name,
+            "lighting": self.lighting.to_json(),
+            "active": self.active,
+        }
 
 
 CONTROLLER_LIGHTING = Lighting(mode=LightMode.RAINBOW)

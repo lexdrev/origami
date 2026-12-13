@@ -12,6 +12,11 @@ export const DEFAULT_LIGHTING: Lighting = {
   speed: "medium",
   brightness: 70,
 };
+/**
+ * What a game's own lighting starts from until the general one is first set: the rainbow the
+ * controller shows by itself (origami.lighting.CONTROLLER_LIGHTING), so the rings stay as they are.
+ */
+export const CONTROLLER_LIGHTING: Lighting = { ...DEFAULT_LIGHTING, mode: "rainbow" };
 
 // Saturated values: the LEDs wash out soft screen colours (red looked like wine, white bluish).
 // White leans warm because the blue LEDs are the strongest.

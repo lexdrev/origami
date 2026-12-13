@@ -134,7 +134,7 @@ export function watchButtonActions(ownTabShown: () => boolean): () => void {
   };
 
   const switchLighting = async () => {
-    if (await toggleLighting()) return;
+    if (await toggleLighting(Router.MainRunningApp?.appid ?? null)) return;
     // Pressed with the plugin closed, so its own error line would go unseen.
     toaster.toast({ title: currentMessages().armouryCrate.actions.lighting.name, body: actionError.get() ?? "" });
   };

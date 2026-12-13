@@ -129,6 +129,17 @@ export interface Lighting {
   brightness: number;
 }
 
+/** A game's own lighting, made as a copy of the general one (origami.lighting.GameLighting). */
+export interface GameLighting {
+  /** Steam's app id; non-Steam shortcuts have one as well. */
+  appId: number;
+  /** The game's name as Steam showed it, for the list while the game is not running. */
+  name: string;
+  lighting: Lighting;
+  /** The rings show this while the game runs; off, they show the general one and this waits. */
+  active: boolean;
+}
+
 /** ORIGAMI's curve for both fans (origami.fans.FanCurve); speeds in percent at 30–90 °C. */
 export interface FanCurve {
   /** Off gives the fans back to the firmware; the rest waits for the next time it is on. */
@@ -329,6 +340,8 @@ export interface Settings {
   overlayFix: boolean | null;
   /** Null until the user sets it; the controller keeps its own lighting until then. */
   lighting: Lighting | null;
+  /** Games with a lighting of their own, one profile each. */
+  gameLighting: GameLighting[];
   /** Screen saturation in percent (100 = sRGB); null until the user sets it. */
   saturation: number | null;
   /** Null until the user sets it; the controller keeps its own strength until then. */

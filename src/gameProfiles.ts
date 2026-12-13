@@ -4,9 +4,11 @@
 import type {
   FanCurve,
   GameFans,
+  GameLighting,
   GamePower,
   GameSharpness,
   GameSound,
+  Lighting,
   Power,
   Settings,
   Sharpness,
@@ -15,11 +17,12 @@ import type {
 import { curveName, heldTarget } from "./fans";
 import type { Messages } from "./i18n";
 import { withUnit } from "./i18n/format";
+import { hasLevels, levelOf, LIGHT_LEVELS, paletteColour, usesColour } from "./lighting";
 
-// A game can have power settings, a fan curve, a sound and a sharpness of its own (ORIGAMI.md, game
-// profiles), each with its own switch. The first time the user switches a profile on, it starts as a
-// copy of the general settings; switched off, it is kept, waiting, until it is switched on again or
-// removed from the list.
+// A game can have power settings, a fan curve, a lighting, a sound and a sharpness of its own
+// (ORIGAMI.md, game profiles), each with its own switch. The first time the user switches a profile
+// on, it starts as a copy of the general settings; switched off, it is kept, waiting, until it is
+// switched on again or removed from the list.
 
 /** A game on the Power screen: the one Steam runs, or one picked from the list of profiles. */
 export interface Game {
@@ -88,6 +91,43 @@ export function fansFor(setting: Pick<Settings, "fans" | "gameFans">, running: G
 export function fansSummary(fans: FanCurve, t: Messages): string {
   const target = heldTarget(fans);
   return target === null ? t.fans.curve(curveName(fans, t)) : t.fans.holds(withUnit(String(target), t.units.celsius));
+}
+
+/** The lightings after the game is set to run with its own lighting or with the general one. */
+export function chooseOwnLighting(
+  profiles: readonly GameLighting[],
+  game: Game,
+  general: Lighting,
+  own: boolean,
+): GameLighting[] {
+  return choose(profiles, game, own, () => ({ appId: game.appId, name: game.name, lighting: general, active: true }));
+}
+
+export function withLighting(profiles: readonly GameLighting[], appId: number, lighting: Lighting): GameLighting[] {
+  return profiles.map((profile) => (profile.appId === appId ? { ...profile, lighting } : profile));
+}
+
+/** The lighting the rings show now: the running game's own while it has an active profile, else the general. */
+export function lightingFor(
+  setting: Pick<Settings, "lighting" | "gameLighting">,
+  running: Game | null,
+): Lighting | null {
+  const profile = running === null ? undefined : profileOf(setting.gameLighting, running.appId);
+  return profile?.active === true ? profile.lighting : setting.lighting;
+}
+
+/** What the game's lighting sets, in the words of the lighting card: the mode, its colour, the brightness. */
+export function lightingSummary(lighting: Lighting, t: Messages): string {
+  if (!lighting.enabled) return t.display.lightingOff;
+  const colour = paletteColour(lighting);
+  const level = LIGHT_LEVELS[levelOf(lighting.brightness)];
+  return [
+    t.display.modes[lighting.mode],
+    usesColour(lighting.mode) && (colour === null ? t.display.customColour : t.display.colours[colour.id]),
+    hasLevels(lighting.mode) && level !== undefined ? t.display.levels[level.id] : `${lighting.brightness}%`,
+  ]
+    .filter((part) => part !== false)
+    .join(" · ");
 }
 
 /** The sounds after the game is set to run with its own sound or with the general one. */
