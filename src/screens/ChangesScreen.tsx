@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useMessages } from "../i18n";
 import { back } from "../navigation";
-import { changes, info, refreshChanges, restoreAll } from "../state";
+import { changes, info, refreshChanges, refreshVersions, restoreAll } from "../state";
 import { steamName } from "../steamApps";
 import { useStore } from "../store";
 import { Alert, FactList, Header, List, Notice, Screen, SectionLabel } from "../ui/blocks";
@@ -24,6 +24,7 @@ export function ChangesScreen() {
 
   useEffect(() => {
     void refreshChanges();
+    void refreshVersions();
   }, []);
 
   return (

@@ -3,8 +3,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Lighting, Settings, Vibration } from "./backend";
-import { actionError, reloadFailed, setVibration, settings, toggleLighting } from "./state";
+import type { Info, Lighting, Settings, Vibration } from "./backend";
+import { actionError, info, refreshVersions, reloadFailed, setVibration, settings, toggleLighting } from "./state";
 
 // The backend, which Decky reaches only inside Steam; it keeps what it accepts.
 const fake = vi.hoisted(() => {
@@ -13,11 +13,13 @@ const fake = vi.hoisted(() => {
     sent: (Vibration | null | undefined)[];
     changes: Partial<Settings>[];
     kept: Vibration | null;
+    inputplumber: (string | null | Error)[];
   } = {
     refuse: false,
     sent: [],
     changes: [],
     kept: null,
+    inputplumber: [],
   };
   return state;
 });
@@ -32,6 +34,11 @@ vi.mock("./backend", () => ({
       return Promise.resolve({ vibration: fake.kept });
     },
     getSettings: () => Promise.resolve({ vibration: fake.kept }),
+    getInfo: () => {
+      const answer = fake.inputplumber.shift();
+      if (answer instanceof Error) return Promise.reject(answer);
+      return Promise.resolve({ versions: { inputplumber: answer } });
+    },
   },
 }));
 
@@ -43,8 +50,36 @@ const shown = () => {
 
 afterEach(() => {
   settings.set({ status: "loading" });
+  info.set({ status: "loading" });
   actionError.set(null);
-  Object.assign(fake, { refuse: false, sent: [], changes: [], kept: null });
+  Object.assign(fake, { refuse: false, sent: [], changes: [], kept: null, inputplumber: [] });
+});
+
+describe("the versions of the system", () => {
+  const told = (inputplumber: string | null) => {
+    info.set({ status: "ready", value: { versions: { inputplumber } } as Info });
+  };
+  const known = () => {
+    const current = info.get();
+    return current.status === "ready" ? current.value.versions.inputplumber : undefined;
+  };
+
+  it("are asked for again while InputPlumber's is unknown", async () => {
+    // The plugin started while InputPlumber restarted; the backend still cannot tell, then can.
+    told(null);
+    fake.inputplumber = [null, new Error("The backend restarts"), "0.84.0", "never asked for"];
+
+    await refreshVersions();
+    expect(known()).toBeNull();
+    await refreshVersions();
+    expect(known()).toBeNull();
+    await refreshVersions();
+    expect(known()).toBe("0.84.0");
+    await refreshVersions();
+
+    expect(known()).toBe("0.84.0");
+    expect(fake.inputplumber).toEqual(["never asked for"]);
+  });
 });
 
 describe("the lighting switched by a button", () => {

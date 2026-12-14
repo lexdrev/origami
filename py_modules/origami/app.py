@@ -43,7 +43,7 @@ from origami.sound import SPEAKER_ZONES
 from origami.tasks import BackgroundTask
 from origami.telemetry import Telemetry, read_telemetry
 from origami.triggers import TriggerState
-from origami.versions import Versions, read_versions
+from origami.versions import Versions, read_inputplumber_version, read_versions
 
 log = logging.getLogger(__name__)
 
@@ -202,6 +202,13 @@ class Origami:
             # At boot the plugin starts before the session and its menu.
             there = await asyncio.to_thread(overlay_offered, self._env.root)
             self._info = replace(self._info, overlay_menu=there)
+        if self._info.versions.inputplumber is None:
+            # InputPlumber restarts as the gyroscope fix is written, and Decky starts the plugin
+            # twice in a second after an install: the second start finds InputPlumber down.
+            version = await read_inputplumber_version()
+            if version is not None:
+                versions = replace(self._info.versions, inputplumber=version)
+                self._info = replace(self._info, versions=versions)
         return self._info
 
     async def telemetry(self) -> Telemetry:

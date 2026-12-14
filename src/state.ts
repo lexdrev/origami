@@ -151,6 +151,22 @@ export function refreshChanges(): Promise<void> {
   return load(changes, backend.getChanges);
 }
 
+/**
+ * Asks for the system's versions again while InputPlumber's is unknown: it restarts as the gyroscope
+ * fix is written, and a plugin started right then could not ask it. Runs as the screen that shows
+ * the versions opens; what is known stays while the backend does not answer.
+ */
+export async function refreshVersions(): Promise<void> {
+  const known = info.get();
+  if (known.status !== "ready" || known.value.versions.inputplumber !== null) return;
+  await backend.getInfo().then(
+    (value) => {
+      info.set({ status: "ready", value });
+    },
+    () => undefined,
+  );
+}
+
 /** Loads again what failed to load: the backend may have started late. Runs as the plugin opens. */
 export async function reloadFailed(): Promise<void> {
   await Promise.all([

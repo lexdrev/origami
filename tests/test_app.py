@@ -199,6 +199,37 @@ def test_calls_wait_for_start(ally_x: FakeRoot, tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_info_tells_inputplumbers_version_once_it_answers(
+    ally_x: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[bool] = []
+    restarting = True
+
+    async def fake_run(*_args: str) -> str:
+        asked.append(restarting)
+        if restarting:
+            raise CommandError("busctl exited with 1: The name is not activatable")
+        return '{"type":"s","data":"0.84.0"}'
+
+    monkeypatch.setattr(versions, "run", fake_run)
+
+    async def scenario() -> None:
+        nonlocal restarting
+        app = make_app(ally_x, tmp_path)
+        # After an install through Decky the plugin starts while InputPlumber restarts.
+        await app.start()
+        assert (await app.info()).versions.inputplumber is None
+        restarting = False
+        assert (await app.info()).versions.inputplumber == "0.84.0"
+        # Once told, it is not asked for again.
+        told = len(asked)
+        assert (await app.info()).versions.inputplumber == "0.84.0"
+        assert len(asked) == told
+        app.stop()
+
+    asyncio.run(scenario())
+
+
 def test_info_offers_the_overlay_menu_once_the_session_has_started_it(
     ally_x: FakeRoot, tmp_path: Path
 ) -> None:
