@@ -4,6 +4,7 @@
 import os
 import shutil
 import tarfile
+import time
 from pathlib import Path
 
 from origami.proc import CommandError
@@ -22,6 +23,16 @@ class FakeRoot:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(f"{value}\n", encoding="utf-8")
         return target
+
+    def read(self, relative: str) -> str:
+        """An attribute's value. Sysfs never shows one half written; this file reads empty while
+        another thread writes it anew, so it is read again, for a second at most."""
+        target = self.path / relative
+        deadline = time.monotonic() + 1
+        text = target.read_text(encoding="utf-8").strip()
+        while not text and time.monotonic() < deadline:
+            text = target.read_text(encoding="utf-8").strip()
+        return text
 
     def hwmon(self, index: int, name: str, **attributes: object) -> Path:
         device = f"sys/class/hwmon/hwmon{index}"

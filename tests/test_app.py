@@ -1933,9 +1933,18 @@ def quick_power(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def written_limits(root: FakeRoot) -> list[int]:
     return [
-        int((root.path / ARMOURY / name / "current_value").read_text(encoding="utf-8"))
+        int(root.read(f"{ARMOURY}/{name}/current_value"))
         for name in ("ppt_pl1_spl", "ppt_pl2_sppt", "ppt_pl3_fppt")
     ]
+
+
+async def limits_become(root: FakeRoot, wanted: list[int]) -> None:
+    """Wait for the keeper's thread to write the limits, five seconds at most."""
+    for _ in range(500):
+        if written_limits(root) == wanted:
+            return
+        await asyncio.sleep(0.01)
+    pytest.fail(f"the limits stayed at {written_limits(root)}")
 
 
 @pytest.mark.usefixtures("quick_power")
@@ -2391,8 +2400,7 @@ def test_origami_keeps_the_tdp_over_steams_slider_while_it_manages_it(
 
         for watts in (12, 15, 22, 18, 25):
             powered.write(f"{ARMOURY}/ppt_pl1_spl/current_value", watts)
-            await asyncio.sleep(0.05)
-            assert written_limits(powered) == [20, 24, 29]
+            await limits_become(powered, [20, 24, 29])
         assert (await app.power()).contested is False
 
         # With "Manage TDP" off, the slider sets the TDP.
