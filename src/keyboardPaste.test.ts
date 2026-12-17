@@ -20,8 +20,9 @@ const steamPaste = () => {
 
 // Decky's replacePatch, as far as the fix relies on it: the original stays reachable and comes back.
 vi.mock("@decky/ui", () => ({
-  findModuleExport: (filter: (value: unknown) => boolean) =>
-    filter(steam.managerClass) ? steam.managerClass : undefined,
+  // The ES module client keeps the class as a variable at the top of a module, not as an export.
+  findModuleExport: () => undefined,
+  findVar: (filter: (value: unknown) => boolean) => (filter(steam.managerClass) ? steam.managerClass : undefined),
   replacePatch: (object: Record<string, unknown>, property: string, handler: (args: unknown[]) => unknown) => {
     const original = object[property] as (...args: unknown[]) => unknown;
     object[property] = function (this: unknown, ...args: unknown[]) {

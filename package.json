@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
-    "@decky/ui": "^4.16.0",
+    "@decky/ui": "^5.0.4",
     "@eslint/js": "^10.0.1",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",

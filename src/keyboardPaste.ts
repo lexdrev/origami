@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { findModuleExport, replacePatch } from "@decky/ui";
+import { replacePatch } from "@decky/ui";
+
+import { findInSteam } from "./steamModules";
 
 // The paste key of Steam's on-screen keyboard presses Ctrl+V through SteamClient.Input. gamescope
 // passes such keys on without their Ctrl (3.17.0 on Bazzite 44 and 45), so the field gets a plain "v".
@@ -29,7 +31,7 @@ function isKeyboardManagerClass(value: unknown): value is { prototype: KeyboardM
  * returns the undo.
  */
 export function fixKeyboardPaste(paste: () => Promise<boolean>): () => void {
-  const managerClass: unknown = findModuleExport(isKeyboardManagerClass);
+  const managerClass = findInSteam(isKeyboardManagerClass);
   if (!isKeyboardManagerClass(managerClass)) return () => undefined;
   const patch = replacePatch(managerClass.prototype, "SendClientPasteCommand", function (this: KeyboardManager) {
     paste().then(

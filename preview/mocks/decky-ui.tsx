@@ -94,8 +94,9 @@ export const Navigation = {
   CloseSideMenus: () => undefined,
 };
 
-// Steam's webpack modules; the stand has none, so Steam's stores read as missing.
-export const findModuleByExport = () => undefined;
+// Steam's own code; the stand has none, so Steam's stores read as missing.
+export const findModuleExport = () => undefined;
+export const findVar = () => undefined;
 
 // Steam's quick access menu, which ORIGAMI patches to place its own tab; the stand never places it.
 export const afterPatch = () => ({ unpatch: () => undefined });
