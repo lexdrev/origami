@@ -6,7 +6,7 @@ import { Router } from "@decky/ui";
 
 import type { ButtonAction } from "./backend";
 import { PLUGIN_NAME } from "./deckyLoader";
-import { cycleOverlay } from "./overlay";
+import { cycleOverlay, prepareOverlay } from "./overlay";
 import { mainWindow, ORIGAMI_TAB, QuickAccessTab, SideMenu, steamTab } from "./quickAccess";
 import { actionError, currentMessages, toggleLighting } from "./state";
 
@@ -169,6 +169,7 @@ export function watchButtonActions(ownTabShown: () => boolean): () => void {
     }
   };
 
+  prepareOverlay();
   addEventListener(BUTTON_ACTION, onAction);
   return () => {
     removeEventListener(BUTTON_ACTION, onAction);

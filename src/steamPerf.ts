@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { findModuleByExport } from "@decky/ui";
+import { findInSteam } from "./steamModules";
 
-// Steam's performance settings store, behind its Performance tab: the module that holds it also
-// holds the tab's hook. The store hands out the global settings, the overlay level among them
-// (read from the Steam client on 2026-10-26).
+// Steam's performance settings store, behind its Performance tab: a class that hands out its one
+// instance from a static Get(). The store hands out the global settings, the overlay level among
+// them (read from the Steam client on 2026-10-26, and from the ES module client on 2026-12-17).
 
 export interface PerfSettingsStore {
   msgSettingsGlobal?: { perf_overlay_level?: number };
@@ -21,10 +21,14 @@ function isPerfSettingsStore(value: unknown): value is PerfSettingsStore {
   );
 }
 
-/** What a store class hands out from its static Get(), the singleton; null for any other export. */
-function singletonOf(value: unknown): unknown {
-  if (typeof value !== "function" || !("Get" in value) || typeof value.Get !== "function") return null;
-  return (value.Get as () => unknown)();
+interface StoreClass {
+  Get: () => unknown;
+}
+
+function isPerfStoreClass(value: unknown): value is StoreClass {
+  if (typeof value !== "function" || !("Get" in value) || typeof value.Get !== "function") return false;
+  const prototype: unknown = value.prototype;
+  return isPerfSettingsStore(prototype);
 }
 
 let found: PerfSettingsStore | undefined;
@@ -32,17 +36,10 @@ let found: PerfSettingsStore | undefined;
 /** Steam's performance settings store; null when this Steam has none ORIGAMI knows. */
 export function perfSettingsStore(): PerfSettingsStore | null {
   if (found !== undefined) return found;
-  const module: unknown = findModuleByExport(
-    (value: unknown) => typeof value === "function" && value.toString().includes("SetPerfOverlayLevel"),
-  );
-  if (typeof module !== "object" || module === null) return null;
-  for (const value of Object.values(module)) {
-    const store = singletonOf(value);
-    if (isPerfSettingsStore(store)) {
-      found = store;
-      return store;
-    }
-  }
-  return null;
+  const storeClass = findInSteam(isPerfStoreClass);
+  if (!isPerfStoreClass(storeClass)) return null;
+  const store = storeClass.Get();
+  if (!isPerfSettingsStore(store)) return null;
+  found = store;
+  return store;
 }
-

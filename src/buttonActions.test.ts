@@ -44,6 +44,7 @@ const steam = vi.hoisted(() => {
     toasts: [] as { title: string; body: string }[],
     lightingSwitches: true,
     overlayCycles: 0,
+    overlayPrepared: 0,
   };
 });
 
@@ -70,6 +71,9 @@ vi.mock("./overlay", () => ({
   cycleOverlay: () => {
     steam.overlayCycles += 1;
     return true;
+  },
+  prepareOverlay: () => {
+    steam.overlayPrepared += 1;
   },
 }));
 
@@ -128,7 +132,7 @@ describe("carrying out a press", () => {
 
   afterEach(() => {
     Object.assign(steam.menus, { sideMenu: 0, tab: QUICK_SETTINGS });
-    Object.assign(steam, { toasts: [], lightingSwitches: true, overlayCycles: 0 });
+    Object.assign(steam, { toasts: [], lightingSwitches: true, overlayCycles: 0, overlayPrepared: 0 });
     steam.decky.active = null;
     steam.router.MainRunningApp = undefined;
     terminate.mockClear();
@@ -149,6 +153,14 @@ describe("carrying out a press", () => {
 
     stop();
     expect(steam.listeners.has("button_action")).toBe(false);
+  });
+
+  it("has Steam's overlay settings made ready before the first press", () => {
+    const stop = watchButtonActions(() => true);
+
+    expect(steam.overlayPrepared).toBe(1);
+    expect(steam.overlayCycles).toBe(0);
+    stop();
   });
 
   it("shows the overlay a level more detailed on every press", () => {

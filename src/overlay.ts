@@ -6,7 +6,8 @@ import { perfSettingsStore } from "./steamPerf";
 // Steam's performance overlay, the "Overlay level" of the Performance tab. Steam keeps the level in
 // its performance settings store (steamPerf), which reads msgSettingsGlobal.perf_overlay_level and
 // sets it with SetPerfOverlayLevel. The level is Steam's EGraphicsPerfOverlayLevel, where Minimal
-// came last.
+// came last. Steam makes the store when it is first asked for and fills it a moment later, so
+// ORIGAMI asks at its start: a press then finds the level in it.
 
 /** The levels as the tab's slider shows them, off to the most detailed: Hidden, Minimal, Basic, Medium, Full. */
 export const OVERLAY_LEVELS = [0, 4, 1, 2, 3] as const;
@@ -21,6 +22,11 @@ export function nextOverlayLevel(level: number): number {
 }
 
 let lastSet: { level: number; at: number } | null = null;
+
+/** Has Steam make its store ahead of the first press. */
+export function prepareOverlay(): void {
+  perfSettingsStore();
+}
 
 /** Shows the overlay one level more detailed; false when Steam's store is not there. */
 export function cycleOverlay(): boolean {
