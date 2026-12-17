@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { afterPatch } from "@decky/ui";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createOwnTab, KNOWN_ARRANGERS, placeTab, quickAccessOpen, repairDeckyTabs } from "./qamTab";
@@ -12,6 +14,8 @@ type TreeHandler = (args: unknown[], tree: unknown) => unknown;
 interface Entry {
   key: number;
   title?: unknown;
+  tab?: ReactNode;
+  panel?: ReactNode;
   decky?: boolean;
 }
 
@@ -19,10 +23,13 @@ interface Entry {
 const decky = vi.hoisted(() => ({
   unpatch: vi.fn(),
   menuHandler: null as TreeHandler | null,
-  renderer: { type: () => "QuickAccessMenuBrowserView" },
+  renderer: { type: (): string => "QuickAccessMenuBrowserView" },
+  /** Where Steam keeps the menu's renderer: among a module's exports (webpack) or its variables. */
+  rendererAmong: { exports: true, variables: false },
   /** The fibers of a menu Steam rendered before ORIGAMI started, or null when there is none. */
   root: null as object | null,
 }));
+const browserView = decky.renderer;
 
 vi.mock("@decky/ui", () => {
   // Searches a node and the fibers under it, as @decky/ui does through `child` and `sibling`.
@@ -39,7 +46,10 @@ vi.mock("@decky/ui", () => {
       return handler;
     }),
     findInReactTree: find,
-    findModuleByExport: () => ({ renderer: decky.renderer }),
+    findModuleExport: (test: (value: unknown) => boolean) =>
+      decky.rendererAmong.exports && test(decky.renderer) ? decky.renderer : undefined,
+    findVar: (test: (value: unknown) => boolean) =>
+      decky.rendererAmong.variables && test(decky.renderer) ? decky.renderer : undefined,
     getReactRoot: () => decky.root,
   };
 });
@@ -151,8 +161,11 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(afterPatch).mockClear();
   decky.unpatch.mockClear();
   decky.menuHandler = null;
+  decky.renderer = browserView;
+  decky.rendererAmong = { exports: true, variables: false };
   decky.root = null;
   quickAccessColumn.set({ tabs: [], arranger: null });
   quickAccessOpen.set(false);
@@ -411,9 +424,177 @@ describe("ORIGAMI's own tab when another plugin replaced Decky's render", () => 
   });
 });
 
-describe("without Decky's tabs hook", () => {
+/**
+ * The tabs hook of Decky Loader 4: no list to read and no render to call. Its own component fills
+ * Steam's list while the menu renders, `fill` here, and appends every tab when its count is off.
+ */
+class DeckyFourTabsHook {
+  private registered: { id: number }[] = [{ id: DECKY_TAB }];
+  add = vi.fn();
+  removeById = vi.fn();
+  addPatch = vi.fn();
+  removePatch = vi.fn();
+
+  fill(existing: Entry[]) {
+    if (existing.filter((tab) => tab.decky).length === this.registered.length) return;
+    for (const { id } of this.registered) existing.push({ key: id, decky: true });
+  }
+}
+
+describe("ORIGAMI's own tab on Decky Loader 4", () => {
+  function setUpFour() {
+    decky.rendererAmong = { exports: false, variables: true };
+    const hook = new DeckyFourTabsHook();
+    vi.stubGlobal("window", { DeckyPluginLoader: { tabsHook: hook } });
+    return { hook, ownTab: createOwnTab(content) };
+  }
+
+  /** One render of the menu: Decky's component fills the list, then ORIGAMI's column renders. */
+  function renderMenuFour(tabs: Entry[], hook: DeckyFourTabsHook, visible = true): ColumnElement {
+    hook.fill(tabs);
+    const column: ColumnElement = { type: SteamColumn, props: { tabs, activeTab: 0 } };
+    decky.menuHandler?.([{ visible }], column);
+    renderColumn(column);
+    return column;
+  }
+
+  it("appears above Soundtracks as an entry of ORIGAMI's own, outside Decky's count", () => {
+    const { hook, ownTab } = setUpFour();
+    const tabs = steamColumn();
+    renderMenuFour(tabs, hook);
+
+    ownTab?.apply(true, SOUNDTRACKS);
+    for (let render = 0; render < 3; render++) renderMenuFour(tabs, hook);
+
+    expect(keys(tabs)).toEqual([0, 3, 4, 5, ORIGAMI_TAB, 7, 6, DECKY_TAB]);
+    expect(tabs.find((tab) => tab.key === ORIGAMI_TAB)?.decky).toBeUndefined();
+    expect(hook.add).not.toHaveBeenCalled();
+    expect(ownTab?.shown()).toBe(true);
+  });
+
+  it("shows in a menu already on screen without waiting for it to render", () => {
+    const tabs = steamColumn();
+    menuOnScreen(tabs);
+    const { ownTab } = setUpFour();
+
+    ownTab?.apply(true, FIRST_TAB);
+
+    expect(keys(tabs)).toEqual([ORIGAMI_TAB, ...keys(steamColumn())]);
+  });
+
+  it("is hidden and comes back as the same entry, so its panel stays the mounted one", () => {
+    const { hook, ownTab } = setUpFour();
+    const tabs = steamColumn();
+    ownTab?.apply(true, SOUNDTRACKS);
+    const column = renderMenuFour(tabs, hook);
+    const entry = tabs.find((tab) => tab.key === ORIGAMI_TAB);
+
+    ownTab?.apply(false, SOUNDTRACKS);
+    renderColumn(column);
+    expect(keys(tabs)).toEqual(keys(steamColumn()));
+    expect(ownTab?.shown()).toBe(false);
+
+    ownTab?.apply(true, null);
+    renderColumn(column);
+    expect(keys(tabs)).toEqual([...keys(steamColumn()), ORIGAMI_TAB]);
+    expect(tabs.at(-1)).toBe(entry);
+  });
+
+  it("takes the place of the entry a copy of ORIGAMI that is gone has left", () => {
+    const { hook, ownTab } = setUpFour();
+    const left = { key: ORIGAMI_TAB };
+    const tabs = [left, ...steamColumn()];
+
+    ownTab?.apply(true, SOUNDTRACKS);
+    renderMenuFour(tabs, hook);
+
+    expect(keys(tabs)).toEqual([0, 3, 4, 5, ORIGAMI_TAB, 7, 6, DECKY_TAB]);
+    expect(tabs).not.toContain(left);
+  });
+
+  it("takes its entry out when the plugin unloads and leaves Decky's hook alone", () => {
+    const { hook, ownTab } = setUpFour();
+    const tabs = steamColumn();
+    ownTab?.apply(true, SOUNDTRACKS);
+    renderMenuFour(tabs, hook);
+
+    ownTab?.dispose();
+    hook.fill(tabs);
+
+    expect(decky.unpatch).toHaveBeenCalled();
+    expect(keys(tabs)).toEqual(keys(steamColumn()));
+    expect(hook.removeById).not.toHaveBeenCalled();
+  });
+
+  it("takes its entry out of an older list Steam still holds, too", () => {
+    const { hook, ownTab } = setUpFour();
+    const older = steamColumn();
+    const newer = steamColumn();
+    ownTab?.apply(true, SOUNDTRACKS);
+    renderMenuFour(older, hook);
+    renderMenuFour(newer, hook);
+
+    ownTab?.dispose();
+
+    expect(keys(older)).toEqual(keys(steamColumn()));
+    expect(keys(newer)).toEqual(keys(steamColumn()));
+  });
+
+  it("gives Steam its icon and title, and its screens behind a boundary of their own", () => {
+    decky.rendererAmong = { exports: false, variables: true };
+    const hook = new DeckyFourTabsHook();
+    vi.stubGlobal("window", { DeckyPluginLoader: { tabsHook: hook } });
+    const ownTab = createOwnTab({ title: "ORIGAMI", icon: "fox", content: "screens" });
+    const tabs = steamColumn();
+    ownTab?.apply(true, SOUNDTRACKS);
+    renderMenuFour(tabs, hook);
+
+    const entry = tabs.find((tab) => tab.key === ORIGAMI_TAB);
+    expect([entry?.title, entry?.tab]).toEqual(["ORIGAMI", "fox"]);
+
+    interface Boundary {
+      state: unknown;
+      render: () => unknown;
+    }
+    const panel = entry?.panel as unknown as {
+      type: (new (props: unknown) => Boundary) & { getDerivedStateFromError: (error: unknown) => unknown };
+      props: unknown;
+    };
+    const boundary = new panel.type(panel.props);
+    expect(boundary.render()).toBe("screens");
+
+    // What React does when a screen under the boundary throws: Steam's menu stays up, the tab is empty.
+    boundary.state = panel.type.getDerivedStateFromError(new Error("a screen failed"));
+    expect(boundary.render()).toBeNull();
+  });
+
+  it("patches a renderer that names both variants of the menu once", () => {
+    decky.renderer = { type: () => "QuickAccessMenuBrowserView and QuickAccessMenuEmbedded" };
+
+    setUpFour();
+
+    expect(afterPatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the settings screen that ORIGAMI places the tab itself", async () => {
+    const { hook, ownTab } = setUpFour();
+    ownTab?.apply(true, SOUNDTRACKS);
+
+    renderMenuFour(steamColumn(), hook);
+    await Promise.resolve();
+
+    expect(quickAccessColumn.get()).toEqual({
+      tabs: keys(steamColumn()).map((key) => ({ key, title: null })),
+      arranger: null,
+    });
+    expect(quickAccessOpen.get()).toBe(true);
+  });
+});
+
+describe("where Steam's menu is not found", () => {
   it("there is no own tab", () => {
-    vi.stubGlobal("window", { DeckyPluginLoader: {} });
+    decky.rendererAmong = { exports: false, variables: false };
+    vi.stubGlobal("window", { DeckyPluginLoader: { tabsHook: new DeckyTabsHook() } });
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
     expect(createOwnTab(content)).toBeNull();

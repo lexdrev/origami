@@ -1,18 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import {
-  afterPatch,
-  createReactTreePatcher,
-  findInReactTree,
-  findModuleByExport,
-  getReactRoot,
-  type Patch,
-} from "@decky/ui";
-import { createElement, useEffect, type ElementType, type ReactNode } from "react";
+import { afterPatch, createReactTreePatcher, findInReactTree, getReactRoot, type Patch } from "@decky/ui";
+import { Component, createElement, useEffect, type ElementType, type ReactNode } from "react";
 
 import { runningPlugins } from "./deckyPlugins";
 import { ORIGAMI_TAB } from "./quickAccess";
+import { findInSteam } from "./steamModules";
 import { createStore, useStore } from "./store";
 import { FIRST_TAB, quickAccessColumn, type Arranger, type TabPosition } from "./tabPosition";
 
@@ -20,6 +14,9 @@ import { FIRST_TAB, quickAccessColumn, type Arranger, type TabPosition } from ".
 interface SteamTab {
   key: number;
   title?: unknown;
+  /** The tab's icon in the column. */
+  tab?: ReactNode;
+  panel?: ReactNode;
   decky?: boolean;
 }
 
@@ -40,18 +37,13 @@ export const quickAccessOpen = createStore<boolean>(false);
 export interface OwnTab {
   /** Shows or hides ORIGAMI's tab and moves it to `position`. */
   apply: (enabled: boolean, position: TabPosition) => void;
-  /** Whether ORIGAMI's tab is in the column now. */
+  /** Whether ORIGAMI's tab is switched on: the column has it from its next render. */
   shown: () => boolean;
   dispose: () => void;
 }
 
-// Decky's tabs hook (decky-loader frontend/src/tabs-hook.tsx, v3.3.0) keeps the list of plugin
-// tabs and, whenever the menu renders, adds them to Steam's list with its error boundary and the
-// visibility state @decky/api reads. Steam memoizes that list, and Decky's render only counts its
-// own entries in it: when the count is off it appends every tab again, and it never takes one out.
-// Plugins that change tabs at runtime may replace the render with a reconciler of
-// their own, which fails once anyone else edits Decky's entries. ORIGAMI never replaces the render
-// and edits Decky's entries only while Decky's own render is in place.
+// The tabs hook of Decky Loader 3.3 (frontend/src/tabs-hook.tsx): the list of plugin tabs, and a
+// render anyone can call to have them added to Steam's list. Decky Loader 4 has neither.
 interface DeckyTabsHook {
   tabs: readonly { id: number }[];
   add: (tab: TabContent & { id: number }) => void;
@@ -127,6 +119,108 @@ export function repairDeckyTabs(tabs: SteamTab[], registered: ReadonlySet<number
   if (kept.length !== tabs.length) tabs.splice(0, tabs.length, ...kept);
 }
 
+/** How ORIGAMI's entry gets into Steam's list and out of it. */
+interface TabSource {
+  /** Whether the tab is to be in the column. */
+  wanted: () => boolean;
+  want: (enabled: boolean) => void;
+  /** Brings one of Steam's lists in line with that, the tab at `position`; returns who arranges the column. */
+  settle: (tabs: SteamTab[], visible: boolean, position: TabPosition) => Arranger | null;
+  /** Takes the tab out for good, also out of the lists that still hold its entry. */
+  release: (columns: Iterable<SteamTab[]>) => void;
+}
+
+// Decky Loader 3.3 adds its plugins' tabs to Steam's list whenever the menu renders, with its error
+// boundary and the visibility state @decky/api reads. Steam memoizes that list, and Decky's render
+// only counts its own entries in it: when the count is off it appends every tab again, and it never
+// takes one out. Plugins that change tabs at runtime may replace the render with a reconciler of
+// their own, which fails once anyone else edits Decky's entries. ORIGAMI never replaces the render
+// and edits Decky's entries only while Decky's own render is in place.
+function throughDecky(hook: DeckyTabsHook, tab: TabContent): TabSource {
+  const registered = () => hook.tabs.some((entry) => entry.id === ORIGAMI_TAB);
+  return {
+    wanted: registered,
+    want(enabled) {
+      if (enabled && !registered()) hook.add({ id: ORIGAMI_TAB, ...tab });
+      else if (!enabled && registered()) hook.removeById(ORIGAMI_TAB);
+    },
+    settle(tabs, visible, position) {
+      // Decky adds tabs to Steam's list only while the menu renders, so a change made since then
+      // is handed to it, or to the plugin that replaced its render, here.
+      if (registered() !== tabs.some(isOwnTab)) hook.render(tabs, visible);
+      const arranger = arrangerOf(hook);
+      if (arranger === null) {
+        repairDeckyTabs(tabs, new Set(hook.tabs.map((entry) => entry.id)));
+        placeTab(tabs, ORIGAMI_TAB, position);
+      }
+      return arranger;
+    },
+    release(columns) {
+      if (!registered()) return;
+      hook.removeById(ORIGAMI_TAB);
+      // Decky's own render never takes a tab out of a list it has filled; a plugin that replaced
+      // the render takes ORIGAMI's entry out itself on the next render.
+      if (!deckyRendersTabs(hook)) return;
+      for (const tabs of columns) {
+        const index = tabs.findIndex(isOwnTab);
+        if (index >= 0) tabs.splice(index, 1);
+      }
+    },
+  };
+}
+
+/** Steam's menu has nothing around a tab's content: an error thrown there would take the menu down. */
+class PanelBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    console.error("ORIGAMI: its quick access tab failed", error);
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+// Decky Loader 4 (frontend/src/hooks/tabs.tsx) fills Steam's list from a component of its own, which
+// nothing outside can call, and still appends every tab again when the count of its entries is off.
+// There ORIGAMI stays out of that count: its entry is its own, without Decky's mark, and ORIGAMI
+// alone puts it into Steam's list and takes it out.
+function ownEntry(tab: TabContent): TabSource {
+  const entry: SteamTab = {
+    key: ORIGAMI_TAB,
+    title: tab.title,
+    tab: tab.icon,
+    panel: createElement(PanelBoundary, null, tab.content),
+  };
+  let wanted = false;
+  const settle = (tabs: SteamTab[]) => {
+    // Any other entry with ORIGAMI's key was left by a copy of ORIGAMI that is gone.
+    const kept = tabs.filter((other) => !isOwnTab(other) || (other === entry && wanted));
+    if (kept.length !== tabs.length) tabs.splice(0, tabs.length, ...kept);
+    if (wanted && !tabs.includes(entry)) tabs.push(entry);
+  };
+  return {
+    wanted: () => wanted,
+    want(enabled) {
+      wanted = enabled;
+    },
+    settle(tabs, _visible, position) {
+      settle(tabs);
+      placeTab(tabs, ORIGAMI_TAB, position);
+      return null;
+    },
+    release(columns) {
+      wanted = false;
+      for (const tabs of columns) settle(tabs);
+    },
+  };
+}
+
 function propsOf(node: unknown): Record<string, unknown> | undefined {
   if (typeof node !== "object" || node === null || !("props" in node)) return undefined;
   const props = node.props;
@@ -155,10 +249,11 @@ function componentSource(value: unknown): string {
 
 /** Steam renders the menu in a browser view and an embedded variant; Decky patches both. */
 function quickAccessRenderers(): object[] {
-  const isRenderer = (value: unknown) => /QuickAccessMenu(BrowserView|Embedded)/.test(componentSource(value));
-  const module: unknown = findModuleByExport(isRenderer);
-  if (typeof module !== "object" || module === null) return [];
-  return Object.values(module).filter((value): value is object => isRenderer(value));
+  const found = ["QuickAccessMenuBrowserView", "QuickAccessMenuEmbedded"]
+    .map((name) => findInSteam((value) => componentSource(value).includes(name)))
+    .filter((renderer): renderer is object => typeof renderer === "object" && renderer !== null);
+  // One component may name both variants; it is patched once.
+  return [...new Set(found)];
 }
 
 interface Fiber {
@@ -262,27 +357,20 @@ interface Placement {
  * extended; ORIGAMI then lives only inside the Decky tab.
  */
 export function createOwnTab(tab: TabContent): OwnTab | null {
-  const hook = window.DeckyPluginLoader?.tabsHook;
   const renderers = quickAccessRenderers();
-  if (!isTabsHook(hook) || renderers.length === 0) {
+  if (renderers.length === 0) {
     console.warn("ORIGAMI: the quick access menu cannot be extended; ORIGAMI stays inside the Decky tab");
     return null;
   }
+  const hook = window.DeckyPluginLoader?.tabsHook;
+  const source = isTabsHook(hook) ? throughDecky(hook, tab) : ownEntry(tab);
 
   const placement = createStore<Placement>({ enabled: false, position: null });
   // Lists Steam has given the menu that still hold ORIGAMI's entry; dispose takes it out of them.
   const columns = new Set<SteamTab[]>();
-  const registered = () => hook.tabs.some((entry) => entry.id === ORIGAMI_TAB);
 
   const arrange = (tabs: SteamTab[], visible: boolean) => {
-    // Decky adds tabs to Steam's list only while the menu renders, so a change made since then
-    // is handed to it, or to the plugin that replaced its render, here.
-    if (registered() !== tabs.some(isOwnTab)) hook.render(tabs, visible);
-    const arranger = arrangerOf(hook);
-    if (arranger === null) {
-      repairDeckyTabs(tabs, new Set(hook.tabs.map((entry) => entry.id)));
-      placeTab(tabs, ORIGAMI_TAB, placement.get().position);
-    }
+    const arranger = source.settle(tabs, visible, placement.get().position);
     for (const known of columns) if (!known.some(isOwnTab)) columns.delete(known);
     if (tabs.some(isOwnTab)) columns.add(tabs);
     publishColumn(tabs, arranger);
@@ -299,7 +387,7 @@ export function createOwnTab(tab: TabContent): OwnTab | null {
     return createElement(column, props);
   }
 
-  // Runs after Decky's patch, which has already filled Steam's list for this render.
+  // Runs after Decky's patch, which on Decky Loader 3 has already filled Steam's list for this render.
   const findMenu = (tree: unknown): unknown =>
     findInReactTree(tree, (node: unknown) => propsOf(node)?.onFocusNavDeactivated !== undefined);
   const wrapColumn = createReactTreePatcher(
@@ -324,29 +412,20 @@ export function createOwnTab(tab: TabContent): OwnTab | null {
 
   return {
     apply(enabled, position) {
-      if (enabled && !registered()) hook.add({ id: ORIGAMI_TAB, ...tab });
-      else if (!enabled && registered()) hook.removeById(ORIGAMI_TAB);
+      source.want(enabled);
       const current = placement.get();
       if (current.enabled !== enabled || current.position !== position) placement.set({ enabled, position });
       // A menu on screen that the column wrapper has not reached yet is arranged from here: otherwise
-      // Decky, finding more of its tabs in Steam's list than it has registered, appends them all again
-      // on each of its renders until the menu is closed.
+      // Decky Loader 3, finding more of its tabs in Steam's list than it has registered, appends them
+      // all again on each of its renders until the menu is closed.
       const mounted = mountedList(renderers);
       if (mounted !== null) arrange(mounted.tabs, mounted.visible);
     },
-    shown: registered,
+    shown: source.wanted,
     dispose() {
       for (const patch of patches) patch.unpatch();
       refreshMountedMenu(renderers);
-      if (!registered()) return;
-      hook.removeById(ORIGAMI_TAB);
-      // Decky's own render never takes a tab out of a list it has filled; a plugin that replaced
-      // the render takes ORIGAMI's entry out itself on the next render.
-      if (!deckyRendersTabs(hook)) return;
-      for (const tabs of columns) {
-        const index = tabs.findIndex(isOwnTab);
-        if (index >= 0) tabs.splice(index, 1);
-      }
+      source.release(columns);
     },
   };
 }
