@@ -77,7 +77,7 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 | After sleep, the CPU boost does not raise the frequency | Lets the boost lift the cores again |
 | Handle vibration strength cannot be set and resets after sleep | Strength from 0 to 100%, set again after sleep |
 | The trigger motors are silent | Trigger vibration from the games' rumble |
-| The gyro's horizontal axis is inverted | Corrected axes for InputPlumber |
+| The gyro's horizontal axis is inverted (InputPlumber 0.84 and older) | Corrected axes for InputPlumber |
 | The factory fan curve stops at 78% even at 94 °C | Your own curve, with the safe minimum above |
 | The system lights the sticks only in blue, and they go dark after sleep | Any colour and effect, back after sleep and reboot |
 | In games, Steam misses up to half of the Library button presses | QAM assist opens the menu on every press |
@@ -93,8 +93,8 @@ Fixes you have not decided on yet are red in ORIGAMI. Once you switch one on or 
 
 ## Tested on
 
-- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261207, kernel 7.3.6-ogc4.1, InputPlumber 0.84.0,
-  Decky Loader 3.3.1
+- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261217, kernel 7.3.9-ogc1.1, InputPlumber 0.86.1,
+  Decky Loader 4.0.0
 - **ROG Ally** (board RC71L): SteamOS 3.9.5, kernel 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
 On the ROG Ally, the system keeps both buttons, so there are no button settings there; saturation goes up to
@@ -120,8 +120,9 @@ starts and how many frames it costs.
 ## Install
 
 You need [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-installation) 3.3.0 or newer: older
-versions run plugins on Python 3.11, and ORIGAMI does not start there; it says so in its menu. In Game Mode, open
-Decky's settings and switch on **Developer mode**. Then, on the **Developer** page:
+versions run plugins on Python 3.11, and ORIGAMI does not start there; it says so in its menu. The Steam client of
+December 2026 works only with Decky Loader 4.0.0 or newer. In Game Mode, open Decky's settings and switch on
+**Developer mode**. Then, on the **Developer** page:
 
 - **By link:** in **Install Plugin from URL**, enter
   `github.com/lexdrev/origami/releases/latest/download/ORIGAMI.zip` and choose **Install**.
