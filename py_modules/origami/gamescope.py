@@ -6,10 +6,14 @@
 gamescope reads its settings from the root window's, and Steam writes them for its own
 features; the other windows tell gamescope with theirs how to show them. ORIGAMI reads and
 writes them with xprop as the user who owns the display: root may not be let in.
+
+Games run on a display of their own, and gamescope keeps a pointer for each: the last part is
+about a game's.
 """
 
 import asyncio
 import os
+import re
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from pathlib import Path
@@ -17,6 +21,12 @@ from pathlib import Path
 from origami.proc import CommandError, follow, run, run_blocking
 
 DISPLAY = ":0"
+POINTER_DISPLAY = "GAMESCOPE_MOUSE_FOCUS_DISPLAY"
+"""Names the display whose window has the pointer."""
+FIRST_CARDINAL = re.compile(r"= (\d+)")
+DISPLAY_NAME = re.compile(r":\d+")
+CENTER_POINTER = Path(__file__).with_name("center_pointer.py")
+"""A program for the system's Python, which can talk to a display as its owner; Decky's cannot."""
 PROC = Path("proc")
 COMPOSITOR_NAMES = frozenset({"gamescope", "gamescope-wl"})
 """gamescope's main thread is named gamescope-wl on Bazzite 45 and SteamOS 3.9 (2026-11-05); the
@@ -145,3 +155,31 @@ async def spy_window(root: Path, window: int, *atoms: str) -> AsyncGenerator[str
     async with aclosing(follow(*command, user=user)) as lines:
         async for line in lines:
             yield line
+
+
+def pointer_display_blocking(root: Path) -> str | None:
+    """The display whose window has the pointer, as ":1"; None when gamescope names none.
+
+    gamescope stores the name's characters as CARDINALs, four to a number, and xprop prints the
+    numbers. A name as short as a display's is all in the first one and ends at a zero byte;
+    the numbers after it are not the name.
+    Raise CommandError or TimeoutError when gamescope's display cannot be reached.
+    """
+    command, user = _xprop_command(root, POINTER_DISPLAY)
+    found = FIRST_CARDINAL.search(run_blocking(*command, timeout=TIMEOUT_SECONDS, user=user))
+    if found is None:
+        return None
+    characters = int(found[1]).to_bytes(4, "little").partition(b"\0")[0]
+    name = characters.decode("ascii", errors="replace")
+    return name if DISPLAY_NAME.fullmatch(name) else None
+
+
+def center_pointer_blocking(root: Path, display: str) -> None:
+    """Put the hidden pointer of a display in the middle of the window it is over.
+
+    gamescope magnifies around the pointer; how the pointer gets there is in center_pointer.py.
+    Raise CommandError or TimeoutError when the system's Python or the display cannot be reached.
+    """
+    command, user = _as_owner(root, "python3", "-I", "-", display)
+    program = CENTER_POINTER.read_text(encoding="utf-8")
+    run_blocking(*command, timeout=TIMEOUT_SECONDS, user=user, feed=program)

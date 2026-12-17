@@ -8,17 +8,27 @@ gamescope's root window to 1.5x and back to 1x on release (measured on the conso
 gamescope magnifies around the mouse pointer, which Steam moves with the right stick meanwhile; a
 game gets that motion too and turns its camera (watched 2026-10-28). ORIGAMI sets the property
 itself, so one press switches the magnifier on and the next off, and while it is on, the built-in
-controller's InputPlumber profile has the right stick move the mouse. Without that, the magnifier
-stays where gamescope parks the hidden pointer: in a corner.
+controller's InputPlumber profile has the right stick move the mouse.
+
+The magnifier starts in the middle of the game: ORIGAMI puts the pointer there first. Left
+alone, a game's hidden pointer stays where the stick last pushed it, a corner as often as not:
+gamescope puts it in the middle only where Steam's windows share a display with others, and
+games have a display of their own (gamescope 3.17.0; watched on the console 2026-12-17).
 
 The calls block: the plugin runs them in a thread, and switches the magnifier off as it unloads,
 when nothing can be awaited.
 """
 
+import logging
 import threading
 from pathlib import Path
 
-from origami.gamescope import write_cardinal_blocking
+from origami.gamescope import (
+    DISPLAY,
+    center_pointer_blocking,
+    pointer_display_blocking,
+    write_cardinal_blocking,
+)
 from origami.inputplumber import (
     Profile,
     builtin_device,
@@ -27,6 +37,9 @@ from origami.inputplumber import (
     load_profile_text,
     profile_path,
 )
+from origami.proc import CommandError
+
+log = logging.getLogger(__name__)
 
 ATOM = "STEAM_SCREEN_MAGNIFICATION"
 UNMAGNIFIED = 65535
@@ -74,13 +87,15 @@ class Magnifier:
         """Switch the magnifier on or off; return whether it is on now.
 
         Raise CommandError or TimeoutError when gamescope or InputPlumber cannot be reached, and
-        ValueError for a profile the stick cannot be added to. The screen is magnified first:
-        without gamescope nothing changes, and a press switches off whatever was switched on.
+        ValueError for a profile the stick cannot be added to. The pointer goes to the middle
+        and the screen is magnified before the stick is given to the mouse: without gamescope
+        nothing changes, and a press switches off whatever was switched on.
         """
         with self._lock:
             if self._on:
                 self._switch_off()
                 return False
+            self._aim()
             write_cardinal_blocking(self._root, ATOM, MAGNIFIED)
             self._on = True
             before = current_profile(builtin_device(self._root))
@@ -93,6 +108,20 @@ class Magnifier:
         with self._lock:
             if self._on:
                 self._switch_off()
+
+    def _aim(self) -> None:
+        """Put a game's pointer in the middle of its window, where the magnifier then starts."""
+        display = pointer_display_blocking(self._root)
+        if display is None or display == DISPLAY:
+            # Steam's own interface has the pointer, and a pointer moved there would point at
+            # what is under it.
+            return
+        try:
+            center_pointer_blocking(self._root, display)
+        except (CommandError, TimeoutError) as error:
+            # A system without Python or its X libraries: the magnifier works all the same,
+            # from wherever the pointer is.
+            log.warning("Pointer not put in the middle for the magnifier: %s", error)
 
     def _switch_off(self) -> None:
         before, self._before, self._on = self._before, None, False

@@ -160,18 +160,32 @@ class FakeHidBpf:
 
 
 class FakeDisplay:
-    """gamescope's root window as xprop sees it: CARDINAL properties by name, and every call."""
+    """gamescope's root window as xprop sees it: CARDINAL properties by name, and every call.
+
+    A program fed to an interpreter is kept as text, and runs without a word.
+    """
 
     def __init__(self) -> None:
         self.properties: dict[str, int] = {}
         self.calls: list[tuple[tuple[str, ...], tuple[int, int] | None]] = []
+        self.programs: list[str] = []
 
     async def run(self, *args: str, user: tuple[int, int] | None = None) -> str:
         return self._answer(args, user)
 
-    def run_blocking(self, *args: str, timeout: float, user: tuple[int, int] | None = None) -> str:
+    def run_blocking(
+        self,
+        *args: str,
+        timeout: float,
+        user: tuple[int, int] | None = None,
+        feed: str | None = None,
+    ) -> str:
         assert timeout > 0
-        return self._answer(args, user)
+        if feed is None:
+            return self._answer(args, user)
+        self.calls.append((args, user))
+        self.programs.append(feed)
+        return ""
 
     def _answer(self, args: tuple[str, ...], user: tuple[int, int] | None) -> str:
         self.calls.append((args, user))
