@@ -28,6 +28,23 @@ const decky = vi.hoisted(() => ({
   rendererAmong: { exports: true, variables: false },
   /** The fibers of a menu Steam rendered before ORIGAMI started, or null when there is none. */
   root: null as object | null,
+  /** Steam's menu store: the side menu that is open, the quick access tab, and the tabs opened by code. */
+  menus: {
+    side: 0,
+    tab: 999,
+    opened: [] as number[],
+    GetOpenSideMenu(): number {
+      return this.side;
+    },
+    GetQuickAccessTab(): number {
+      return this.tab;
+    },
+    OpenQuickAccessMenu(tab: number) {
+      this.opened.push(tab);
+      this.tab = tab;
+      this.side = 2;
+    },
+  },
 }));
 const browserView = decky.renderer;
 
@@ -51,6 +68,7 @@ vi.mock("@decky/ui", () => {
     findVar: (test: (value: unknown) => boolean) =>
       decky.rendererAmong.variables && test(decky.renderer) ? decky.renderer : undefined,
     getReactRoot: () => decky.root,
+    Router: { WindowStore: { GamepadUIMainWindowInstance: { MenuStore: decky.menus } } },
   };
 });
 
@@ -68,8 +86,10 @@ vi.mock("react", async (importOriginal) => ({
   },
 }));
 
+const QUICK_SETTINGS = 4;
 const SOUNDTRACKS = 7;
 const DECKY_TAB = 999;
+const QUICK_ACCESS_MENU = 2;
 // Steam's column on the console (2026-10-26): Notifications, Friends, Quick settings,
 // Performance, Soundtracks, Help, then Decky's tab.
 const steamColumn = (): Entry[] => [
@@ -146,6 +166,13 @@ function menuOnScreen(tabs: Entry[], visible = true) {
   vi.stubGlobal("document", { getElementById: () => ({}) });
 }
 
+/** That menu, open on a tab, as the owner has it while Decky installs ORIGAMI. */
+function openMenuOnScreen(tabs: Entry[], tab: number) {
+  menuOnScreen(tabs);
+  decky.menus.side = QUICK_ACCESS_MENU;
+  decky.menus.tab = tab;
+}
+
 /** One render of the menu: Decky's patch fills the list, then ORIGAMI's runs and the column renders. */
 function renderMenu(tabs: Entry[], hook: DeckyTabsHook, visible = true): ColumnElement {
   hook.render(tabs);
@@ -167,8 +194,10 @@ afterEach(() => {
   decky.renderer = browserView;
   decky.rendererAmong = { exports: true, variables: false };
   decky.root = null;
+  Object.assign(decky.menus, { side: 0, tab: DECKY_TAB, opened: [] });
   quickAccessColumn.set({ tabs: [], arranger: null });
   quickAccessOpen.set(false);
+  vi.useRealTimers();
 });
 
 describe("placeTab", () => {
@@ -309,6 +338,17 @@ describe("ORIGAMI's own tab with Decky's own render", () => {
     for (let render = 0; render < 3; render++) hook.render(tabs);
 
     expect(keys(tabs)).toEqual([0, 3, 4, 5, ORIGAMI_TAB, 7, 6, DECKY_TAB]);
+  });
+
+  it("has an open menu draw the tab at once, passing through it and coming back", () => {
+    const tabs = steamColumn();
+    openMenuOnScreen(tabs, DECKY_TAB);
+    const { hook, ownTab } = setUp();
+
+    ownTab?.apply(true, SOUNDTRACKS);
+    renderMenu(tabs, hook);
+
+    expect(decky.menus.opened).toEqual([ORIGAMI_TAB, DECKY_TAB]);
   });
 
   it("tells the settings screen what the column looks like", async () => {
@@ -472,7 +512,7 @@ describe("ORIGAMI's own tab on Decky Loader 4", () => {
     expect(ownTab?.shown()).toBe(true);
   });
 
-  it("shows in a menu already on screen without waiting for it to render", () => {
+  it("is in the list of a menu already on screen before that menu renders", () => {
     const tabs = steamColumn();
     menuOnScreen(tabs);
     const { ownTab } = setUpFour();
@@ -480,6 +520,113 @@ describe("ORIGAMI's own tab on Decky Loader 4", () => {
     ownTab?.apply(true, FIRST_TAB);
 
     expect(keys(tabs)).toEqual([ORIGAMI_TAB, ...keys(steamColumn())]);
+    expect(decky.menus.opened).toEqual([]);
+  });
+
+  describe("in a menu that is open when ORIGAMI starts", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it("is drawn at once: ORIGAMI passes through its tab, the menu renders, and the open tab is back", () => {
+      const tabs = steamColumn();
+      openMenuOnScreen(tabs, DECKY_TAB);
+      const { hook, ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      expect(decky.menus.tab).toBe(ORIGAMI_TAB);
+      renderMenuFour(tabs, hook);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB, DECKY_TAB]);
+    });
+
+    it("passes through Decky's tab when the open one is its own, left by a copy of ORIGAMI that is gone", () => {
+      const tabs = [...steamColumn(), { key: ORIGAMI_TAB }];
+      openMenuOnScreen(tabs, ORIGAMI_TAB);
+      const { hook, ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      renderMenuFour(tabs, hook);
+
+      expect(decky.menus.opened).toEqual([DECKY_TAB, ORIGAMI_TAB]);
+    });
+
+    it("comes back even when the menu does not render", () => {
+      openMenuOnScreen(steamColumn(), DECKY_TAB);
+      const { ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      vi.advanceTimersByTime(1000);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB, DECKY_TAB]);
+    });
+
+    it("comes back before the plugin unloads", () => {
+      openMenuOnScreen(steamColumn(), DECKY_TAB);
+      const { ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      ownTab?.dispose();
+      vi.advanceTimersByTime(1000);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB, DECKY_TAB]);
+    });
+
+    it("stays on the tab the owner moved to meanwhile", () => {
+      const tabs = steamColumn();
+      openMenuOnScreen(tabs, DECKY_TAB);
+      const { hook, ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      decky.menus.tab = QUICK_SETTINGS;
+      renderMenuFour(tabs, hook);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB]);
+    });
+
+    it("does not open a menu the owner closed meanwhile", () => {
+      const tabs = steamColumn();
+      openMenuOnScreen(tabs, DECKY_TAB);
+      const { hook, ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      decky.menus.side = 0;
+      renderMenuFour(tabs, hook, false);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB]);
+    });
+
+    it("passes through once, whatever the settings do later", () => {
+      openMenuOnScreen(steamColumn(), DECKY_TAB);
+      const { ownTab } = setUpFour();
+
+      ownTab?.apply(true, SOUNDTRACKS);
+      vi.advanceTimersByTime(1000);
+      ownTab?.apply(true, FIRST_TAB);
+
+      expect(decky.menus.opened).toEqual([ORIGAMI_TAB, DECKY_TAB]);
+    });
+
+    it("leaves alone a menu that has drawn the tab already", () => {
+      const { hook, ownTab } = setUpFour();
+      const tabs = steamColumn();
+      ownTab?.apply(true, SOUNDTRACKS);
+      renderMenuFour(tabs, hook);
+
+      openMenuOnScreen(tabs, DECKY_TAB);
+      ownTab?.apply(true, FIRST_TAB);
+
+      expect(decky.menus.opened).toEqual([]);
+    });
+
+    it("leaves the menu alone while the tab is switched off", () => {
+      openMenuOnScreen(steamColumn(), DECKY_TAB);
+      const { ownTab } = setUpFour();
+
+      ownTab?.apply(false, SOUNDTRACKS);
+
+      expect(decky.menus.opened).toEqual([]);
+    });
   });
 
   it("is hidden and comes back as the same entry, so its panel stays the mounted one", () => {

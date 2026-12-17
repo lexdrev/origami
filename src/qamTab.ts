@@ -5,7 +5,7 @@ import { afterPatch, createReactTreePatcher, findInReactTree, getReactRoot, type
 import { Component, createElement, useEffect, type ElementType, type ReactNode } from "react";
 
 import { runningPlugins } from "./deckyPlugins";
-import { ORIGAMI_TAB } from "./quickAccess";
+import { mainWindow, ORIGAMI_TAB, QuickAccessTab, SideMenu, steamTab } from "./quickAccess";
 import { findInSteam } from "./steamModules";
 import { createStore, useStore } from "./store";
 import { FIRST_TAB, quickAccessColumn, type Arranger, type TabPosition } from "./tabPosition";
@@ -333,6 +333,33 @@ function publishColumn(tabs: SteamTab[], arranger: Arranger | null): void {
   }
 }
 
+/** How long ORIGAMI stays on the tab it passes through when the column does not render there. */
+const PASSING_MS = 1000;
+
+/**
+ * Steam renders the menu as it opens, closes or changes its tab, and nothing outside can make it
+ * render: a tab added to a menu that is open stays undrawn until the owner moves (2026-12-18,
+ * ORIGAMI installed over a version without a tab). So ORIGAMI shows another tab of that menu for a
+ * moment. Returns the way back, or null where no menu is open or it has no tab to pass through.
+ */
+function passThroughAnotherTab(tabs: readonly SteamTab[]): (() => void) | null {
+  const menus = mainWindow().MenuStore;
+  const open = () => {
+    const sideMenu: number = menus.GetOpenSideMenu();
+    return sideMenu === SideMenu.QuickAccess;
+  };
+  if (!open()) return null;
+  const from: number = menus.GetQuickAccessTab();
+  const through = from === ORIGAMI_TAB ? QuickAccessTab.Decky : ORIGAMI_TAB;
+  if (!tabs.some((tab) => tab.key === through)) return null;
+  menus.OpenQuickAccessMenu(steamTab(through));
+  return () => {
+    // The owner may have closed the menu or moved to another tab meanwhile.
+    const tab: number = menus.GetQuickAccessTab();
+    if (open() && tab === through) menus.OpenQuickAccessMenu(steamTab(from));
+  };
+}
+
 /** Prop under which the wrapped column keeps Steam's component and the menu's visibility. */
 const OWN_COLUMN = "origamiColumn";
 
@@ -369,6 +396,28 @@ export function createOwnTab(tab: TabContent): OwnTab | null {
   // Lists Steam has given the menu that still hold ORIGAMI's entry; dispose takes it out of them.
   const columns = new Set<SteamTab[]>();
 
+  // Whether the menu has rendered its column through ORIGAMI's wrapper yet.
+  let drawn = false;
+  let passed = false;
+  // The way back to the tab that was open, while ORIGAMI is passing through another one.
+  let back: (() => void) | null = null;
+  const comeBack = () => {
+    const way = back;
+    back = null;
+    way?.();
+  };
+  const drawInOpenMenu = (tabs: SteamTab[]) => {
+    if (drawn || passed) return;
+    const way = passThroughAnotherTab(tabs);
+    if (way === null) return;
+    passed = true;
+    const givingUp = setTimeout(comeBack, PASSING_MS);
+    back = () => {
+      clearTimeout(givingUp);
+      way();
+    };
+  };
+
   const arrange = (tabs: SteamTab[], visible: boolean) => {
     const arranger = source.settle(tabs, visible, placement.get().position);
     for (const known of columns) if (!known.some(isOwnTab)) columns.delete(known);
@@ -383,6 +432,10 @@ export function createOwnTab(tab: TabContent): OwnTab | null {
     useEffect(() => {
       quickAccessOpen.set(visible);
     }, [visible]);
+    useEffect(() => {
+      drawn = true;
+      comeBack();
+    }, []);
     arrange(props.tabs, visible);
     return createElement(column, props);
   }
@@ -419,10 +472,13 @@ export function createOwnTab(tab: TabContent): OwnTab | null {
       // Decky Loader 3, finding more of its tabs in Steam's list than it has registered, appends them
       // all again on each of its renders until the menu is closed.
       const mounted = mountedList(renderers);
-      if (mounted !== null) arrange(mounted.tabs, mounted.visible);
+      if (mounted === null) return;
+      arrange(mounted.tabs, mounted.visible);
+      if (enabled) drawInOpenMenu(mounted.tabs);
     },
     shown: source.wanted,
     dispose() {
+      comeBack();
       for (const patch of patches) patch.unpatch();
       refreshMountedMenu(renderers);
       source.release(columns);
