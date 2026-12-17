@@ -34,6 +34,13 @@ source_devices:
           z: [0, 1, 0]
 """
 
+# The mirrored rows and what InputPlumber 0.86.1 ships in their place (Bazzite 45.20261217), as
+# str.replace takes them.
+MIRRORED_TO_0_86 = (
+    "          y: [0, 0, 1]\n          z: [0, 1, 0]\n",
+    "          y: [0, -1, 0]\n          z: [0, 0, -1]\n",
+)
+
 
 @pytest.fixture
 def stock(fake_root: FakeRoot) -> FakeRoot:
@@ -84,6 +91,13 @@ def test_another_programs_file_is_never_touched(stock: FakeRoot) -> None:
     assert remove_fix(stock.path) is False
     assert foreign.exists()
 
+    # It sets the axes over InputPlumber's new matrix just the same.
+    (stock.path / STOCK).write_text(STOCK_TEXT.replace(*MIRRORED_TO_0_86), encoding="utf-8")
+
+    assert read_gyro_state(stock.path, "RC73XA") is GyroState.FOREIGN
+    assert remove_fix(stock.path) is False
+    assert foreign.exists()
+
 
 def test_removing_the_fix_gives_back_the_stock_axes(stock: FakeRoot) -> None:
     write_fix(stock.path)
@@ -94,15 +108,34 @@ def test_removing_the_fix_gives_back_the_stock_axes(stock: FakeRoot) -> None:
     assert remove_fix(stock.path) is False
 
 
-def test_a_stock_file_with_the_right_axes_needs_no_fix(stock: FakeRoot) -> None:
-    (stock.path / STOCK).write_text(STOCK_TEXT.replace("[0, 1, 0]", "[0, -1, 0]"), encoding="utf-8")
+@pytest.mark.parametrize(
+    "rows",
+    [
+        ("z: [0, 1, 0]", "z: [0, -1, 0]"),
+        MIRRORED_TO_0_86,
+        ("z: [0, 1, 0]", "z: [1, 0, 0]"),
+        # The old z row under another y row is another matrix: turning it is not known to be right.
+        ("y: [0, 0, 1]", "y: [0, -1, 0]"),
+    ],
+)
+def test_a_stock_file_without_the_mirrored_matrix_needs_no_fix(
+    stock: FakeRoot, rows: tuple[str, str]
+) -> None:
+    (stock.path / STOCK).write_text(STOCK_TEXT.replace(*rows), encoding="utf-8")
 
     assert read_gyro_state(stock.path, "RC73XA") is GyroState.FIXED_IN_SYSTEM
 
 
-def test_a_stock_file_origami_does_not_know_is_left_alone(stock: FakeRoot) -> None:
-    (stock.path / STOCK).write_text(
-        STOCK_TEXT.replace("z: [0, 1, 0]", "z: [1, 0, 0]"), encoding="utf-8"
-    )
+def test_a_fix_made_before_inputplumber_changed_its_axes_is_stale(stock: FakeRoot) -> None:
+    write_fix(stock.path)
+    (stock.path / STOCK).write_text(STOCK_TEXT.replace(*MIRRORED_TO_0_86), encoding="utf-8")
+
+    assert read_gyro_state(stock.path, "RC73XA") is GyroState.FIXED_IN_SYSTEM
+    assert remove_fix(stock.path) is True
+    assert read_gyro_state(stock.path, "RC73XA") is GyroState.FIXED_IN_SYSTEM
+
+
+def test_a_stock_file_with_two_mirrored_matrices_is_left_alone(stock: FakeRoot) -> None:
+    (stock.path / STOCK).write_text(STOCK_TEXT + MIRRORED_TO_0_86[0], encoding="utf-8")
 
     assert read_gyro_state(stock.path, "RC73XA") is GyroState.UNAVAILABLE

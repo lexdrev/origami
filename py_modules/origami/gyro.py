@@ -9,6 +9,12 @@ turns right, unless "Invert X" is ticked in every layout. The right row is z [0,
 Ally X has in the same InputPlumber (checked in a game 2026-10-25). InputPlumber takes a device
 file in /etc over the one of the same name in /usr/share, and reads it when it starts, so ORIGAMI
 writes the stock file with that row there and restarts InputPlumber.
+
+InputPlumber 0.85 ships another matrix for these consoles, and 0.86 hands the axes on to Steam in
+another order. A file ORIGAMI made for 0.84 hides the new matrix, and its rows read in the new order
+swap yaw and roll, so ORIGAMI takes its file away once the stock file has another matrix. The
+mirrored matrix is told by its y and z rows together: in the new order a z row alone says nothing
+about the yaw.
 """
 
 import asyncio
@@ -25,15 +31,15 @@ OVERRIDE = Path("etc/inputplumber/devices.d/50-rog_xbox_ally.yaml")
 BOARDS = frozenset({"RC73XA", "RC73YA"})
 """The ROG Xbox Ally X and the ROG Xbox Ally, which share that file. The X20 has its own."""
 MARK = "# Written by ORIGAMI: the gyroscope's yaw turned the right way (B08). Stock sha256: "
-WRONG_Z = re.compile(r"^(\s*)z: \[0, 1, 0\]$", re.MULTILINE)
-RIGHT_Z = re.compile(r"^\s*z: \[0, -1, 0\]$", re.MULTILINE)
+MIRRORED = re.compile(r"^(\s*y: \[0, 0, 1\]\n\s*)z: \[0, 1, 0\]$", re.MULTILINE)
 RESTART_TIMEOUT_SECONDS = 20
 
 
 class GyroState(StrEnum):
     UNAVAILABLE = "unavailable"
-    """Another device, no InputPlumber, or a stock file ORIGAMI does not know."""
+    """Another device, no InputPlumber, or a stock file with the mirrored matrix more than once."""
     FIXED_IN_SYSTEM = "fixed_in_system"
+    """The stock file has another matrix than the mirrored one, as from InputPlumber 0.85."""
     FOREIGN = "foreign"
     """Another program's file in /etc sets the axes; ORIGAMI leaves it alone."""
     WRONG = "wrong"
@@ -56,7 +62,7 @@ def _read(path: Path) -> str | None:
 
 def fixed_text(stock: str) -> str:
     """The stock file with the yaw row turned, marked as ORIGAMI's with the stock file's digest."""
-    return f"{MARK}{_digest(stock)}\n" + WRONG_Z.sub(r"\1z: [0, -1, 0]", stock, count=1)
+    return f"{MARK}{_digest(stock)}\n" + MIRRORED.sub(r"\1z: [0, -1, 0]", stock, count=1)
 
 
 def read_gyro_state(root: Path, board: str | None) -> GyroState:
@@ -66,10 +72,11 @@ def read_gyro_state(root: Path, board: str | None) -> GyroState:
     override = _read(root / OVERRIDE)
     if override is not None and not override.startswith(MARK):
         return GyroState.FOREIGN
-    if RIGHT_Z.search(stock):
-        # A file of ORIGAMI's from before is only a stale copy then.
+    mirrored = len(MIRRORED.findall(stock))
+    if mirrored == 0:
+        # A file of ORIGAMI's from before is a stale copy then; set_gyro takes it away.
         return GyroState.FIXED_IN_SYSTEM
-    if len(WRONG_Z.findall(stock)) != 1:
+    if mirrored > 1:
         return GyroState.UNAVAILABLE
     if override is None:
         return GyroState.WRONG

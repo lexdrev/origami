@@ -1796,7 +1796,10 @@ def inputplumber(ally_x: FakeRoot, monkeypatch: pytest.MonkeyPatch) -> list[str]
     """InputPlumber's stock device file on the console; restarts of InputPlumber are counted."""
     stock = ally_x.path / gyro_module.STOCK
     stock.parent.mkdir(parents=True)
-    stock.write_text("source_devices:\n  - group: imu\n          z: [0, 1, 0]\n", encoding="utf-8")
+    stock.write_text(
+        "source_devices:\n  - group: imu\n          y: [0, 0, 1]\n          z: [0, 1, 0]\n",
+        encoding="utf-8",
+    )
     (ally_x.path / gyro_module.OVERRIDE).parent.mkdir(parents=True)
     restarts: list[str] = []
 
@@ -1867,6 +1870,71 @@ def test_the_gyroscope_fix_follows_inputplumber_updates_at_start(
 
         assert await app.gyro() is GyroState.FIXED
         assert inputplumber == ["inputplumber"] * 2
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_a_gyroscope_fix_made_for_an_older_inputplumber_is_removed_at_start(
+    ally_x: FakeRoot, tmp_path: Path, inputplumber: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    override = ally_x.path / gyro_module.OVERRIDE
+
+    async def scenario() -> None:
+        first = make_app(ally_x, tmp_path)
+        await first.start()
+        await first.update_settings({"gyro_fix": True})
+        first.stop()
+        # InputPlumber 0.85 and later: another matrix, and the old rows would swap yaw and roll.
+        stock = ally_x.path / gyro_module.STOCK
+        stock.write_text(
+            "source_devices:\n  - group: imu\n          y: [0, -1, 0]\n          z: [0, 0, -1]\n",
+            encoding="utf-8",
+        )
+
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+
+        assert not override.exists()
+        assert await app.gyro() is GyroState.FIXED_IN_SYSTEM
+        assert await app.changes() == []
+        assert inputplumber == ["inputplumber"] * 2
+        assert (await app.settings()).gyro_fix is True
+        assert "Gyroscope fix removed" in caplog.text
+        app.stop()
+
+        # The setting stays on, and the next start has nothing left to do or to complain about.
+        caplog.clear()
+        again = make_app(ally_x, tmp_path)
+        await again.start()
+
+        assert inputplumber == ["inputplumber"] * 2
+        assert "Gyroscope" not in caplog.text
+        again.stop()
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(scenario())
+
+
+def test_switching_the_gyroscope_fix_on_where_inputplumber_needs_none_writes_nothing(
+    ally_x: FakeRoot, tmp_path: Path, inputplumber: list[str]
+) -> None:
+    stock = ally_x.path / gyro_module.STOCK
+    stock.write_text(
+        "source_devices:\n  - group: imu\n          y: [0, -1, 0]\n          z: [0, 0, -1]\n",
+        encoding="utf-8",
+    )
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+
+        settings = await app.update_settings({"gyro_fix": True})
+
+        assert settings.gyro_fix is True
+        assert not (ally_x.path / gyro_module.OVERRIDE).exists()
+        assert await app.changes() == []
+        assert inputplumber == []
         app.stop()
 
     asyncio.run(scenario())

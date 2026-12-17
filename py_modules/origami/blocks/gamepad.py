@@ -192,6 +192,12 @@ class GamepadBlock:
             case False, GyroState.FIXED | GyroState.OUTDATED:
                 await asyncio.to_thread(remove_fix, root)
                 await asyncio.to_thread(journal.forget, "gamepad", "gyro")
+            case _, GyroState.FIXED_IN_SYSTEM:
+                # A file made for an older InputPlumber would hide the axes this one ships.
+                if not await asyncio.to_thread(remove_fix, root):
+                    return
+                await asyncio.to_thread(journal.forget, "gamepad", "gyro")
+                log.info("Gyroscope fix removed: InputPlumber has axes of its own now")
             case True, GyroState.FIXED:
                 return
             case True, _:
