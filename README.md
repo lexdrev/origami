@@ -119,15 +119,15 @@ starts and how many frames it costs.
 
 ## Install
 
-You need [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-installation) 3.3.0 or newer: older
-versions run plugins on Python 3.11, and ORIGAMI does not start there; it says so in its menu. The Steam client of
-December 2026 works only with Decky Loader 4.0.0 or newer. In Game Mode, open Decky's settings and switch on
-**Developer mode**. Then, on the **Developer** page:
+You need [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-installation) 4.0.0 or newer: the Steam
+client of December 2026 works only with it. If your Steam client is older, Decky Loader 3.3.0 or newer will do; on
+versions before that ORIGAMI does not start, and it says so in its menu. In Game Mode, open Decky's settings and
+switch on **Developer mode**. Then, on the **Developer** page:
 
-- **By link:** in **Install Plugin from URL**, enter
-  `github.com/lexdrev/origami/releases/latest/download/ORIGAMI.zip` and choose **Install**.
 - **From a file:** download `ORIGAMI.zip` from the [latest release](https://github.com/lexdrev/origami/releases/latest),
   choose **Install Plugin from ZIP File → Browse** and pick it.
+- **By link:** in **Install Plugin from URL**, enter
+  `github.com/lexdrev/origami/releases/latest/download/ORIGAMI.zip` and choose **Install**.
 
 Decky warns that its team has not reviewed the plugin; confirm, and open ORIGAMI from the quick access menu.
 

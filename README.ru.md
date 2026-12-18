@@ -120,15 +120,15 @@ FSR 4.1.2 Lite есть на всех пяти моделях. Его облег
 
 ## Установка
 
-Нужен [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-installation) 3.3.0 или новее: старые
-версии запускают плагины на Python 3.11, и ORIGAMI там не запускается — он напишет об этом в своём меню. Клиент
-Steam с декабря 2026 работает только с Decky Loader 4.0.0 или новее. В игровом режиме откройте настройки Decky и
+Нужен [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-installation) 4.0.0 или новее: клиент Steam
+с декабря 2026 работает только с ним. Если клиент Steam у вас старее, подойдёт Decky Loader 3.3.0 или новее; на более
+старых версиях ORIGAMI не запускается — он напишет об этом в своём меню. В игровом режиме откройте настройки Decky и
 включите **Режим разработчика**. Затем на странице **Разработчик**:
 
-- **По ссылке:** в **Установить плагин из URL** введите
-  `github.com/lexdrev/origami/releases/latest/download/ORIGAMI.zip` и нажмите **Установить**.
 - **Из файла:** скачайте `ORIGAMI.zip` из [последнего выпуска](https://github.com/lexdrev/origami/releases/latest),
   выберите **Установить плагин из ZIP файла → Обзор** и укажите файл.
+- **По ссылке:** в **Установить плагин из URL** введите
+  `github.com/lexdrev/origami/releases/latest/download/ORIGAMI.zip` и нажмите **Установить**.
 
 Decky предупредит, что его команда этот плагин не проверяла, — подтвердите и откройте ORIGAMI в быстром меню.
 
