@@ -76,9 +76,11 @@ def with_stick_as_mouse(profile: str) -> str:
 
 
 class Magnifier:
-    def __init__(self, root: Path) -> None:
+    """`lock` is held through every switch; whatever else changes the profile shares it."""
+
+    def __init__(self, root: Path, lock: threading.Lock | None = None) -> None:
         self._root = root
-        self._lock = threading.Lock()
+        self._lock = lock or threading.Lock()
         self._on = False
         self._before: Profile | None = None
         """The profile from before the right stick became the mouse; None while it is not."""

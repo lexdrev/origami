@@ -76,8 +76,9 @@ class Settings:
     game_vibration: tuple[GameVibration, ...] = ()
     """Games with a vibration of their own, the handles' and the triggers', one profile each."""
     armoury_crate: ButtonAction | None = None
-    """What a short press of the upper left button does; nothing reaches Steam from it (B17).
-    None until the user sets it, and nothing then too."""
+    """What a short press of the upper left button does, instead of what the system has on it:
+    nothing with OpenGamepadUI (B17), Steam's keyboard otherwise. None until the user sets it,
+    and the press is the system's then too."""
     armoury_crate_hold: ButtonAction | None = None
     """What holding the upper left button does, besides the L5 Steam gets from it."""
     manage_tdp: bool | None = True

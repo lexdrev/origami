@@ -5,7 +5,7 @@ import asyncio
 import json
 import logging
 import os
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +13,7 @@ import pytest
 
 from origami import app as app_module
 from origami import gyro as gyro_module
+from origami import inputplumber as inputplumber_module
 from origami import power as power_module
 from origami import versions
 from origami.app import Emit, Environment, Origami
@@ -57,7 +58,17 @@ from origami.tdp import Limits
 from origami.triggers import TriggerLevel, TriggerRumble, Triggers, TriggerState
 from origami.vibration import Vibration
 
-from fakes import FakeHidBpf, FakeRoot, FakeSteam, FakeUser, own_layer
+from fakes import (
+    SILENT_PROFILE,
+    STOCK_PROFILE,
+    STOCK_PROFILE_PATH,
+    FakeHidBpf,
+    FakeInputPlumber,
+    FakeRoot,
+    FakeSteam,
+    FakeUser,
+    own_layer,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -65,7 +76,12 @@ def no_busctl(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_run(*_args: str) -> str:
         return '{"type":"s","data":"0.83.1"}'
 
+    def no_inputplumber(*_args: str, timeout: float) -> str:
+        assert timeout > 0
+        raise CommandError("busctl exited with 1: The name is not activatable")
+
     monkeypatch.setattr(versions, "run", fake_run)
+    monkeypatch.setattr(inputplumber_module, "run_blocking", no_inputplumber)
 
 
 async def no_events(_event: str, *_args: JsonValue) -> None:
@@ -1789,6 +1805,244 @@ def test_the_button_switches_the_magnifier(
         os.close(writer)
 
     asyncio.run(scenario())
+
+
+@pytest.fixture
+def stock_profile(ally_x: FakeRoot, monkeypatch: pytest.MonkeyPatch) -> FakeInputPlumber:
+    """InputPlumber with its own profile, which shows Steam's keyboard on the upper left button."""
+    ally_x.ally_controller()
+    plumber = FakeInputPlumber({STOCK_PROFILE_PATH: STOCK_PROFILE})
+    monkeypatch.setattr(inputplumber_module, "run_blocking", plumber.run_blocking)
+    monkeypatch.setattr(buttons_block, "KEYBOARD_RETRY_SECONDS", 0.01)
+    return plumber
+
+
+async def eventually(happened: Callable[[], bool]) -> None:
+    """Wait for what the settling thread does, five seconds at most."""
+    for _ in range(500):
+        if happened():
+            return
+        await asyncio.sleep(0.01)
+    pytest.fail("It never happened")
+
+
+async def profile_becomes(plumber: FakeInputPlumber, text: str) -> None:
+    await eventually(lambda: plumber.text == text)
+
+
+def test_steams_keyboard_is_off_the_button_while_its_short_press_has_an_action(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        # Holding the button is not what shows the keyboard.
+        await app.update_settings({"armoury_crate_hold": "origami"})
+        await asyncio.sleep(0.05)
+        assert stock_profile.calls == 0
+
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        # Another action, the keyboard itself too, leaves the profile as it is.
+        await app.update_settings({"armoury_crate": "keyboard"})
+        await asyncio.sleep(0.05)
+        assert stock_profile.loaded == [SILENT_PROFILE]
+
+        await app.update_settings({"armoury_crate": "none"})
+        await profile_becomes(stock_profile, STOCK_PROFILE)
+        assert stock_profile.loaded == [SILENT_PROFILE, STOCK_PROFILE_PATH]
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_unloading_gives_steams_keyboard_back_to_the_button(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        # Decky unloads synchronously: the keyboard is back before anything else runs.
+        app.stop()
+        assert (stock_profile.path, stock_profile.text) == (STOCK_PROFILE_PATH, STOCK_PROFILE)
+
+    asyncio.run(scenario())
+
+
+def test_steams_keyboard_is_taken_off_once_inputplumber_answers(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    settings = tmp_path / "settings" / "settings.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"vibration": null, "armoury_crate": "overlay"}\n', encoding="utf-8")
+    # At boot the plugin may start before InputPlumber has the controller.
+    stock_profile.down = True
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await eventually(lambda: stock_profile.calls >= 2)
+        assert stock_profile.loaded == []
+
+        stock_profile.down = False
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_settling_steams_keyboard_gives_up_after_a_while(
+    ally_x: FakeRoot,
+    tmp_path: Path,
+    stock_profile: FakeInputPlumber,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(buttons_block, "KEYBOARD_TRIES", 3)
+    stock_profile.down = True
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await eventually(lambda: "not settled" in caplog.text)
+        await asyncio.sleep(0.05)
+        app.stop()
+
+    asyncio.run(scenario())
+    assert stock_profile.calls == 3
+    assert caplog.text.count("not settled") == 1
+
+
+def test_a_press_mends_the_profile_inputplumber_loaded_as_it_restarted(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    async def scenario() -> None:
+        writer = os.open(ally_x.path / "dev" / "hidraw5", os.O_RDWR | os.O_NONBLOCK)
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        stock_profile.restart()
+        os.write(writer, bytes.fromhex("5aa600000000"))
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        assert stock_profile.loaded == [SILENT_PROFILE, SILENT_PROFILE]
+        app.stop()
+        os.close(writer)
+
+    asyncio.run(scenario())
+
+
+def test_holding_the_button_mends_the_profile_too(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    async def scenario() -> None:
+        writer = os.open(ally_x.path / "dev" / "hidraw2", os.O_RDWR | os.O_NONBLOCK)
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay", "armoury_crate_hold": "origami"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        stock_profile.restart()
+        os.write(writer, bytes.fromhex("0100007000000000"))
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        app.stop()
+        os.close(writer)
+
+    asyncio.run(scenario())
+
+
+def test_the_profile_is_mended_after_inputplumber_restarts_for_the_gyroscope(
+    ally_x: FakeRoot,
+    tmp_path: Path,
+    stock_profile: FakeInputPlumber,
+    inputplumber: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def restart() -> None:
+        inputplumber.append("inputplumber")
+        stock_profile.restart()
+
+    monkeypatch.setattr(gamepad_block, "restart_inputplumber", restart)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        await app.update_settings({"gyro_fix": True})
+        assert inputplumber == ["inputplumber"]
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        assert stock_profile.loaded == [SILENT_PROFILE, SILENT_PROFILE]
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_restoring_everything_gives_steams_keyboard_back(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        settings = await app.restore_all()
+
+        assert settings.armoury_crate is None
+        await profile_becomes(stock_profile, STOCK_PROFILE)
+        assert stock_profile.path == STOCK_PROFILE_PATH
+        app.stop()
+
+    asyncio.run(scenario())
+
+
+def test_unloading_goes_on_when_inputplumber_does_not_answer(
+    ally_x: FakeRoot,
+    tmp_path: Path,
+    stock_profile: FakeInputPlumber,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay"})
+        await profile_becomes(stock_profile, SILENT_PROFILE)
+
+        stock_profile.down = True
+        app.stop()
+
+    asyncio.run(scenario())
+    assert "keyboard not given back" in caplog.text
+    assert "ORIGAMI stopped" in caplog.text
+
+
+def test_the_rog_ally_xs_button_is_the_systems_with_its_keyboard(
+    ally_x: FakeRoot, tmp_path: Path, stock_profile: FakeInputPlumber
+) -> None:
+    ally_x.write("sys/class/dmi/id/board_name", "RC72LA")
+
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        await app.update_settings({"armoury_crate": "overlay", "qam_assist": True})
+        await asyncio.sleep(0.05)
+        app.stop()
+
+    asyncio.run(scenario())
+    assert stock_profile.calls == 0
 
 
 @pytest.fixture

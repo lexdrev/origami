@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import json
 import os
 import shutil
 import tarfile
@@ -196,6 +197,103 @@ class FakeDisplay:
         if atom not in self.properties:
             return f"{atom}:  not found.\n"
         return f"{atom}(CARDINAL) = {self.properties[atom]}\n"
+
+
+STOCK_PROFILE_PATH = "/usr/share/inputplumber/profiles/default.yaml"
+STEAM_X_MAPPING = """- name: Keyboard
+  source_event:
+    gamepad:
+      button: Keyboard
+  target_events:
+  - gamepad:
+      button: Guide
+  - gamepad:
+      button: North
+"""
+EMPTIED_MAPPING = """- name: Keyboard (ORIGAMI has the button)
+  source_event:
+    gamepad:
+      button: Keyboard
+  target_events: []
+"""
+# InputPlumber's own profile as GetProfileYaml gives it (0.86.1 on the console, 2026-12-19),
+# without its mappings for the other dials.
+STOCK_PROFILE = f"""version: 1
+kind: DeviceProfile
+name: Default
+mapping:
+- name: LeftTop
+  source_event:
+    gamepad:
+      button: LeftTop
+  target_events:
+  - gamepad:
+      button: LeftPaddle1
+{STEAM_X_MAPPING}- name: QuickAccess2
+  source_event:
+    gamepad:
+      button: QuickAccess2
+  target_events:
+  - gamepad:
+      button: Screenshot
+- name: Left Dial Clockwise
+  source_event:
+    gamepad:
+      dial:
+        name: LeftStickDial
+        direction: clockwise
+  target_events:
+  - keyboard: KeyVolumeUp
+"""
+# The same as InputPlumber gave it back with the mapping ORIGAMI empties (the console again).
+SILENT_PROFILE = STOCK_PROFILE.replace(STEAM_X_MAPPING, EMPTIED_MAPPING)
+
+
+class FakeInputPlumber:
+    """InputPlumber as busctl shows it: the built-in controller's device and the profile it holds.
+
+    `files` are the profiles it loads from their paths; it starts with the one at `path`. While
+    `down`, as when it restarts, every call fails.
+    """
+
+    DEVICE = "/org/shadowblip/InputPlumber/CompositeDevice0"
+
+    def __init__(self, files: dict[str, str], path: str = STOCK_PROFILE_PATH) -> None:
+        self.files = files
+        self.path = path
+        self.text = files[path]
+        self.loaded: list[str] = []
+        """What it was told to load, in order: a path, or a profile's text."""
+        self.calls = 0
+        self.down = False
+
+    def restart(self) -> None:
+        """It holds its own profile again, as whenever it starts."""
+        self.path, self.text = STOCK_PROFILE_PATH, self.files[STOCK_PROFILE_PATH]
+
+    def run_blocking(self, *args: str, timeout: float) -> str:
+        assert timeout > 0
+        self.calls += 1
+        if self.down:
+            raise CommandError("busctl exited with 1: The name is not activatable")
+        if "tree" in args:
+            return f"/org/shadowblip/InputPlumber\n{self.DEVICE}\n"
+        if "get-property" in args:
+            # Its sources are the nodes of FakeRoot.ally_controller().
+            sources = ["/dev/hidraw5", "/dev/hidraw6"]
+            values = {"SourceDevicePaths": sources, "ProfilePath": self.path}
+            return json.dumps({"data": values[args[-1]]})
+        match args[-3:]:
+            case (_, _, "GetProfileYaml"):
+                return json.dumps({"data": [self.text]})
+            case ("LoadProfileFromYaml", "s", text):
+                self.path, self.text = "", text
+            case ("LoadProfilePath", "s", path):
+                self.path, self.text = path, self.files[path]
+            case _:
+                raise AssertionError(f"Unexpected call to InputPlumber: {args}")
+        self.loaded.append(args[-1])
+        return ""
 
 
 def _unlink(targets: list[str]) -> None:

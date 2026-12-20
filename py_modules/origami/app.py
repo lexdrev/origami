@@ -241,8 +241,12 @@ class Origami:
             log.info("Settings changed: %s", describe_changes(self._settings, updated))
             gave_up_tdp = self._settings.manage_tdp is True and updated.manage_tdp is not True
             clock_fix_on = self._settings.clock_fix is not True and updated.clock_fix is True
+            gyro_changed = bool(self._settings.gyro_fix) != bool(updated.gyro_fix)
             self._settings = updated
             await self._follow_settings()
+            if gyro_changed:
+                # InputPlumber restarted for the axes and holds its own profile again.
+                self._buttons.settle_keyboard()
             if clock_fix_on:
                 # A clock that chrony slews right now is stepped without waiting for a sleep.
                 await self._sound.watch_clock(updated)
@@ -494,8 +498,10 @@ class Origami:
         Decky ends the process right after unloading, and while the unload waits, Decky 3.3.0's
         own socket listener spins on the closed socket and freezes the event loop, so a waiting
         unload never returns and Decky kills the plugin after 5 s. A vibration test still running
-        is stopped right away, the rumble program leaves the controller, and the magnifier goes
-        off with the right stick given back to the game.
+        is stopped right away, the rumble program leaves the controller, the magnifier goes
+        off with the right stick given back to the game, and the Armoury Crate button gets
+        the system's keyboard back. The buttons go last: they ask InputPlumber, and the
+        rest is stopped by then if it is slow to answer.
         """
         self._after_resume.cancel()
         self._saturation_again.cancel()
@@ -503,11 +509,11 @@ class Origami:
         self._power.stop()
         self._battery.stop()
         self._gamepad.stop()
-        self._buttons.stop()
         self._overlay.stop()
         self._sound.stop()
         self._sharpness.stop()
         self._fsr4.stop()
+        self._buttons.stop()
         log.info("ORIGAMI stopped")
 
     async def _follow_settings(self) -> None:

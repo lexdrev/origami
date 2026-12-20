@@ -40,7 +40,8 @@ class Button(Enum):
     QUICK_ACCESS = "quick_access"
     """Library, pressed shortly: Steam's quick access menu."""
     ARMOURY_CRATE = "armoury_crate"
-    """The upper left button, pressed shortly; nothing reaches Steam from it."""
+    """The upper left button, pressed shortly. Nothing reaches Steam from it with OpenGamepadUI;
+    InputPlumber's own profile shows Steam's keyboard (origami.stock_keyboard)."""
     ARMOURY_CRATE_HOLD = "armoury_crate_hold"
     """The upper left button, held down; Steam gets it as L5 as well."""
 
