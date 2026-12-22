@@ -202,6 +202,36 @@ export interface Messages {
     cpuCap: string;
     /** The strip's last cell: no cap, each core up to its own top. */
     cpuCapMax: string;
+    /** The card of the memory set apart for the graphics. */
+    memory: {
+      title: string;
+      subtitle: string;
+      auto: string;
+      /** The subtitle on Auto: why more is in use than was set apart. */
+      autoSubtitle: string;
+      /** Another size is picked: the one the console runs with, and what the change takes. */
+      changed(size: string): string;
+      waiting: string;
+      used: string;
+      /** Under it, the size set apart, which the use may pass. */
+      reserved(size: string): string;
+      /** In its place once the use passes that size: the two parts of the use, without units. */
+      borrowed(own: string, shared: string): string;
+      system: string;
+      /** Under it, the console's whole memory. */
+      systemOf(size: string): string;
+      /** Under it while another size is picked or waits: this is how it will be, and how it is. */
+      systemThen(size: string): string;
+      systemAuto: string;
+      tight: string;
+      cancel: string;
+      apply: string;
+      restart: string;
+      restartAgain: string;
+      /** Over the restart button: the firmware takes some twenty seconds more after the size changed. */
+      firstStart: string;
+      restartGame: string;
+    };
     batteryHigh: string;
     batteryHighOn: string;
     batteryHighOff: string;

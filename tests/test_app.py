@@ -300,6 +300,20 @@ def test_telemetry(ally_x: FakeRoot, tmp_path: Path) -> None:
     assert telemetry.power.tdp_limit_w == 17
 
 
+def test_video_memory_is_not_offered_on_a_firmware_it_does_not_know(
+    ally_x: FakeRoot, tmp_path: Path
+) -> None:
+    async def scenario() -> None:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        assert await app.video_memory() is None
+        with pytest.raises(RuntimeError, match="cannot be set"):
+            await app.set_video_memory(8)
+        app.stop()
+
+    asyncio.run(scenario())
+
+
 def test_qam_assist_forwards_presses_while_it_is_on(ally_x: FakeRoot, tmp_path: Path) -> None:
     press = bytes.fromhex("5a9300000000")
     node = ally_x.hidraw(5, driver="asus_rog_ally", phys="usb-0000:66:00.0-4/input2")

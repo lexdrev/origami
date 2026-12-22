@@ -43,7 +43,9 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   starts. Power headroom for short bursts, CPU frequency boost with a cap from 3.0 to 4.5 GHz if you want one,
   up to 35 W on battery when you allow it, and profiles for single games. The battery can have settings of
   its own: ORIGAMI moves to them when the charger is unplugged and back when it returns. On battery it shows
-  how long the charge lasts and what the whole console draws.
+  how long the charge lasts and what the whole console draws. On the ROG Xbox Ally X with BIOS 319
+  you also set how much of the memory goes to graphics, from 1 to 16 GB or Auto, without entering the BIOS; it
+  changes after a restart.
 - **Fans:** one curve for both fans: Quiet, Balanced, Strong or your own points. Or a temperature to hold: you
   choose it, and the fans run as quietly as it allows. Each game can have its own curve or temperature. From
   80 °C the fans run at least at 50%, at 100 °C always at 100%.
@@ -141,8 +143,9 @@ stops for a moment and the system gets its own settings back, so update outside 
 
 **Settings → System changes** lists what ORIGAMI has changed. **Restore everything** brings back the factory
 values, removes ORIGAMI's files and switches its fixes, the sound processing and the sharpness off; Steam sets
-the TDP again. Removing the plugin in Decky does the same first. What the cleanup removed is the one thing that
-does not come back.
+the TDP again. Removing the plugin in Decky does the same first. What the cleanup removed does not come back, and
+the video memory keeps the size you chose, because it is a setting of the BIOS: change it on the Power screen
+before removing the plugin, or in the BIOS later.
 
 A game with FSR 4.1.2 Lite runs on GE-Proton and has ORIGAMI's variables in its launch options. Switching
 FSR 4 off in the game, or **Restore everything**, gives the game its own Proton build and launch options

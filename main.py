@@ -87,6 +87,14 @@ class Plugin:
     async def get_power(self) -> JsonValue:
         return to_wire(await self._app.power())
 
+    async def get_video_memory(self) -> JsonValue:
+        return to_wire(await self._app.video_memory())
+
+    async def set_video_memory(self, size_gb: object) -> JsonValue:
+        if not isinstance(size_gb, int) or isinstance(size_gb, bool):
+            raise TypeError("The video memory is set in whole gigabytes")
+        return to_wire(await self._app.set_video_memory(size_gb))
+
     async def game_started(self) -> None:
         await self._app.game_started()
 

@@ -48,6 +48,7 @@ import { Dial, DialFace, DialReadout, type DialStatus } from "../ui/dial";
 import { useTelemetry } from "../useTelemetry";
 import { LoadFailed } from "./LoadFailed";
 import { OwnedBy } from "./OwnedBy";
+import { VideoMemoryCard } from "./VideoMemoryCard";
 
 /** Drawing less than this share of the limit, the SoC has nothing to do that needs it. */
 const NO_LOAD_SHARE = 0.5;
@@ -57,7 +58,7 @@ type PowerReadings = Telemetry["power"];
 /** The Power screen: the running game's profile switch on top, or the way to the game profiles while none runs. */
 export function PowerScreen() {
   const t = useMessages();
-  return <PowerView title={t.power.title} game={useStore(runningGame)} />;
+  return <PowerView title={t.power.title} game={useStore(runningGame)} memory />;
 }
 
 /** A game's profile opened from the list: the Power screen as it is while that game runs. */
@@ -65,7 +66,7 @@ export function GameProfileScreen() {
   const t = useMessages();
   const game = useStore(openedProfile);
   const running = useStore(runningGame);
-  if (game === null) return <PowerView title={t.power.title} game={null} />;
+  if (game === null) return <PowerView title={t.power.title} game={null} memory />;
   return (
     <PowerView
       title={game.name}
@@ -79,9 +80,11 @@ interface PowerViewProps {
   title: string;
   subtitle?: string | undefined;
   game: Game | null;
+  /** With the video memory, which is one for the whole console: a profile opened from the list has none. */
+  memory?: boolean;
 }
 
-function PowerView({ title, subtitle, game }: PowerViewProps) {
+function PowerView({ title, subtitle, game, memory = false }: PowerViewProps) {
   const t = useMessages();
   const current = useStore(settings);
   const owners = useStore(conflicts);
@@ -128,6 +131,7 @@ function PowerView({ title, subtitle, game }: PowerViewProps) {
           )}
         </>
       )}
+      {memory && <VideoMemoryCard />}
       {power?.battery && <BatteryLine battery={power.battery} />}
     </Screen>
   );

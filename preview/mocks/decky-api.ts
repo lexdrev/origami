@@ -21,6 +21,7 @@ import type {
   SharpnessState,
   SoundState,
   Telemetry,
+  VideoMemory,
 } from "../../src/backend";
 
 // The fans as the backend knows them (origami.fans): the Xbox Ally X's and the first ROG Ally's.
@@ -351,6 +352,13 @@ function telemetry(): Telemetry {
   };
 }
 
+// The memory as on the console with 10 GB for the graphics. "?vram=6" has 6 GB written and waiting for
+// a restart, "?vramauto" is Auto with a game that takes more than it gave, "?novram" is a console whose firmware ORIGAMI does not know.
+let videoMemory: VideoMemory | null = { nowMb: 10240, usedMb: 826, systemMb: 13565, auto: false, writtenGb: null };
+if (query.has("vramauto")) videoMemory = { ...videoMemory, nowMb: 512, usedMb: 3638, systemMb: 23117, auto: true };
+if (query.has("vram")) videoMemory.writtenGb = Number(query.get("vram"));
+if (query.has("novram")) videoMemory = null;
+
 const routes: Record<string, (...args: never[]) => unknown> = {
   get_info: () => info,
   get_telemetry: telemetry,
@@ -366,6 +374,8 @@ const routes: Record<string, (...args: never[]) => unknown> = {
   test_trigger_rumble: () => undefined,
   get_gyro: () => (settings.gyroFix ? "fixed" : "wrong"),
   get_power: heldPower,
+  get_video_memory: () => videoMemory,
+  set_video_memory: (sizeGb: number) => (videoMemory &&= { ...videoMemory, writtenGb: sizeGb }),
   get_sound: soundState,
   game_started: () => undefined,
   set_game: () => undefined,

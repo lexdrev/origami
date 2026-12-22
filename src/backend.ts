@@ -532,6 +532,20 @@ export interface Cleaned {
   failed: string[];
 }
 
+/** The memory set apart for the graphics (origami.vram.VideoMemory). */
+export interface VideoMemory {
+  /** The size this start of the console has. */
+  nowMb: number;
+  /** With what the graphics borrow from the shared memory: it may be more than nowMb. */
+  usedMb: number;
+  /** What the system and the games have besides. */
+  systemMb: number;
+  /** ORIGAMI wrote Auto, and the size is the one the firmware picked for it. */
+  auto: boolean;
+  /** The size written since the start, 0 for Auto; null while the next start changes nothing. */
+  writtenGb: number | null;
+}
+
 /** Enabled plugins that drive hardware ORIGAMI also drives. */
 export interface Conflicts {
   lighting: string | null;
@@ -571,6 +585,9 @@ export const backend = {
   getSaturation: callable<[], number | null>("get_saturation"),
   restoreSaturation: callable("restore_saturation"),
   getPower: callable<[], HeldPower>("get_power"),
+  /** Null where ORIGAMI cannot set the size. */
+  getVideoMemory: callable<[], VideoMemory | null>("get_video_memory"),
+  setVideoMemory: callable<[sizeGb: number], VideoMemory | null>("set_video_memory"),
   getSound: callable<[], SoundState>("get_sound"),
   gameStarted: callable("game_started"),
   setGame: callable<[appId: number | null]>("set_game"),

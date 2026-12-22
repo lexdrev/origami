@@ -17,6 +17,7 @@ import {
   type SoundState,
   type Telemetry,
   type TriggerState,
+  type VideoMemory,
 } from "./backend";
 import { turnOffEverywhere } from "./fsr4Steam";
 import { profileOf, withLighting } from "./gameProfiles";
@@ -38,6 +39,7 @@ export const sharpnessState = createStore<Loadable<SharpnessState>>({ status: "l
 export const storage = createStore<Loadable<Storage>>({ status: "loading" });
 export const cleanupScan = createStore<Loadable<CleanupScan>>({ status: "loading" });
 export const fsr4State = createStore<Loadable<Fsr4State>>({ status: "loading" });
+export const videoMemory = createStore<Loadable<VideoMemory | null>>({ status: "loading" });
 export const steamLanguage = createStore<Language>("en");
 /** The last failed action, shown until the next one succeeds. */
 export const actionError = createStore<string | null>(null);
@@ -83,6 +85,11 @@ export function refreshTelemetry(): Promise<void> {
 /** The limits ORIGAMI holds follow the charger and other writers, so they are read with the telemetry. */
 export function refreshHeldPower(): Promise<void> {
   return load(heldPower, backend.getPower);
+}
+
+/** How full the video memory is, which changes all the time, so the Power screen asks again and again. */
+export function refreshVideoMemory(): Promise<void> {
+  return load(videoMemory, backend.getVideoMemory);
 }
 
 /** InputPlumber's device files change with updates and other programs, so this is read when the screen opens. */
@@ -203,6 +210,13 @@ export function restoreAll(): Promise<boolean> {
     if (plugin.status === "ready" && plugin.value.fsr4) await turnOffEverywhere();
     settings.set({ status: "ready", value: await backend.restoreAll() });
     await Promise.all([refreshChanges(), refreshGyro(), refreshHeldPower(), refreshSound(), refreshSharpness()]);
+  });
+}
+
+/** Has the next start of the console set `sizeGb` apart for the graphics; 0 leaves it to the firmware. */
+export function setVideoMemory(sizeGb: number): Promise<boolean> {
+  return act(async () => {
+    videoMemory.set({ status: "ready", value: await backend.setVideoMemory(sizeGb) });
   });
 }
 

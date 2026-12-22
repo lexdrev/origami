@@ -325,6 +325,7 @@ ${fontFaces}
 /* Quieter than the label above it: in the same grey and size, the label read as the note's first line. */
 .og-card__hint { margin-top: -2px; color: var(--og-dim); font: 500 9px/1.35 var(--og-mono); text-transform: uppercase; }
 .og-card__aside { color: var(--og-muted); font: 500 10px var(--og-mono); text-transform: uppercase; white-space: nowrap; }
+.og-card__value { color: var(--og-accent); font: 700 20px/1 var(--og-mono); }
 .og-card .og-strip { background: var(--og-panel); }
 
 .og-rings { display: flex; justify-content: center; gap: 40px; }
@@ -346,6 +347,7 @@ ${fontFaces}
 .og-swatch.og-focused { box-shadow: 0 0 0 1px var(--og-surface), 0 0 0 3px var(--og-text); }
 
 .og-slider { display: flex; align-items: center; gap: 8px; }
+.og-slider-ends { display: flex; justify-content: space-between; margin: -4px 44px 0; color: var(--og-muted); font: 500 9px var(--og-mono); text-transform: uppercase; }
 .og-slider__caption { width: 40px; flex-shrink: 0; color: var(--og-muted); font: 500 10px var(--og-mono); text-transform: uppercase; }
 .og-slider__track {
   position: relative;
@@ -454,6 +456,9 @@ ${fontFaces}
 .og-tdp__side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 10px; }
 
 .og-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+/* The longest notes, 16 and 24 characters, each fit on one line: the card keeps its height as they change. */
+.og-limits--two { grid-template-columns: 99px minmax(0, 1fr); }
+.og-limits--two .og-limit { padding: 6px 5px; }
 .og-limit { display: flex; flex-direction: column; gap: 2px; padding: 6px 7px; border: 1px solid var(--og-track); background: var(--og-panel); }
 .og-limit__value { font: 700 13px var(--og-mono); text-transform: uppercase; white-space: nowrap; }
 .og-limit__value--boost { color: var(--og-accent); }

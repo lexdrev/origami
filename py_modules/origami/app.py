@@ -23,6 +23,7 @@ from origami.blocks.overlay import offered as overlay_offered
 from origami.blocks.power import PowerBlock, power_settings_changed
 from origami.blocks.sharpness import VKBASALT_DIR, SharpnessBlock, SharpnessState
 from origami.blocks.sound import LV2_DIR, SoundBlock, SoundState
+from origami.blocks.vram import VideoMemoryBlock
 from origami.buttons import Button, layout_for
 from origami.cpu import CpuRange, read_range
 from origami.decky_plugins import SHARPNESS_COMPANION, Conflicts, describe, read_conflicts
@@ -44,6 +45,7 @@ from origami.tasks import BackgroundTask
 from origami.telemetry import Telemetry, read_telemetry
 from origami.triggers import TriggerState
 from origami.versions import Versions, read_inputplumber_version, read_versions
+from origami.vram import VideoMemory
 
 log = logging.getLogger(__name__)
 
@@ -152,6 +154,7 @@ class Origami:
             layer=environment.plugin_dir / VKBASALT_DIR,
             companion=SHARPNESS_COMPANION,
         )
+        self._video_memory = VideoMemoryBlock(context, environment.data_dir / "vram.json")
         self._cleanup = CleanupBlock(environment.root, home=environment.user_home)
         self._fsr4 = Fsr4Block(context, home=environment.user_home, data=environment.data_dir)
 
@@ -184,6 +187,7 @@ class Origami:
         finally:
             self._ready.set()
         await self._battery.start()
+        await self._video_memory.start()
         # Frontend calls may come in as soon as the settings are loaded: they wait for these.
         async with self._settings_lock:
             # The sharpness files of a run that ended while its game was on go first: the
@@ -323,6 +327,16 @@ class Origami:
     async def power(self) -> HeldPower:
         """The limits ORIGAMI holds now, for the Power screen."""
         return self._power.held()
+
+    async def video_memory(self) -> VideoMemory | None:
+        """The memory set apart for the graphics; None where ORIGAMI cannot set its size."""
+        await self._started()
+        return await self._video_memory.state()
+
+    async def set_video_memory(self, size_gb: int) -> VideoMemory | None:
+        """Set its size from the next start of the console on; 0 leaves it to the firmware."""
+        await self._started()
+        return await self._video_memory.write(size_gb)
 
     async def set_steam_tdp_limit(self, *, on: bool) -> None:
         """Steam's TDP slider was switched on or off; see PowerBlock.set_steam_tdp_limit."""
