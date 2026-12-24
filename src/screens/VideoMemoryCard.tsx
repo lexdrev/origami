@@ -14,7 +14,7 @@ import { useStore } from "../store";
 import { Card } from "../ui/blocks";
 import { filledTrack, Pressable, Slider } from "../ui/controls";
 import { usePoll } from "../usePoll";
-import { AUTO, fittedGb, gigabytes, memoryView, restartConsole, TOP_GB } from "../vram";
+import { AUTO, fittedGb, gigabytes, memoryView, restartConsole } from "../vram";
 
 const POLL_INTERVAL_MS = 2000;
 /** How long the restart waits for its second press. */
@@ -79,9 +79,9 @@ function MemoryCard({ memory }: { memory: VideoMemory }) {
         label={texts.title}
         value={view.position}
         min={AUTO}
-        max={TOP_GB}
+        max={memory.topGb}
         step={1}
-        track={filledTrack(view.position, AUTO, TOP_GB)}
+        track={filledTrack(view.position, AUTO, memory.topGb)}
         thumb="var(--og-accent)"
         lessLabel={t.actions.less}
         moreLabel={t.actions.more}
@@ -91,7 +91,7 @@ function MemoryCard({ memory }: { memory: VideoMemory }) {
       />
       <div className="og-slider-ends" aria-hidden="true">
         <span>{texts.auto}</span>
-        <span>{withUnit(String(TOP_GB), t.units.gb)}</span>
+        <span>{withUnit(String(memory.topGb), t.units.gb)}</span>
       </div>
       {view.tight && <span className="og-card__text">{texts.tight}</span>}
       {view.changed && (

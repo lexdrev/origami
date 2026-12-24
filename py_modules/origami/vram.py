@@ -3,14 +3,16 @@
 
 """The part of the memory the firmware sets apart for the graphics, as Armoury Crate sets it.
 
-ASUS's WMI device 0x000600C4 takes the size, and the firmware splits the memory by it at the next
-start. The kernel's asus-armoury knows only the older 0x000600C1, which the ROG Xbox Ally X does not
-have, so the size goes through the debugfs files of asus-nb-wmi (8 GB written and seen after a
-restart on the console, 2026-12-22).
+Every ROG Ally has the setting, and nearly every one takes it its own way. The first one has ASUS's
+WMI device 0x000600C1, for which the kernel's asus-armoury offers an attribute. The later ones have
+0x000600C4, which the kernel does not know, so the size goes through the debugfs files of
+asus-nb-wmi. The firmware splits the memory by the size at the next start.
 
-The unit differs between models, megabytes here and blocks of 512 MB on the ROG Flow Z13, and the
-firmware checks nothing it is sent. The size is therefore written only with a BIOS it was tried on:
-the table alone does not tell the unit, which hangs on a flag the BIOS sets as it starts.
+What each model takes was read from its BIOS files, every version ASUS offers (2026-12-24), and
+tried on the ROG Xbox Ally X (2026-12-22). The unit is a megabyte on two models and a block of
+512 MB on the other two. The ROG Ally X, the ROG Xbox Ally X and the X20 refuse a size off their
+list. The ROG Xbox Ally stores whatever it is sent, and the first ROG Ally says yes to a code it
+does not know, so there the size has to be right before it is sent.
 """
 
 import hashlib
@@ -29,31 +31,89 @@ log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 
-GPUS = {"RC73XA": "0x150e"}
-"""The consoles whose size ORIGAMI sets, with the PCI device of their own graphics: a second AMD
-card may be plugged in."""
-
 DEVICE = 0x000600C4
 AUTO = 0
 """The firmware picks the size itself."""
-TOP_GB = 16
 MB_PER_GB = 1024
+TAKES_SIZE = "81108ddb9d21bf8dda585e353f80a4a2d21e4ab8ec2dbc8c958096bfff21dcbd"
+"""The DSDT's block that takes a new size on the ROG Ally X and the ROG Xbox Ally X."""
 
-BIOSES = frozenset({"RC73XA.319"})
-"""The BIOS versions a size was written with and seen after a restart."""
+
+@dataclass(frozen=True, slots=True)
+class WmiDevice:
+    """How a model's firmware serves 0x000600C4."""
+
+    unit_mb: int
+    code: frozenset[str]
+    """SHA-256 of the DSDT's blocks for the device."""
+    bioses: frozenset[str] | None = None
+    """The BIOS versions read, where the firmware does not check the size itself."""
+
+
+@dataclass(frozen=True, slots=True)
+class Model:
+    gpu: str
+    """PCI device of the console's own graphics: a second AMD card may be plugged in."""
+    top_gb: int
+    wmi: WmiDevice | None
+    """None where the kernel has an attribute for the size."""
+
+
+MODELS = {
+    "RC71L": Model("0x15bf", 8, None),
+    # Its first BIOS, 301, has the older device with codes the kernel does not send.
+    "RC72LA": Model(
+        "0x15bf",
+        16,
+        WmiDevice(
+            1,
+            frozenset(
+                {"5d6708f5878734b1f4a5a80106c5c96ed309fc1277f667a06c1e47269a395dd9", TAKES_SIZE}
+            ),
+        ),
+    ),
+    "RC73YA": Model(
+        "0x163f",
+        8,
+        WmiDevice(
+            512,
+            frozenset({"1cf9f1f781f1b80b965051277e85586955cd964d28d07b11b16bd91944d0fc05"}),
+            frozenset(
+                f"RC73YA.{version}"
+                for version in (306, 307, 308, 309, 310, 312, 315, 316, 317, 318, 321)
+            ),
+        ),
+    ),
+    "RC73XA": Model(
+        "0x150e",
+        16,
+        WmiDevice(
+            1,
+            frozenset(
+                {"cb631ef94532ceda31c769ce2a32b27e38a252ce86dd279f3b73e59e4596406a", TAKES_SIZE}
+            ),
+        ),
+    ),
+    "RC74XA": Model(
+        "0x150e",
+        16,
+        WmiDevice(
+            512,
+            frozenset({"54cbe4aa2e9a20fddfc0d2fb6e52a63aa9f98dd23c9d6a91ef57c4cf6fad9305"}),
+        ),
+    ),
+}
+
+OLDEST_ROG_ALLY_BIOS = 323
+"""BIOS 322 does not know the kernel's codes for 5, 6 and 7 GB, and says it took them."""
+
+ATTRIBUTE = Path("sys/class/firmware-attributes/asus-armoury/attributes/apu_mem")
+"""In whole gigabytes, 0 for Auto (RC71L owner's reports, November 2026)."""
+
 DSDT = Path("sys/firmware/acpi/tables/DSDT")
-KNOWN_CODE = frozenset(
-    {
-        # Reads the size and lists the sizes there are, in MB.
-        "cb631ef94532ceda31c769ce2a32b27e38a252ce86dd279f3b73e59e4596406a",
-        # Takes a new size.
-        "81108ddb9d21bf8dda585e353f80a4a2d21e4ab8ec2dbc8c958096bfff21dcbd",
-    }
-)
-"""SHA-256 of the DSDT's two blocks for the device in those versions."""
 IF_OP = 0xA0
 DEVICE_TEST = b"\x93IIA0\x0c" + DEVICE.to_bytes(4, "little")
-"""AML of "IIA0 == 0x000600C4", which both blocks start with."""
+"""AML of "IIA0 == 0x000600C4", which every block for the device starts with."""
 
 DEBUG = Path("sys/kernel/debug/asus-nb-wmi")
 ACCEPTED = re.compile(r"= 0x1$")
@@ -74,6 +134,8 @@ class VideoMemory:
     """What the system and the games have besides."""
     auto: bool
     """ORIGAMI wrote Auto, and the size is still the one the firmware picked for it."""
+    top_gb: int
+    """The largest size the firmware offers."""
     written_gb: int | None
     """The size written since the start, 0 for Auto; None while the next start changes nothing."""
 
@@ -102,9 +164,12 @@ class VideoMemoryControl:
 
     def read(self) -> VideoMemory | None:
         """The memory now, or None where ORIGAMI cannot set the size."""
-        gpu = self._gpu()
+        model = MODELS.get(read_text(self._root / DMI / "board_name") or "")
         boot = read_text(self._root / BOOT_ID)
-        if gpu is None or boot is None or not self._known_firmware() or not self._writable():
+        if model is None or boot is None or not self._settable(model):
+            return None
+        gpu = self._gpu(model)
+        if gpu is None:
             return None
         now = _megabytes(gpu / "mem_info_vram_total")
         own, borrowed = (_megabytes(gpu / f"mem_info_{kind}_used") for kind in ("vram", "gtt"))
@@ -114,25 +179,36 @@ class VideoMemoryControl:
         used = own + borrowed
         written = self._last()
         if written is not None and written.boot == boot:
-            return VideoMemory(now, used, system, written.was_auto, written.size_gb)
-        return VideoMemory(now, used, system, self._is_auto(written, now), None)
+            return VideoMemory(now, used, system, written.was_auto, model.top_gb, written.size_gb)
+        return VideoMemory(now, used, system, self._is_auto(written, now), model.top_gb, None)
 
     def write(self, size_gb: int) -> None:
         """Have the next start of the console set `size_gb` apart, or as much as the firmware picks.
 
-        Raise ValueError for a size off the scale and RuntimeError where it cannot be written.
+        Raise ValueError for a size off the model's scale and RuntimeError where none can be set.
         """
-        if not AUTO <= size_gb <= TOP_GB:
-            raise ValueError(f"No such size of the video memory: {size_gb} GB")
         memory = self.read()
+        model = MODELS.get(read_text(self._root / DMI / "board_name") or "")
         boot = read_text(self._root / BOOT_ID)
-        if memory is None or boot is None:
+        if memory is None or model is None or boot is None:
             raise RuntimeError("The video memory cannot be set on this console")
-        reply = self._send(size_gb * MB_PER_GB)
-        log.info("Video memory: %s", reply)
-        if not ACCEPTED.search(reply):
-            raise RuntimeError(f"The firmware refused the size: {reply}")
+        if not AUTO <= size_gb <= model.top_gb:
+            raise ValueError(f"No such size of the video memory: {size_gb} GB")
+        if model.wmi is None:
+            self._set_attribute(size_gb)
+        else:
+            reply = self._send(size_gb * MB_PER_GB // model.wmi.unit_mb)
+            log.info("Video memory: %s", reply)
+            if not ACCEPTED.search(reply):
+                raise RuntimeError(f"The firmware refused the size: {reply}")
         self._save(Written(size_gb, boot, memory.auto))
+
+    def _set_attribute(self, size_gb: int) -> None:
+        try:
+            (self._root / ATTRIBUTE / "current_value").write_text(f"{size_gb}\n", encoding="utf-8")
+        except OSError as error:
+            raise RuntimeError(f"The firmware refused the size: {error}") from error
+        log.info("Video memory: %s GB through asus-armoury", size_gb)
 
     def _send(self, size: int) -> str:
         debug = self._root / DEBUG
@@ -148,23 +224,34 @@ class VideoMemoryControl:
             (debug / "dev_id").write_text("0\n", encoding="utf-8")
             (debug / "ctrl_param").write_text("0\n", encoding="utf-8")
 
-    def _gpu(self) -> Path | None:
-        device = GPUS.get(read_text(self._root / DMI / "board_name") or "")
-        if device is None:
-            return None
+    def _gpu(self, model: Model) -> Path | None:
         return next(
             (
                 gpu
                 for hwmon in sorted((self._root / HWMON).glob("hwmon*"))
-                if read_text((gpu := hwmon / "device") / "device") == device
+                if read_text((gpu := hwmon / "device") / "device") == model.gpu
             ),
             None,
         )
 
-    def _known_firmware(self) -> bool:
+    def _settable(self, model: Model) -> bool:
+        if model.wmi is None:
+            bios = re.fullmatch(r"RC71L\.(\d+)", read_text(self._root / DMI / "bios_version") or "")
+            if bios is None or int(bios[1]) < OLDEST_ROG_ALLY_BIOS:
+                return False
+            sizes = ";".join(str(size) for size in range(model.top_gb + 1))
+            attribute = self._root / ATTRIBUTE
+            return (
+                read_text(attribute / "possible_values") == sizes
+                and read_int(attribute / "current_value") is not None
+            )
+        return self._known_firmware(model.wmi) and self._writable()
+
+    def _known_firmware(self, wmi: WmiDevice) -> bool:
         # The table stays as it is until the console restarts, and the plugin with it.
         if self._known is None:
-            if read_text(self._root / DMI / "bios_version") not in BIOSES:
+            bios = read_text(self._root / DMI / "bios_version")
+            if wmi.bioses is not None and bios not in wmi.bioses:
                 log.info("The video memory is not offered: ORIGAMI does not know this BIOS")
                 self._known = False
                 return False
@@ -174,7 +261,7 @@ class VideoMemoryControl:
                 log.warning("Cannot read the firmware's table: %s", error)
                 return False
             code = frozenset(hashlib.sha256(block).hexdigest() for block in blocks(table))
-            self._known = code == KNOWN_CODE
+            self._known = code == wmi.code
             if not self._known:
                 log.warning("The firmware sets the video memory in a way ORIGAMI does not know")
         return self._known

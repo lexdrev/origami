@@ -542,6 +542,8 @@ export interface VideoMemory {
   systemMb: number;
   /** ORIGAMI wrote Auto, and the size is the one the firmware picked for it. */
   auto: boolean;
+  /** The largest size the console's firmware offers. */
+  topGb: number;
   /** The size written since the start, 0 for Auto; null while the next start changes nothing. */
   writtenGb: number | null;
 }

@@ -353,9 +353,11 @@ function telemetry(): Telemetry {
 }
 
 // The memory as on the console with 10 GB for the graphics. "?vram=6" has 6 GB written and waiting for
-// a restart, "?vramauto" is Auto with a game that takes more than it gave, "?novram" is a console whose firmware ORIGAMI does not know.
-let videoMemory: VideoMemory | null = { nowMb: 10240, usedMb: 826, systemMb: 13565, auto: false, writtenGb: null };
+// a restart, "?vramauto" is Auto with a game that takes more than it gave, 
+// "?vram16" is a console with 16 GB, "?novram" one whose firmware ORIGAMI does not know.
+let videoMemory: VideoMemory | null = { nowMb: 10240, usedMb: 826, systemMb: 13565, auto: false, topGb: 16, writtenGb: null };
 if (query.has("vramauto")) videoMemory = { ...videoMemory, nowMb: 512, usedMb: 3638, systemMb: 23117, auto: true };
+if (query.has("vram16")) videoMemory = { ...videoMemory, nowMb: 4096, usedMb: 1210, systemMb: 11600, topGb: 8 };
 if (query.has("vram")) videoMemory.writtenGb = Number(query.get("vram"));
 if (query.has("novram")) videoMemory = null;
 

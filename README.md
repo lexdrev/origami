@@ -43,9 +43,9 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   starts. Power headroom for short bursts, CPU frequency boost with a cap from 3.0 to 4.5 GHz if you want one,
   up to 35 W on battery when you allow it, and profiles for single games. The battery can have settings of
   its own: ORIGAMI moves to them when the charger is unplugged and back when it returns. On battery it shows
-  how long the charge lasts and what the whole console draws. On the ROG Xbox Ally X with BIOS 319
-  you also set how much of the memory goes to graphics, from 1 to 16 GB or Auto, without entering the BIOS; it
-  changes after a restart.
+  how long the charge lasts and what the whole console draws. You also set how much of the memory goes
+  to graphics without entering the BIOS: Auto or from 1 GB, up to 16 GB on the models with 24 GB of memory and up to
+  8 GB on those with 16 GB. It changes after a restart.
 - **Fans:** one curve for both fans: Quiet, Balanced, Strong or your own points. Or a temperature to hold: you
   choose it, and the fans run as quietly as it allows. Each game can have its own curve or temperature. From
   80 °C the fans run at least at 50%, at 100 °C always at 100%.

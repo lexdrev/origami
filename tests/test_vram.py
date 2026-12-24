@@ -2,18 +2,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import hashlib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from origami import vram
-from origami.vram import DEVICE_TEST, VideoMemory, VideoMemoryControl, blocks
+from origami.vram import DEVICE_TEST, MODELS, VideoMemory, VideoMemoryControl, blocks
 
 from fakes import FakeRoot
 
 DEBUG = "sys/kernel/debug/asus-nb-wmi"
 GPU = "sys/class/hwmon/hwmon5/device"
 BOOT = "proc/sys/kernel/random/boot_id"
+ATTRIBUTE = "sys/class/firmware-attributes/asus-armoury/attributes/apu_mem"
 
 
 def if_block(body: bytes) -> bytes:
@@ -32,7 +34,11 @@ READS, WRITES = if_block(b"read" * 200), if_block(b"write")
 def console(ally_x: FakeRoot, monkeypatch: pytest.MonkeyPatch) -> FakeRoot:
     """The Ally X with 10 GB for the graphics, as it was before the first write on the console."""
     known = frozenset(hashlib.sha256(block).hexdigest() for block in (READS, WRITES))
-    monkeypatch.setattr(vram, "KNOWN_CODE", known)
+    models = {
+        board: model if model.wmi is None else replace(model, wmi=replace(model.wmi, code=known))
+        for board, model in MODELS.items()
+    }
+    monkeypatch.setattr(vram, "MODELS", models)
     table = ally_x.write("sys/firmware/acpi/tables/DSDT", "")
     table.write_bytes(b"DSDT\xa0\x05" + READS + b"other code" + WRITES + b"end")
     ally_x.write("sys/class/dmi/id/bios_version", "RC73XA.319")
@@ -61,7 +67,7 @@ def test_the_memory_as_the_console_has_it(console: FakeRoot, record: Path) -> No
     memory = VideoMemoryControl(console.path, record).read()
 
     assert memory == VideoMemory(
-        now_mb=10_240, used_mb=826, system_mb=13_565, auto=False, written_gb=None
+        now_mb=10_240, used_mb=826, system_mb=13_565, auto=False, top_gb=16, written_gb=None
     )
     assert not record.exists()
 
@@ -162,8 +168,7 @@ def test_a_refused_size_is_not_remembered(console: FakeRoot, record: Path) -> No
 @pytest.mark.parametrize(
     ("path", "value"),
     [
-        ("sys/class/dmi/id/board_name", "RC74XA"),
-        ("sys/class/dmi/id/bios_version", "RC73XA.320"),
+        ("sys/class/dmi/id/board_name", "RC75XA"),
         (f"{GPU}/device", "0x7480"),
         ("sys/firmware/acpi/tables/DSDT", "another firmware"),
         (f"{DEBUG}/dev_id", ""),
@@ -180,6 +185,107 @@ def test_nothing_is_offered_or_written_where_the_firmware_is_not_known(
     with pytest.raises(RuntimeError, match="cannot be set"):
         control.write(8)
     assert console.read(f"{DEBUG}/ctrl_param") == "0x00000000"
+
+
+@pytest.mark.parametrize(
+    ("model", "sizes"),
+    [
+        (("RC72LA", "RC72LA.313", "0x15bf"), {0: "0x0", 1: "0x400", 16: "0x4000"}),
+        (("RC73YA", "RC73YA.321", "0x163f"), {0: "0x0", 1: "0x2", 8: "0x10"}),
+        (("RC73XA", "RC73XA.303", "0x150e"), {0: "0x0", 1: "0x400", 16: "0x4000"}),
+        (("RC74XA", "RC74XA.303", "0x150e"), {0: "0x0", 1: "0x2", 16: "0x20"}),
+    ],
+)
+def test_each_model_takes_the_size_in_its_own_unit(
+    console: FakeRoot,
+    record: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    model: tuple[str, str, str],
+    sizes: dict[int, str],
+) -> None:
+    board, bios, gpu = model
+    console.write("sys/class/dmi/id/board_name", board)
+    console.write("sys/class/dmi/id/bios_version", bios)
+    console.write(f"{GPU}/device", gpu)
+    control = VideoMemoryControl(console.path, record)
+    sent = sent_sizes(console, monkeypatch)
+
+    for size in sizes:
+        control.write(size)
+    with pytest.raises(ValueError, match="No such size"):
+        control.write(max(sizes) + 1)
+
+    assert sent == list(sizes.values())
+
+
+def test_a_firmware_that_checks_nothing_is_written_only_in_the_versions_read(
+    console: FakeRoot, record: Path
+) -> None:
+    console.write("sys/class/dmi/id/board_name", "RC73YA")
+    console.write("sys/class/dmi/id/bios_version", "RC73YA.322")
+    console.write(f"{GPU}/device", "0x163f")
+
+    assert VideoMemoryControl(console.path, record).read() is None
+
+
+@pytest.fixture
+def rog_ally(console: FakeRoot) -> FakeRoot:
+    """The first ROG Ally as in its owner's reports: 4 GB, set through the kernel's attribute."""
+    console.write("sys/class/dmi/id/board_name", "RC71L")
+    console.write("sys/class/dmi/id/bios_version", "RC71L.342")
+    console.write("sys/firmware/acpi/tables/DSDT", "another firmware")
+    console.write(f"{GPU}/device", "0x15bf")
+    console.write(f"{ATTRIBUTE}/possible_values", "0;1;2;3;4;5;6;7;8")
+    console.write(f"{ATTRIBUTE}/current_value", 4)
+    split(console, 4)
+    return console
+
+
+def test_the_rog_ally_is_set_through_the_kernel(rog_ally: FakeRoot, record: Path) -> None:
+    control = VideoMemoryControl(rog_ally.path, record)
+
+    control.write(6)
+
+    assert rog_ally.read(f"{ATTRIBUTE}/current_value") == "6"
+    assert rog_ally.read(f"{DEBUG}/dev_id") == "0x00000000"
+    memory = control.read()
+    assert memory is not None
+    assert (memory.now_mb, memory.top_gb, memory.written_gb) == (4096, 8, 6)
+    with pytest.raises(ValueError, match="No such size"):
+        control.write(9)
+
+
+@pytest.mark.parametrize(("name", "value"), [("possible_values", "0;1;2;3"), ("current_value", "")])
+def test_the_rog_ally_needs_the_attribute_as_it_is_known(
+    rog_ally: FakeRoot, record: Path, name: str, value: str
+) -> None:
+    rog_ally.write(f"{ATTRIBUTE}/{name}", value)
+
+    assert VideoMemoryControl(rog_ally.path, record).read() is None
+
+
+@pytest.mark.parametrize(("bios", "offered"), [("RC71L.322", False), ("RC71L.323", True)])
+def test_the_rog_ally_needs_a_bios_that_knows_every_size(
+    rog_ally: FakeRoot, record: Path, bios: str, offered: bool
+) -> None:
+    rog_ally.write("sys/class/dmi/id/bios_version", bios)
+    rog_ally.write(f"{ATTRIBUTE}/current_value", 0)
+
+    assert (VideoMemoryControl(rog_ally.path, record).read() is not None) == offered
+
+
+def test_a_size_the_kernel_refuses_is_not_remembered(
+    rog_ally: FakeRoot, record: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> int:
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+
+    with pytest.raises(RuntimeError, match="refused"):
+        VideoMemoryControl(rog_ally.path, record).write(6)
+
+    assert not record.exists()
 
 
 def test_a_failed_call_leaves_nothing_to_send(console: FakeRoot, record: Path) -> None:

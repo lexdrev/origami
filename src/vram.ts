@@ -3,16 +3,18 @@
 
 import type { VideoMemory } from "./backend";
 
-/** The scale: Auto, then whole gigabytes, as the firmware takes them (origami.vram). */
+/** The scale: Auto, then whole gigabytes up to the most the console's firmware offers (origami.vram). */
 export const AUTO = 0;
-export const TOP_GB = 16;
-/** From this size on, the system and a heavy game are short of memory. */
-const TIGHT_GB = 13;
 const MB_PER_GB = 1024;
 /** The step the amounts are shown in. */
 const MB_PER_TENTH = MB_PER_GB / 10;
 /** Memory chips come in these steps, and the firmware keeps a part for itself. */
 const FITTED_STEP_GB = 4;
+
+/** From this size on, the system and a heavy game are short of memory: a console with 16 GB offers up to 8. */
+function tightGb(topGb: number): number {
+  return topGb > 8 ? 13 : 8;
+}
 
 export interface MemoryView {
   /** Where the slider stands, on the scale. */
@@ -47,7 +49,7 @@ export function memoryView(memory: VideoMemory, picked: number | null): MemoryVi
   const borrowedMb = Math.max(borrowedTenths, 0) * MB_PER_TENTH;
   const systemNowMb = memory.systemMb - borrowedMb;
   return {
-    position: shown === AUTO ? AUTO : Math.min(Math.max(Math.round(shown), 1), TOP_GB),
+    position: shown === AUTO ? AUTO : Math.min(Math.max(Math.round(shown), 1), memory.topGb),
     shownMb,
     auto: shown === AUTO,
     changed: shown !== next,
@@ -55,7 +57,7 @@ export function memoryView(memory: VideoMemory, picked: number | null): MemoryVi
     borrowedMb,
     systemNowMb,
     systemMb: shownMb === null ? null : shown === now ? systemNowMb : memory.nowMb + memory.systemMb - shownMb,
-    tight: shown >= TIGHT_GB,
+    tight: shown >= tightGb(memory.topGb),
   };
 }
 

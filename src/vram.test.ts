@@ -7,7 +7,7 @@ import type { VideoMemory } from "./backend";
 import { fittedGb, memoryView } from "./vram";
 
 // 10 GB for the graphics, as read on the console.
-const console10: VideoMemory = { nowMb: 10_240, usedMb: 826, systemMb: 13_565, auto: false, writtenGb: null };
+const console10: VideoMemory = { nowMb: 10_240, usedMb: 826, systemMb: 13_565, auto: false, topGb: 16, writtenGb: null };
 
 describe("memoryView", () => {
   it("shows the size this start has", () => {
@@ -51,10 +51,17 @@ describe("memoryView", () => {
 
   it("takes what the graphics borrow from the system", () => {
     // A game on the console with Auto: 0.5 + 3.0 GB in use, 19.6 GB left.
-    const game: VideoMemory = { nowMb: 512, usedMb: 3612, systemMb: 23_117, auto: true, writtenGb: null };
+    const game: VideoMemory = { nowMb: 512, usedMb: 3612, systemMb: 23_117, auto: true, topGb: 16, writtenGb: null };
     expect(memoryView(game, null)).toMatchObject({ borrowedMb: 3072, systemNowMb: 20_045, systemMb: 20_045 });
     expect(memoryView(game, 8)).toMatchObject({ systemNowMb: 20_045, systemMb: 15_437 });
     expect(memoryView({ ...console10, usedMb: 3612 }, null)).toMatchObject({ borrowedMb: 0, systemMb: 13_565 });
+  });
+
+  it("ends the scale at 8 GB on a console with 16 GB", () => {
+    const ally: VideoMemory = { nowMb: 4096, usedMb: 900, systemMb: 11_600, auto: false, topGb: 8, writtenGb: null };
+    expect(memoryView(ally, 6)).toMatchObject({ position: 6, systemMb: 9552, tight: false });
+    expect(memoryView(ally, 8)).toMatchObject({ position: 8, systemMb: 7504, tight: true });
+    expect(fittedGb(ally)).toBe(16);
   });
 
   it("tells Auto from the same size chosen by hand", () => {
