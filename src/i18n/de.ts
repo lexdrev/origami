@@ -564,7 +564,7 @@ export const de: Messages = {
     triggersOwnedText: (plugin) =>
       `Nur ein Programm kann die Triggermotoren ansteuern, daher lässt ORIGAMI sie in Ruhe. Schalten Sie ${plugin} in Decky aus oder entfernen Sie es, dann erscheinen die Trigger-Einstellungen hier.`,
     armouryCrate: "Armoury-Crate-Taste",
-    armouryCrateUnassigned: "Tut nichts · zuweisen",
+    armouryCrateUnassigned: "Keine Aktion gewählt · zuweisen",
     qamAssist: "QAM-Hilfe",
     qamAssistOff: "In Spielen verpasst Steam bis zur Hälfte der Tastendrücke",
     qamAssistOn: "Drücke der Library-Taste gehen nicht mehr verloren",
@@ -599,8 +599,11 @@ export const de: Messages = {
       },
     },
     nothing: { name: "Nichts", detail: "Die Taste tut nichts" },
-    l5: { name: "L5 in Steam", detail: "Im Layout eines Spiels belegt" },
-    holdHint: "Steam sieht langes Drücken als L5-Taste: Belegt das Layout eines Spiels sie, passiert auch das.",
+    steamButton: { name: "Taste in Steam", detail: "Im Layout eines Spiels belegt" },
+    steamButtonNamed: (button) => `${button} in Steam`,
+    rearButtons: (left, right) => `${left} und ${right} sind die hinteren Tasten`,
+    holdHint: (button) =>
+      `Steam sieht langes Drücken als ${button}-Taste: Belegt das Layout eines Spiels sie, passiert auch das.`,
     summary: (press, hold) => `Kurz: ${press} · lang: ${hold}`,
   },
   buttonActions: {

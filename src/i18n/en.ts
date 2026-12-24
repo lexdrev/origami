@@ -562,7 +562,7 @@ export const en: Messages = {
     triggersOwnedText: (plugin) =>
       `Only one program can drive the trigger motors, so ORIGAMI leaves them alone. Switch off or remove ${plugin} in Decky, and the trigger settings appear here.`,
     armouryCrate: "Armoury Crate button",
-    armouryCrateUnassigned: "Does nothing · assign",
+    armouryCrateUnassigned: "No action chosen · assign",
     qamAssist: "QAM assist",
     qamAssistOff: "In games, Steam misses up to half of the presses",
     qamAssistOn: "Library button presses no longer get lost",
@@ -597,8 +597,11 @@ export const en: Messages = {
       },
     },
     nothing: { name: "Nothing", detail: "The button does nothing" },
-    l5: { name: "L5 in Steam", detail: "Assigned in a game's layout" },
-    holdHint: "Steam sees a long press as the L5 button: if a game's layout assigns it, that happens too.",
+    steamButton: { name: "Button in Steam", detail: "Assigned in a game's layout" },
+    steamButtonNamed: (button) => `${button} in Steam`,
+    rearButtons: (left, right) => `${left} and ${right} are the rear buttons`,
+    holdHint: (button) =>
+      `Steam sees a long press as the ${button} button: if a game's layout assigns it, that happens too.`,
     summary: (press, hold) => `Short: ${press} · long: ${hold}`,
   },
   buttonActions: {

@@ -72,6 +72,7 @@ const info: Info = {
     decky: "v3.3.1",
   },
   buttons: ["armoury_crate", "armoury_crate_hold", "quick_access"],
+  steamButtons: { rear: ["l4", "r4"], held: "l5" },
   sound: true,
   fanHold: XBOX_ALLY_X,
   overlayMenu: true,
@@ -101,6 +102,12 @@ if (query.has("nosharpness")) info.sharpness = false;
 if (query.has("nocleanup")) info.cleanup = false;
 // "?nofsr4" is a console FSR 4 is not offered on: the Service screen has no row for it.
 if (query.has("nofsr4")) info.fsr4 = false;
+
+// "?steamos" is SteamOS on the same console: other rear buttons in Steam, and no menu of the system's.
+if (query.has("steamos")) {
+  info.steamButtons = { rear: ["l5", "r5"], held: null };
+  info.overlayMenu = false;
+}
 
 let settings: Settings = {
   language: "auto",

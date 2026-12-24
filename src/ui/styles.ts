@@ -489,6 +489,11 @@ ${fontFaces}
 .og-option.og-focused { border-color: var(--og-accent); }
 .og-option--selected { border-color: var(--og-accent); background: rgba(255, 176, 32, 0.06); }
 .og-option--selected.og-focused { box-shadow: 0 0 0 2px var(--og-panel), 0 0 0 4px var(--og-accent); }
+/* The picked option and what it opens are one frame; the ring stays inside, clear of the seam. */
+.og-option--open { border-bottom: 0; border-radius: 2px 2px 0 0; }
+.og-option--open.og-focused { box-shadow: inset 0 0 0 2px var(--og-accent); }
+.og-option__below { display: flex; flex-direction: column; gap: 10px; margin-top: -5px; padding: 2px 10px 9px; border: 1px solid var(--og-accent); border-top: 0; border-radius: 0 0 2px 2px; background: rgba(255, 176, 32, 0.06); }
+.og-option__below .og-choice { font-size: 11px; letter-spacing: 0.06em; }
 .og-option__mark { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; box-sizing: border-box; border: 1px solid var(--og-dim); }
 .og-option--selected .og-option__mark { border-color: var(--og-accent); }
 .og-option--selected .og-option__mark::after { content: ""; width: 6px; height: 6px; background: var(--og-accent); }

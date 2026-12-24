@@ -43,8 +43,10 @@ PASTE = ("KEY_LEFTCTRL", "KEY_V")
 class Chord(Enum):
     SCREENSHOT = (STEAM, "Gamepad:Button:RightBumper")
     KEYBOARD = (STEAM, "Gamepad:Button:North")
+    L4 = ("Gamepad:Button:LeftPaddle1",)
     L5 = ("Gamepad:Button:LeftPaddle2",)
-    """L5 alone, which InputPlumber's capability map gives the upper left button held."""
+    R4 = ("Gamepad:Button:RightPaddle1",)
+    R5 = ("Gamepad:Button:RightPaddle2",)
 
 
 @dataclass(frozen=True, slots=True)

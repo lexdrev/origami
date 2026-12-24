@@ -566,7 +566,7 @@ export const es: Messages = {
     triggersOwnedText: (plugin) =>
       `Solo un programa puede manejar los motores de los gatillos, así que ORIGAMI no los toca. Desactiva o elimina ${plugin} en Decky y los ajustes de gatillos aparecerán aquí.`,
     armouryCrate: "Botón Armoury Crate",
-    armouryCrateUnassigned: "No hace nada · asignar",
+    armouryCrateUnassigned: "Sin acción elegida · asignar",
     qamAssist: "Asistencia QAM",
     qamAssistOff: "En los juegos, Steam pierde hasta la mitad de las pulsaciones",
     qamAssistOn: "Las pulsaciones del botón Library ya no se pierden",
@@ -601,9 +601,11 @@ export const es: Messages = {
       },
     },
     nothing: { name: "Nada", detail: "El botón no hace nada" },
-    l5: { name: "L5 en Steam", detail: "Se asigna en la disposición del juego" },
-    holdHint:
-      "Steam ve una pulsación larga como el botón L5: si la disposición del juego lo asigna, eso también ocurre.",
+    steamButton: { name: "Botón en Steam", detail: "Se asigna en la disposición del juego" },
+    steamButtonNamed: (button) => `${button} en Steam`,
+    rearButtons: (left, right) => `${left} y ${right} son los botones traseros`,
+    holdHint: (button) =>
+      `Steam ve una pulsación larga como el botón ${button}: si la disposición del juego lo asigna, eso también ocurre.`,
     summary: (press, hold) => `Corta: ${press} · larga: ${hold}`,
   },
   buttonActions: {

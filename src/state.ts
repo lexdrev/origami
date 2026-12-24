@@ -163,9 +163,21 @@ export function refreshChanges(): Promise<void> {
  * fix is written, and a plugin started right then could not ask it. Runs as the screen that shows
  * the versions opens; what is known stays while the backend does not answer.
  */
-export async function refreshVersions(): Promise<void> {
+export function refreshVersions(): Promise<void> {
+  return refreshInfo((known) => known.versions.inputplumber === null);
+}
+
+/**
+ * Asks again for the system's overlay menu while it is not there: at boot it starts beside Steam,
+ * and with it the Armoury Crate button shows no keyboard. Runs as the screens of the button open.
+ */
+export function refreshOverlayMenu(): Promise<void> {
+  return refreshInfo((known) => !known.overlayMenu);
+}
+
+async function refreshInfo(needed: (known: Info) => boolean): Promise<void> {
   const known = info.get();
-  if (known.status !== "ready" || known.value.versions.inputplumber !== null) return;
+  if (known.status !== "ready" || !needed(known.value)) return;
   await backend.getInfo().then(
     (value) => {
       info.set({ status: "ready", value });

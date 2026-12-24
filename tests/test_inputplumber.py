@@ -17,6 +17,7 @@ from origami.inputplumber import (
     press_keys,
 )
 from origami.proc import CommandError
+from origami.steam_buttons import PADDLES
 
 from fakes import FakeRoot
 
@@ -96,9 +97,9 @@ def test_steam_x_is_north_as_linux_names_it() -> None:
     assert Chord.KEYBOARD.value == ("Gamepad:Button:Guide", "Gamepad:Button:North")
 
 
-def test_l5_is_the_paddle_the_held_armoury_crate_button_gives() -> None:
-    # InputPlumber's capability map aly2 turns the held button (F21) into LeftPaddle2.
-    assert Chord.L5.value == ("Gamepad:Button:LeftPaddle2",)
+def test_the_rear_buttons_are_the_paddles_as_the_capability_map_reads_them() -> None:
+    for name, button in PADDLES.items():
+        assert Chord[button.name].value == (f"Gamepad:Button:{name}",)
 
 
 def test_no_chord_without_the_controller(fake_root: FakeRoot, busctl: Calls) -> None:

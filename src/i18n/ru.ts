@@ -570,7 +570,7 @@ export const ru: Messages = {
     triggersOwnedText: (plugin) =>
       `Моторы триггеров ведёт одна программа, поэтому ORIGAMI их не\u00a0трогает. Выключите или удалите ${plugin} в\u00a0Decky — настройки триггеров появятся здесь.`,
     armouryCrate: "Кнопка Armoury Crate",
-    armouryCrateUnassigned: "Ничего не делает · назначить",
+    armouryCrateUnassigned: "Действие не выбрано · назначить",
     qamAssist: "Подстраховка QAM",
     qamAssistOff: "В игре Steam теряет до\u00a0половины нажатий",
     qamAssistOn: "Нажатия кнопки Library больше не\u00a0теряются",
@@ -605,8 +605,11 @@ export const ru: Messages = {
       },
     },
     nothing: { name: "Ничего", detail: "Кнопка не реагирует" },
-    l5: { name: "L5 в Steam", detail: "Назначается в раскладке игры" },
-    holdHint: "Steam видит долгое нажатие как кнопку L5: если в\u00a0раскладке игры она назначена, сработает и\u00a0она.",
+    steamButton: { name: "Кнопка Steam", detail: "Назначается в раскладке игры" },
+    steamButtonNamed: (button) => `${button} в Steam`,
+    rearButtons: (left, right) => `${left} и ${right} — задние кнопки`,
+    holdHint: (button) =>
+      `Steam видит долгое нажатие как кнопку ${button}: если в\u00a0раскладке игры она назначена, сработает и\u00a0она.`,
     summary: (press, hold) => `Коротко: ${press} · долго: ${hold}`,
   },
   buttonActions: {

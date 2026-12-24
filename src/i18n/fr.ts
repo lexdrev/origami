@@ -562,7 +562,7 @@ export const fr: Messages = {
     triggersOwnedText: (plugin) =>
       `Un seul programme peut piloter les moteurs des gâchettes, ORIGAMI n'y touche donc pas. Désactivez ou désinstallez ${plugin} dans Decky, et les réglages des gâchettes apparaîtront ici.`,
     armouryCrate: "Bouton Armoury Crate",
-    armouryCrateUnassigned: "Ne fait rien · attribuer",
+    armouryCrateUnassigned: "Aucune action choisie · attribuer",
     qamAssist: "Assistance QAM",
     qamAssistOff: "En jeu, Steam manque jusqu'à la moitié des appuis",
     qamAssistOn: "Les appuis sur le bouton Library ne se perdent plus",
@@ -597,8 +597,11 @@ export const fr: Messages = {
       },
     },
     nothing: { name: "Rien", detail: "Le bouton ne fait rien" },
-    l5: { name: "L5 dans Steam", detail: "Attribué dans la disposition d'un jeu" },
-    holdHint: "Steam voit un appui long comme le bouton L5\u00a0: si la disposition d'un jeu l'attribue, cela se produit aussi.",
+    steamButton: { name: "Bouton dans Steam", detail: "Attribué dans la disposition d'un jeu" },
+    steamButtonNamed: (button) => `${button} dans Steam`,
+    rearButtons: (left, right) => `${left} et ${right} sont les boutons arrière`,
+    holdHint: (button) =>
+      `Steam voit un appui long comme le bouton ${button}\u00a0: si la disposition d'un jeu l'attribue, cela se produit aussi.`,
     summary: (press, hold) => `Court\u00a0: ${press} · long\u00a0: ${hold}`,
   },
   buttonActions: {

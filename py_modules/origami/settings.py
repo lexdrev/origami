@@ -80,7 +80,7 @@ class Settings:
     nothing with OpenGamepadUI (B17), Steam's keyboard otherwise. None until the user sets it,
     and the press is the system's then too."""
     armoury_crate_hold: ButtonAction | None = None
-    """What holding the upper left button does, besides the L5 Steam gets from it."""
+    """What holding the upper left button does, besides the button Steam may get from it."""
     manage_tdp: bool | None = True
     """ORIGAMI owns the TDP and writes it again whenever it drops (B04, B05); off, Steam sets it.
     None after "restore everything" until the user decides: off all the same, but a problem, as
@@ -224,10 +224,8 @@ class Settings:
                     parsed[key] = None if value is None else _OPTIONAL[key].from_json(value)
                 case "saturation":
                     parsed[key] = _saturation(value)
-                case "armoury_crate":
+                case "armoury_crate" | "armoury_crate_hold":
                     parsed[key] = None if value is None else ButtonAction(value)
-                case "armoury_crate_hold":
-                    parsed[key] = None if value is None else _hold_action(value)
                 case "power":
                     parsed[key] = Power.from_json(value)
                 case key if key in _GAME_PROFILES:
@@ -288,13 +286,6 @@ _OPTIONAL: dict[
     "sharpness": Sharpness,
 }
 """Settings that stay None until the user sets them, and the parsers of their values."""
-
-
-def _hold_action(value: object) -> ButtonAction:
-    action = ButtonAction(value)
-    if action is ButtonAction.L5:
-        raise ValueError("Steam gets L5 from the held button by itself")
-    return action
 
 
 def _saturation(value: object) -> int | None:

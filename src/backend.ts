@@ -52,6 +52,7 @@ export interface Info {
   versions: Versions;
   /** The buttons ORIGAMI may drive here; the system keeps the others (both of the ROG Ally's). */
   buttons: ConsoleButton[];
+  steamButtons: SteamButtons;
   /** ORIGAMI processes this console's speakers: it has their protection. */
   sound: boolean;
   /** What the hold knows of this console's fans; null where they hold no temperature. */
@@ -205,6 +206,17 @@ export interface GameVibration {
 /** Whether the triggers here have motors ORIGAMI can rumble (origami.triggers.TriggerState). */
 export type TriggerState = "unavailable" | "available";
 
+/** A rear button as Steam knows it (origami.steam_buttons.SteamButton). */
+export type SteamButton = "l4" | "l5" | "r4" | "r5";
+
+/** The rear buttons Steam gets from the system by itself (origami.steam_buttons.SteamButtons). */
+export interface SteamButtons {
+  /** The console's own rear buttons, left and right; empty where the system does not tell. */
+  rear: SteamButton[];
+  /** What Steam gets from the upper left button held down. */
+  held: SteamButton | null;
+}
+
 /** What ORIGAMI does on a press of a button it may drive (origami.buttons.ButtonAction). */
 export type ButtonAction =
   | "none"
@@ -215,7 +227,7 @@ export type ButtonAction =
   | "lighting"
   | "screenshot"
   | "keyboard"
-  | "l5"
+  | SteamButton
   | "magnifier"
   | "close_game";
 
@@ -378,7 +390,7 @@ export interface Settings {
   gameVibration: GameVibration[];
   /** What a short press of the upper left button does; nothing reaches Steam from it. Null until set: nothing. */
   armouryCrate: ButtonAction | null;
-  /** What holding the upper left button does, besides the L5 Steam gets from it. Null until set: nothing. */
+  /** What holding the upper left button does, besides the button Steam may get from it. Null until set: nothing. */
   armouryCrateHold: ButtonAction | null;
   /**
    * ORIGAMI owns the TDP and writes it again whenever it drops; off, Steam sets it. Null after

@@ -115,12 +115,12 @@ def test_own_tab_position(before: int | None) -> None:
         {"saturation": 201},
         {"saturation": True},
         {"armoury_crate": "dance"},
-        {"armoury_crate_hold": "l5"},
+        {"armoury_crate_hold": "l6"},
     ],
 )
 def test_update_rejects_invalid_changes(changes: dict[str, object]) -> None:
     with pytest.raises(
-        ValueError, match=r"theme|Language|qam_tab|position|qam_assist|Saturation|ButtonAction|L5"
+        ValueError, match=r"theme|Language|qam_tab|position|qam_assist|Saturation|ButtonAction"
     ):
         Settings().updated(changes)
 

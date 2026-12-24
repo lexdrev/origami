@@ -31,7 +31,10 @@ const ACTIONS: readonly ButtonAction[] = [
   "lighting",
   "screenshot",
   "keyboard",
+  "l4",
   "l5",
+  "r4",
+  "r5",
   "magnifier",
   "close_game",
 ];
@@ -162,7 +165,10 @@ export function watchButtonActions(ownTabShown: () => boolean): () => void {
       case "none":
       case "screenshot":
       case "keyboard":
+      case "l4":
       case "l5":
+      case "r4":
+      case "r5":
       case "magnifier":
         // The backend does these itself and reports no press of a button left alone.
         return;

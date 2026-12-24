@@ -199,6 +199,20 @@ class FakeDisplay:
         return f"{atom}(CARDINAL) = {self.properties[atom]}\n"
 
 
+def capability_map(*, left: str, right: str, held: str) -> str:
+    """InputPlumber's map of the ROG Xbox Allys, cut to what ORIGAMI reads."""
+    keys = {"KeyF16": "Keyboard", "KeyF21": held, "KeyF14": left, "KeyF15": right}
+    return "id: aly2\nmapping:\n" + "".join(
+        f"  - name: {key}\n"
+        f"    source_events:\n"
+        f"      - keyboard: {key}\n"
+        f"    target_event:\n"
+        f"      gamepad:\n"
+        f"        button: {button}\n"
+        for key, button in keys.items()
+    )
+
+
 STOCK_PROFILE_PATH = "/usr/share/inputplumber/profiles/default.yaml"
 STEAM_X_MAPPING = """- name: Keyboard
   source_event:

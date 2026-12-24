@@ -20,6 +20,7 @@ from origami.inputplumber import Chord, press_chord
 from origami.magnifier import Magnifier
 from origami.proc import CommandError
 from origami.settings import Settings
+from origami.steam_buttons import read_steam_buttons
 from origami.stock_keyboard import StockKeyboard
 from origami.tasks import BackgroundTask
 
@@ -39,7 +40,10 @@ BUTTON_ACTION = "button_action"
 CHORDS = {
     ButtonAction.SCREENSHOT: Chord.SCREENSHOT,
     ButtonAction.KEYBOARD: Chord.KEYBOARD,
+    ButtonAction.L4: Chord.L4,
     ButtonAction.L5: Chord.L5,
+    ButtonAction.R4: Chord.R4,
+    ButtonAction.R5: Chord.R5,
 }
 """Actions that are buttons Steam knows, which ORIGAMI presses through InputPlumber."""
 
@@ -123,7 +127,9 @@ class ButtonsBlock:
                     case Button.ARMOURY_CRATE:
                         await self._act(self._settings.armoury_crate or ButtonAction.NONE)
                     case Button.ARMOURY_CRATE_HOLD:
-                        await self._act(self._settings.armoury_crate_hold or ButtonAction.NONE)
+                        await self._act_on_hold(
+                            self._settings.armoury_crate_hold or ButtonAction.NONE
+                        )
                 if button in ARMOURY_CRATE_BUTTONS:
                     # InputPlumber loads its own profile again when it restarts, and the
                     # magnifier the one it found: the press that shows it also mends it.
@@ -140,6 +146,13 @@ class ButtonsBlock:
                 await asyncio.sleep(KEYBOARD_RETRY_SECONDS)
             else:
                 return
+
+    async def _act_on_hold(self, action: ButtonAction) -> None:
+        # Chosen where the system sent nothing: with InputPlumber's map changed by an update,
+        # Steam would get the button twice.
+        given = await asyncio.to_thread(read_steam_buttons, self._root)
+        if given.held is None or action.value != given.held.value:
+            await self._act(action)
 
     async def _act(self, action: ButtonAction) -> None:
         """Do what the backend can do itself; have the frontend do the rest in Steam's interface."""

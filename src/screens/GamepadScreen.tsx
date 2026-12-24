@@ -16,6 +16,7 @@ import {
   info,
   refreshConflicts,
   refreshGyro,
+  refreshOverlayMenu,
   refreshTriggerState,
   setGameVibration,
   setTriggerRumble,
@@ -49,7 +50,7 @@ import {
   VIBRATION_PRESETS,
   VIBRATION_STEP,
 } from "../vibration";
-import { armouryCrateSummary } from "./armouryCrate";
+import { armouryCrateSummary, systemActions } from "./armouryCrate";
 import { LoadFailed } from "./LoadFailed";
 import { OwnedBy } from "./OwnedBy";
 
@@ -92,6 +93,7 @@ function GamepadView({ title, subtitle, game }: GamepadViewProps) {
     void refreshConflicts();
     void refreshGyro();
     void refreshTriggerState();
+    void refreshOverlayMenu();
   }, []);
 
   if (current.status !== "ready" || owners.status !== "ready") {
@@ -104,7 +106,8 @@ function GamepadView({ title, subtitle, game }: GamepadViewProps) {
   }
   const { armouryCrate, armouryCrateHold } = current.value;
   const buttons = plugin.status === "ready" ? plugin.value.buttons : null;
-  const buttonSummary = armouryCrateSummary(armouryCrate ?? "none", armouryCrateHold ?? "none", t);
+  const system = plugin.status === "ready" ? systemActions(plugin.value) : { press: null, hold: null };
+  const buttonSummary = armouryCrateSummary(armouryCrate ?? "none", armouryCrateHold ?? "none", system, t);
   // The buttons, the menu and the gyroscope are the console's, not a game's: a profile opened from
   // the list leaves them out.
   const elsewhere = game !== null && running?.appId !== game.appId;

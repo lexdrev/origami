@@ -4,7 +4,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import type {
-  ButtonAction,
+  ButtonAction, SteamButton,
   CleanupKind,
   FetchFailure,
   LanguageSetting,
@@ -640,13 +640,17 @@ export interface Messages {
     subtitle: string;
     press: string;
     hold: string;
-    actions: Record<Exclude<ButtonAction, "none" | "l5">, ActionText>;
+    actions: Record<Exclude<ButtonAction, "none" | SteamButton>, ActionText>;
     /** A short press left alone: the button does nothing. */
     nothing: ActionText;
-    /** Holding left alone: Steam gets the L5 it always gets; a short press can give it too. */
-    l5: ActionText;
-    /** Above the long-press choices: Steam gets L5 whatever ORIGAMI does. */
-    holdHint: string;
+    /** One of Steam's rear buttons, picked in a strip under the option. */
+    steamButton: ActionText;
+    /** The button picked, in the summary: "L5 in Steam". */
+    steamButtonNamed(button: string): string;
+    /** Under the strip: which of the buttons are the console's own. */
+    rearButtons(left: string, right: string): string;
+    /** Above the long-press choices: Steam gets this button whatever ORIGAMI does. */
+    holdHint(button: string): string;
     summary(press: string, hold: string): string;
   };
   /** Notifications of button actions, shown while the plugin is closed. */

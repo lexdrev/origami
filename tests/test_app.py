@@ -54,6 +54,7 @@ from origami.proc import CommandError
 from origami.rumble import SETTINGS_MAP
 from origami.settings import Language, Settings, SettingsStore
 from origami.sharpness import GameState
+from origami.steam_buttons import CAPABILITY_MAP
 from origami.tdp import Limits
 from origami.triggers import TriggerLevel, TriggerRumble, Triggers, TriggerState
 from origami.vibration import Vibration
@@ -67,6 +68,7 @@ from fakes import (
     FakeRoot,
     FakeSteam,
     FakeUser,
+    capability_map,
     own_layer,
 )
 
@@ -1785,6 +1787,47 @@ def test_steam_buttons_are_pressed_and_other_actions_go_to_the_frontend(
         os.write(writer, short_press)
         assert await asyncio.wait_for(events.get(), 1) == (BUTTON_ACTION, "overlay")
         assert pressed == [Chord.SCREENSHOT, Chord.L5]
+
+        app.stop()
+        os.close(writer)
+
+    asyncio.run(scenario())
+
+
+def test_a_hold_leaves_the_button_steam_gets_anyway_to_the_system(
+    ally_x: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pressed: list[Chord] = []
+
+    def press(_root: Path, chord: Chord) -> None:
+        pressed.append(chord)
+
+    monkeypatch.setattr(buttons_block, "press_chord", press)
+    hold = bytes.fromhex("0100007000000000")
+    release = bytes.fromhex("0100000000000000")
+
+    async def scenario() -> None:
+        ally_x.ally_controller()
+        writer = os.open(ally_x.path / "dev" / "hidraw2", os.O_RDWR | os.O_NONBLOCK)
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+
+        async def held_with(action: str, given: str) -> None:
+            text = capability_map(left="LeftPaddle1", right="RightPaddle1", held=given)
+            ally_x.write(str(CAPABILITY_MAP), text)
+            await app.update_settings({"armoury_crate_hold": action})
+            await asyncio.sleep(0.05)
+            # One at a time: the node here is a pipe, which would run two reports together.
+            for report in (hold, release):
+                os.write(writer, report)
+                await asyncio.sleep(0.05)
+
+        await held_with("l5", "LeftTop")
+        assert pressed == [Chord.L5]
+        await held_with("l5", "LeftPaddle2")
+        assert pressed == [Chord.L5]
+        await held_with("r5", "LeftPaddle2")
+        assert pressed == [Chord.L5, Chord.R5]
 
         app.stop()
         os.close(writer)

@@ -84,7 +84,7 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 | The system lights the sticks only in blue, and they go dark after sleep | Any colour and effect, back after sleep and reboot |
 | In games, Steam misses up to half of the Library button presses | QAM assist opens the menu on every press |
 | Bazzite's own menu, opened by holding Library, turns invisible after its first use: you hear it and it takes over the controls | Makes the menu show up every time |
-| The Armoury Crate button does nothing | Actions on a short and a long press: ORIGAMI, screenshot, keyboard, magnifier, close the game and more |
+| The Armoury Crate button does nothing | Actions on a short and a long press: ORIGAMI, L4, L5, R4 or R5 in Steam, screenshot, keyboard, magnifier, close the game and more |
 | Paste on Steam's on-screen keyboard types a "v" | Pastes the text; works by itself, there is nothing to switch on |
 | The speakers sound flat compared with Windows, where ASUS's Dolby driver processes them | Sound processing: louder with no crackle, wider stereo, clearer voices |
 | The sound may crackle after sleep until a restart if the console's clock is set to local time, as Windows does | Corrects the clock as soon as the console wakes, so the sound stays clean |

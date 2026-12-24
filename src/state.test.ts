@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Info, Lighting, Settings, Vibration } from "./backend";
-import { actionError, info, refreshVersions, reloadFailed, setVibration, settings, toggleLighting } from "./state";
+import { actionError, info, refreshOverlayMenu, refreshVersions, reloadFailed, setVibration, settings, toggleLighting } from "./state";
 
 // The backend, which Decky reaches only inside Steam; it keeps what it accepts.
 const fake = vi.hoisted(() => {
@@ -78,6 +78,21 @@ describe("the versions of the system", () => {
     await refreshVersions();
 
     expect(known()).toBe("0.84.0");
+    expect(fake.inputplumber).toEqual(["never asked for"]);
+  });
+});
+
+describe("the system's overlay menu", () => {
+  it("is asked for again only while it is not there", async () => {
+    // The fake backend answers without a menu; an answer replaces what was known.
+    const known = { versions: { inputplumber: "0.86.1" } } as Info;
+    fake.inputplumber = ["0.87.0", "never asked for"];
+    info.set({ status: "ready", value: { ...known, overlayMenu: false } });
+    await refreshOverlayMenu();
+    expect(fake.inputplumber).toEqual(["never asked for"]);
+
+    info.set({ status: "ready", value: { ...known, overlayMenu: true } });
+    await refreshOverlayMenu();
     expect(fake.inputplumber).toEqual(["never asked for"]);
   });
 });

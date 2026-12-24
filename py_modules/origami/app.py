@@ -41,6 +41,7 @@ from origami.rumble import PROGRAM, Attach
 from origami.saturation import max_percent
 from origami.settings import Settings, SettingsStore, describe_changes
 from origami.sound import SPEAKER_ZONES
+from origami.steam_buttons import SteamButtons, read_steam_buttons
 from origami.tasks import BackgroundTask
 from origami.telemetry import Telemetry, read_telemetry
 from origami.triggers import TriggerState
@@ -79,6 +80,8 @@ class Info:
     versions: Versions
     buttons: tuple[Button, ...]
     """The buttons ORIGAMI may drive here; the system keeps the others (both on the ROG Ally)."""
+    steam_buttons: SteamButtons
+    """The rear buttons Steam gets from the system, for the screen of the Armoury Crate button."""
     sound: bool
     """ORIGAMI processes this console's speakers: it has their protection."""
     fan_hold: HoldFans | None
@@ -170,6 +173,7 @@ class Origami:
                 device=device,
                 versions=versions,
                 buttons=tuple(buttons),
+                steam_buttons=await asyncio.to_thread(read_steam_buttons, self._env.root),
                 sound=device.board in SPEAKER_ZONES,
                 fan_hold=hold_fans(device.board),
                 overlay_menu=await asyncio.to_thread(overlay_offered, self._env.root),

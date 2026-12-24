@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { type CSSProperties, Fragment, type MouseEvent, type ReactNode } from "react";
 
 import { playSound, UISound } from "../sounds";
 import { CheckIcon, ChevronIcon, WarningIcon } from "./icons";
@@ -144,6 +144,8 @@ export interface Option<T extends string> {
   name: string;
   /** A line of explanation under the name, where the name needs one. */
   detail?: string;
+  /** Joined to the option while it is the picked one, such as a choice of its own. */
+  below?: ReactNode;
 }
 
 interface OptionListProps<T extends string> {
@@ -160,27 +162,35 @@ export function OptionList<T extends string>({ label, options, value, action, on
     <Focusable className="og-options" role="group" aria-label={label}>
       {options.map((option) => {
         const selected = option.value === value;
+        const open = selected && option.below !== undefined;
+        // The option keeps its place in the tree as it opens, or it would lose the focus.
         return (
-          <Pressable
-            key={option.value}
-            className={selected ? "og-option og-option--selected" : "og-option"}
-            pressed={selected}
-            sound={UISound.Press}
-            action={action}
-            onPress={() => {
-              onChange(option.value);
-            }}
-          >
-            <span className="og-option__mark" aria-hidden="true" />
-            <span className="og-option__text">
-              <span className="og-option__name">{option.name}</span>
-              {option.detail !== undefined && <span className="og-option__detail">{option.detail}</span>}
-            </span>
-          </Pressable>
+          <Fragment key={option.value}>
+            <Pressable
+              className={optionClass(selected, open)}
+              pressed={selected}
+              sound={UISound.Press}
+              action={action}
+              onPress={() => {
+                onChange(option.value);
+              }}
+            >
+              <span className="og-option__mark" aria-hidden="true" />
+              <span className="og-option__text">
+                <span className="og-option__name">{option.name}</span>
+                {option.detail !== undefined && <span className="og-option__detail">{option.detail}</span>}
+              </span>
+            </Pressable>
+            {open && <div className="og-option__below">{option.below}</div>}
+          </Fragment>
         );
       })}
     </Focusable>
   );
+}
+
+function optionClass(selected: boolean, open: boolean): string {
+  return ["og-option", selected && "og-option--selected", open && "og-option--open"].filter(Boolean).join(" ");
 }
 
 interface ToggleRowProps {

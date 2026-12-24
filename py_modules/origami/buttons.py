@@ -43,7 +43,8 @@ class Button(Enum):
     """The upper left button, pressed shortly. Nothing reaches Steam from it with OpenGamepadUI;
     InputPlumber's own profile shows Steam's keyboard (origami.stock_keyboard)."""
     ARMOURY_CRATE_HOLD = "armoury_crate_hold"
-    """The upper left button, held down; Steam gets it as L5 as well."""
+    """The upper left button, held down; where InputPlumber maps it to a rear button, Steam gets
+    that as well (origami.steam_buttons)."""
 
 
 class ButtonAction(StrEnum):
@@ -60,8 +61,11 @@ class ButtonAction(StrEnum):
     """The stick lighting, on or off."""
     SCREENSHOT = "screenshot"
     KEYBOARD = "keyboard"
+    L4 = "l4"
     L5 = "l5"
-    """Steam's L5, which holding the button gives it anyway; for the short press."""
+    R4 = "r4"
+    R5 = "r5"
+    """The rear buttons as Steam knows them, which a game's layout may assign."""
     MAGNIFIER = "magnifier"
     CLOSE_GAME = "close_game"
     """The running game, after the button is held a second time."""

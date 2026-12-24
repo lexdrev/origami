@@ -561,7 +561,7 @@ export const zh: Messages = {
     triggersOwnedText: (plugin) =>
       `扳机马达只能由一个程序驱动，因此 ORIGAMI 不干预。在 Decky 中关闭或卸载 ${plugin} 后，扳机设置就会出现在这里。`,
     armouryCrate: "Armoury Crate 键",
-    armouryCrateUnassigned: "无功能 · 去分配",
+    armouryCrateUnassigned: "未选择操作 · 去分配",
     qamAssist: "QAM 辅助",
     qamAssistOff: "游戏中 Steam 会漏掉多达一半的按键",
     qamAssistOn: "按下 Library 键不再被漏掉",
@@ -596,8 +596,11 @@ export const zh: Messages = {
       },
     },
     nothing: { name: "无", detail: "按键不起作用" },
-    l5: { name: "Steam 中的 L5", detail: "在游戏的布局中分配" },
-    holdHint: "Steam 把长按视为 L5 键：如果游戏的布局为它分配了功能，该功能也会触发。",
+    steamButton: { name: "Steam 中的按键", detail: "在游戏的布局中分配" },
+    steamButtonNamed: (button) => `Steam 中的 ${button}`,
+    rearButtons: (left, right) => `${left} 和 ${right} 是背键`,
+    holdHint: (button) =>
+      `Steam 把长按视为 ${button} 键：如果游戏的布局为它分配了功能，该功能也会触发。`,
     summary: (press, hold) => `短按：${press} · 长按：${hold}`,
   },
   buttonActions: {
