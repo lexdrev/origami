@@ -95,16 +95,20 @@ Fixes you have not decided on yet are red in ORIGAMI. Once you switch one on or 
 
 ## Tested on
 
-- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261217, kernel 7.3.9-ogc1.1, InputPlumber 0.86.1,
+- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261221, kernel 7.3.9-ogc1.1, InputPlumber 0.86.1,
   Decky Loader 4.0.0
 - **ROG Ally** (board RC71L): SteamOS 3.9.5, kernel 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
 On the ROG Ally, the system keeps both buttons, so there are no button settings there; saturation goes up to
 100%, because SteamOS already shows the richest colours; the TDP scale ends where the firmware does, at 25 W on
-battery and 30 W on the charger. The Bazzite menu fix only appears on systems that have that menu.
+battery and 30 W on the charger. The ROG Ally X has no settings for the Armoury Crate button either: the system
+opens the quick access menu with it. The Bazzite menu fix only appears on systems that have that menu.
 
 ORIGAMI also knows the ROG Ally X (RC72LA), the ROG Xbox Ally (RC73YA) and the ROG Xbox Ally X20 (RC74XA), but it
 has not been tried on them yet.
+
+The video memory can be set on all five models, but so far it has been changed on the ROG Xbox Ally X only. The
+card appears for the BIOS versions ORIGAMI knows and, on every model but the ROG Ally, with Secure Boot off.
 
 The Sound tile is available on all five models, each with the speaker protection ASUS tuned for it, but so far
 the sound has only been listened to on the ROG Xbox Ally X.
