@@ -51,10 +51,23 @@ def test_games_with_amd_s_library_for_directx_12_are_found_by_name(tmp_path: Pat
     assert find_games(steam.folder) == [Game(20, "ghost", False), Game(10, "Spider", False)]
 
 
+def test_a_library_in_a_plugin_of_unreal_is_found(tmp_path: Path) -> None:
+    steam = FakeSteam(tmp_path / "home")
+    steam.install(10, "Unreal")
+    plugins = steam.folder / "steamapps" / "common" / "Unreal" / "Engine" / "Plugins"
+    folder = plugins / "Runtime" / "AMD" / "FSR" / "Binaries" / "ThirdParty" / "Win64"
+    folder.mkdir(parents=True)
+    (folder / "amd_fidelityfx_loader_dx12.dll").write_bytes(b"MZ")
+
+    assert find_games(steam.folder) == [Game(10, "Unreal", False)]
+
+
 def test_a_library_deeper_than_the_search_goes_is_not_found(tmp_path: Path) -> None:
     steam = FakeSteam(tmp_path / "home")
     steam.install(10, "Deep")
-    deep = steam.folder / "steamapps" / "common" / "Deep" / "1" / "2" / "3" / "4" / "5" / "6"
+    deep = steam.folder / "steamapps" / "common" / "Deep"
+    for level in range(11):
+        deep /= str(level)
     deep.mkdir(parents=True)
     (deep / "amd_fidelityfx_dx12.dll").write_bytes(b"MZ")
 

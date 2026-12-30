@@ -48,8 +48,9 @@ GAME_LIBRARIES = frozenset(
 )
 """AMD's signed FSR library in a game's folder: of FSR 3.1, or the loader and the upscaler of the
 later kits. A game for Vulkan carries others, which the driver's library does not replace."""
-SEARCH_DEPTH = 5
-"""How deep in a game's folder the library is looked for: Unreal keeps it five folders down."""
+SEARCH_DEPTH = 10
+"""How deep in a game's folder the library is looked for. Unreal keeps an upscaler with its plugin,
+as far as eight folders down: Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64."""
 WINDOWS_PROGRAM = ".exe"
 """What the shortcut of a Windows game runs. Another shortcut's program is a launcher or a script,
 and its folder is not a game's."""
