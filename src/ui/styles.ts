@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MONO, SANS, fontFaces } from "./fonts";
+import { newYearStyles } from "./newYear";
 
 // Style B2 at the real panel size: the Decky plugin area is 300 px wide and has no side
 // padding of its own. Amber on graphite, 2 px corners, labels in spaced capitals,
@@ -66,6 +67,7 @@ ${fontFaces}
 /* Fox and name in the title row; flex 0.9 is what Decky gives a plugin name there. */
 .og-plugin-title { display: flex; flex: 0.9; align-items: center; gap: 10px; }
 .og-plugin-title__icon { display: flex; color: var(--og-accent); }
+${newYearStyles}
 .og-tab-content { padding-top: 16px; }
 
 /* Decky's tab puts the plugin in a box as tall as the panel under its title row, and Steam scrolled the
