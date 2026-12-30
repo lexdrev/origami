@@ -9,12 +9,11 @@ import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 from origami.blocks import Context
 from origami.decky_plugins import Launcher, launcher_in
 from origami.gameprocs import game_processes
-from origami.proc import CommandError, run_blocking
+from origami.proc import CommandError
 from origami.settings import Settings
 from origami.sharpness import (
     BUILDS,
@@ -29,6 +28,7 @@ from origami.sharpness import (
     sets_vkbasalt,
 )
 from origami.tasks import BackgroundTask
+from origami.userfiles import Runner, UserFiles
 
 log = logging.getLogger(__name__)
 
@@ -62,20 +62,6 @@ LAUNCH_SECONDS = 180.0
 TIMEOUT_SECONDS = 5.0
 GIVE_BACK_SECONDS = 1.0
 """Decky ends a plugin 5 s into its removal, and the sound's filter may take 3 s of them."""
-MAX_CONFIG_BYTES = 65536
-"""As much of the user's own configuration as ORIGAMI keeps to put back: far over any real one."""
-
-
-class Runner(Protocol):
-    """origami.proc.run_blocking, as the block calls it."""
-
-    def __call__(
-        self,
-        *args: str,
-        timeout: float,
-        user: tuple[int, int] | None = None,
-        feed: str | None = None,
-    ) -> str: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,9 +88,6 @@ class SharpnessBlock:
     setting. A change made while a game runs is written at once, but the game takes it only when
     it starts next.
 
-    ORIGAMI runs as root in the user's home, so the files are written and removed by programs run
-    as the user: they can do there only what the user can, whatever links the home holds.
-
     `layer` is the folder of ORIGAMI's own builds of vkBasalt, which the manifests point at.
     """
 
@@ -121,7 +104,7 @@ class SharpnessBlock:
         self._home = home
         self._layer = layer
         self._companion = companion
-        self._run: Runner = run_blocking if runner is None else runner
+        self._user_files = UserFiles(home, runner)
         self._settings = Settings()
         self._game: int | None = None
         """The game Steam runs now."""
@@ -323,70 +306,48 @@ class SharpnessBlock:
                     raise
 
     def _put(self, sharpness: Sharpness) -> None:
-        user = self._user()
+        files = self._user_files
         journal = self._context.journal
         if not journal.recorded(*JOURNAL):
-            journal.record(*JOURNAL, self._users_config(user))
+            journal.record(*JOURNAL, self._users_config())
         # The configuration first: the layer never loads with another one.
-        self._write(self._home / CONFIG, config_text(sharpness), user, TIMEOUT_SECONDS)
+        files.write(self._home / CONFIG, config_text(sharpness), TIMEOUT_SECONDS)
         for bits, manifest in MANIFESTS.items():
             text = manifest_text(self._layer / BUILDS[bits] / LIBRARY, bits)
-            self._write(self._home / manifest, text, user, TIMEOUT_SECONDS)
+            files.write(self._home / manifest, text, TIMEOUT_SECONDS)
         self._on_disk = sharpness
         log.info("Sharpness %d%% for the games that start now", sharpness.strength)
 
     def _take_away(self, timeout: float) -> None:
+        files = self._user_files
         journal = self._context.journal
         config = self._home / CONFIG
-        manifests = [str(self._home / manifest) for manifest in MANIFESTS.values()]
+        manifests = [self._home / manifest for manifest in MANIFESTS.values()]
         if not journal.recorded(*JOURNAL) and not any(map(os.path.lexists, manifests)):
             self._on_disk = None
             return
-        user = self._user()
-        self._run("rm", "-f", *manifests, timeout=timeout, user=user)
+        files.remove(*manifests, timeout=timeout)
         # Without the manifests the next game needs the files written again, whatever fails below.
         self._on_disk = None
         # A configuration written over ORIGAMI's meanwhile is somebody's own and stays.
-        if os.path.lexists(config) and own_config(self._read(config, user, timeout)):
+        if os.path.lexists(config) and own_config(files.read(config, timeout)):
             original = journal.original(*JOURNAL)
             if isinstance(original, str):
-                self._write(config, original, user, timeout)
+                files.write(config, original, timeout)
             else:
-                self._run("rm", "-f", str(config), timeout=timeout, user=user)
+                files.remove(config, timeout=timeout)
         journal.forget(*JOURNAL)
         self._on_disk = None
         log.info("Sharpness taken away: no game needs it now")
 
-    def _users_config(self, user: tuple[int, int]) -> str | None:
+    def _users_config(self) -> str | None:
         """The vkBasalt configuration the user has of their own, to put back afterwards."""
         config = self._home / CONFIG
         if not os.path.lexists(config):
             return None
-        text = self._read(config, user, TIMEOUT_SECONDS)
+        text = self._user_files.read(config, TIMEOUT_SECONDS)
         # ORIGAMI's own file, left by a run that ended without taking it away.
         return None if own_config(text) else text
-
-    def _read(self, path: Path, user: tuple[int, int], timeout: float) -> str:
-        return self._run("head", "-c", str(MAX_CONFIG_BYTES), str(path), timeout=timeout, user=user)
-
-    def _write(self, path: Path, text: str, user: tuple[int, int], timeout: float) -> None:
-        """Put a file into the user's home as theirs, whole or not at all."""
-        fresh = path.with_name(f".{path.name}.tmp")
-        self._run("mkdir", "-p", str(path.parent), timeout=timeout, user=user)
-        # dd reads the input it was started with: a program that opens /dev/stdin anew is refused,
-        # as the pipe is root's.
-        try:
-            self._run("dd", f"of={fresh}", "status=none", timeout=timeout, user=user, feed=text)
-            self._run("chmod", "644", str(fresh), timeout=timeout, user=user)
-            self._run("mv", "-f", str(fresh), str(path), timeout=timeout, user=user)
-        except CommandError, TimeoutError:
-            self._run("rm", "-f", str(fresh), timeout=timeout, user=user)
-            raise
-
-    def _user(self) -> tuple[int, int]:
-        """The user, by the owner of their home; OSError when the home is not there."""
-        owner = self._home.stat()
-        return owner.st_uid, owner.st_gid
 
 
 def layer_loaded(root: Path) -> bool:

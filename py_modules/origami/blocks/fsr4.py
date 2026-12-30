@@ -400,7 +400,7 @@ class Fsr4Block:
         """Replace a file of the user's with this text, as the user."""
         fresh = path.with_name(f".{path.name}.tmp")
         try:
-            # dd reads the input it was started with: see SharpnessBlock._write.
+            # dd reads the input it was started with: see UserFiles.write.
             self._run(
                 "dd", f"of={fresh}", "status=none", timeout=WRITE_SECONDS, user=user, feed=text
             )

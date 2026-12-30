@@ -310,6 +310,13 @@ class FakeInputPlumber:
         return ""
 
 
+def _remove_tree(target: Path) -> None:
+    if target.is_symlink():
+        target.unlink()
+    else:
+        shutil.rmtree(target, ignore_errors=True)
+
+
 def _unlink(targets: list[str]) -> None:
     for target in targets:
         Path(target).unlink(missing_ok=True)
@@ -338,11 +345,11 @@ class FakeUser:
         match args:
             case ("mkdir", "-p", folder):
                 Path(folder).mkdir(parents=True, exist_ok=True)
-            case ("dd", target, "status=none"):
+            case ("dd", target, "status=none") | ("dd", target, "conv=fsync", "status=none"):
                 assert feed is not None
                 Path(target.removeprefix("of=")).write_text(feed, encoding="utf-8")
-            case ("chmod", "644", target):
-                Path(target).chmod(0o644)
+            case ("chmod", mode, target):
+                Path(target).chmod(int(mode, 8))
             case ("mv", "-f", source, target):
                 Path(source).replace(target)
             case ("rm", "-f", *targets):
@@ -350,12 +357,9 @@ class FakeUser:
             case ("sync", "-f", _):
                 pass
             case ("rm", "-rf", "--one-file-system", "--", target):
-                if Path(target).is_symlink():
-                    Path(target).unlink()
-                else:
-                    shutil.rmtree(target, ignore_errors=True)
-            case ("head", "-c", _, source):
-                return Path(source).read_text(encoding="utf-8")
+                _remove_tree(Path(target))
+            case ("head", "-c", size, source):
+                return Path(source).read_bytes()[: int(size)].decode(errors="replace")
             case _:
                 assert self._unpacks(args), f"Unexpected command: {args}"
         return ""

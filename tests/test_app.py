@@ -15,7 +15,7 @@ from origami import app as app_module
 from origami import gyro as gyro_module
 from origami import inputplumber as inputplumber_module
 from origami import power as power_module
-from origami import versions
+from origami import userfiles, versions
 from origami.app import Emit, Environment, Origami
 from origami.blocks import buttons as buttons_block
 from origami.blocks import cleanup as cleanup_block
@@ -23,7 +23,6 @@ from origami.blocks import display as display_block
 from origami.blocks import fans as fans_block
 from origami.blocks import gamepad as gamepad_block
 from origami.blocks import power as power_block
-from origami.blocks import sharpness as sharpness_block
 from origami.blocks.buttons import BUTTON_ACTION, QAM_PRESSED
 from origami.blocks.sharpness import CONFIG as SHARPNESS_CONFIG
 from origami.blocks.sharpness import MANIFEST as SHARPNESS_MANIFEST
@@ -3126,7 +3125,7 @@ def test_restoring_leaves_what_another_plugin_drives_now(
 @pytest.fixture
 def sharpened(ally_x: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A console with the user's home, and ORIGAMI with its layer; returns the home."""
-    monkeypatch.setattr(sharpness_block, "run_blocking", FakeUser())
+    monkeypatch.setattr(userfiles, "run_blocking", FakeUser())
     own_layer(tmp_path / "plugin" / VKBASALT_DIR)
     return ally_x.home()
 
