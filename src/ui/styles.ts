@@ -37,6 +37,10 @@ ${fontFaces}
 .og-root *, .og-root *::before, .og-root *::after { box-sizing: border-box; }
 /* Steam gives every b its own font; a value keeps the font of the line it stands in. */
 .og-root b { font-family: inherit; }
+/* Chinese breaks between any two characters: keeps the last one from standing alone on its line. */
+.og-root:lang(zh) { text-wrap: pretty; }
+/* Not for names of games: to even out two lines it would cut one at its hyphen. */
+.og-root:lang(zh) :is(.og-header__title, .og-row__title, .og-list__item) { text-wrap: wrap; }
 
 /* The panel's scrollbar (ui/scrollbar.tsx): placed over the panel's right edge, it takes no space. */
 .og-scrollbar-anchor { display: none; }
@@ -232,15 +236,15 @@ ${fontFaces}
 .og-row__figure { color: var(--og-accent); font-weight: 700; }
 .og-badge {
   display: inline-block;
-  margin-left: 8px;
   padding: 1px 4px;
   background: var(--og-muted);
   color: var(--og-panel);
   font: 500 10px var(--og-mono);
   letter-spacing: 0;
   white-space: nowrap;
-  vertical-align: 1px;
 }
+/* Beside the title, and under its first letter where the line has no room. */
+:is(.og-card__title, .og-row__title):has(.og-badge) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .og-row__chevron { position: absolute; top: 50%; right: 10px; display: flex; margin-top: -8px; color: var(--og-dim); }
 .og-row.og-focused .og-row__chevron { color: var(--og-accent); }
 

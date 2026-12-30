@@ -286,8 +286,8 @@ describe("what the screen says of builds and downloads", () => {
   const fetch = (step: Fetch["step"], came: number, size: number): Fetch => ({ step, came, size, failure: null });
 
   it("names a build without its architecture", () => {
-    expect(buildTitle("GE-Proton11-16-x86_64")).toBe("GE-Proton 11-16");
-    expect(buildTitle("GE-Proton11-16")).toBe("GE-Proton 11-16");
+    expect(buildTitle("GE-Proton11-16-x86_64")).toBe("GE-\u2060Proton\u00a011-\u206016");
+    expect(buildTitle("GE-Proton11-16")).toBe("GE-\u2060Proton\u00a011-\u206016");
     expect(buildTitle("proton-cachyos-11.0")).toBe("proton-cachyos-11.0");
   });
 

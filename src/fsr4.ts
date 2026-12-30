@@ -212,10 +212,10 @@ export function isNewer(release: ProtonRelease, builds: readonly ProtonBuild[]):
   return here.every(([hasMajor = 0, hasMinor = 0]) => major > hasMajor || (major === hasMajor && minor > hasMinor));
 }
 
-/** A release or a build as the screen names it: "GE-Proton 11-16" for "GE-Proton11-16-x86_64". */
+/** A release or a build as the screen names it: "GE-Proton 11-16", in one line, for "GE-Proton11-16-x86_64". */
 export function buildTitle(name: string): string {
-  const version = /^GE-Proton(\d+-\d+)/.exec(name);
-  return version === null ? name : `GE-Proton ${version[1]}`;
+  const version = /^GE-Proton(\d+)-(\d+)/.exec(name);
+  return version === null ? name : `GE-\u2060Proton\u00a0${version[1]}-\u2060${version[2]}`;
 }
 
 /** Megabytes, whole: what a button names before a download. */
