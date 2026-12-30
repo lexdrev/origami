@@ -21,8 +21,12 @@ MARK = "# Written by ORIGAMI, which puts the file back as its own monitoring is 
 """The first line of ORIGAMI's section, by which it knows its own."""
 SIZES = (20, 24, 28)
 """The heights of the text ORIGAMI offers, in pixels; 24 is MangoHud's own."""
+SCALES = {20: "1.0001", 24: "1.0002", 28: "1.0003"}
+"""A hair over 1 for each height. MangoHud 0.8.4 counts how wide its columns are only as the scale
+changes: with a new height alone the numbers stand in the columns of the old one."""
 BACKGROUNDS = (0, 15, 30, 50)
 """How dark the background is, in percent; 50 is MangoHud's own."""
+SCALE = "font_scale="
 LOOK = (
     "legacy_layout=0",
     "horizontal",
@@ -192,6 +196,7 @@ def preset_text(monitoring: Monitoring) -> str:
         *LOOK,
         f"position={monitoring.place}-left",
         f"font_size={monitoring.size}",
+        f"{SCALE}{SCALES[monitoring.size]}",
         f"background_alpha={monitoring.background / 100:.2f}",
     ]
     for choice in monitoring.blocks:
@@ -204,6 +209,22 @@ def with_preset(text: str, section: str) -> str:
     """The file with this section for level 2, in the place of the one it had or at its end."""
     before, _, after = _split(text)
     return _ended(before) + (_ended(section) if after else section) + after
+
+
+def without_scale(text: str) -> str:
+    """The file with ORIGAMI's section at MangoHud's own scale."""
+    before, section, after = _split(text)
+    lines = section.splitlines(keepends=True)
+    return before + "".join(line for line in lines if not line.startswith(SCALE)) + after
+
+
+def with_scale(text: str) -> str:
+    """The file with ORIGAMI's section at the scale of its size again."""
+    before, section, after = _split(without_scale(text))
+    for size, scale in SCALES.items():
+        line = f"font_size={size}\n"
+        section = section.replace(line, f"{line}{SCALE}{scale}\n")
+    return before + section + after
 
 
 def own_preset(text: str) -> bool:

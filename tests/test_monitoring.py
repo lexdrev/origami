@@ -20,6 +20,7 @@ from origami.journal import ChangeJournal
 from origami.monitoring import (
     FIRST_BLOCKS,
     MARK,
+    SCALES,
     SIZES,
     Block,
     BlockChoice,
@@ -30,6 +31,8 @@ from origami.monitoring import (
     preset_text,
     users_monitoring,
     with_preset,
+    with_scale,
+    without_scale,
 )
 from origami.settings import Settings, describe_changes
 
@@ -63,7 +66,6 @@ time
 """
 """A level 2 written by hand, as on the console."""
 OTHERS = "# my levels\n[preset 1]\nfps_only\n\n{}[preset 4]\ninherit\nfan\n"
-RELOAD = ("mangohudctl", "set", "reload_config", "true")
 
 
 def options(text: str) -> list[str]:
@@ -125,6 +127,7 @@ def test_the_first_set_as_mangohud_reads_it() -> None:
     assert options(text) == [
         "position=top-left",
         "font_size=24",
+        "font_scale=1.0002",
         "background_alpha=0.15",
         "fps",
         "fps_metrics=avg,0.01",
@@ -160,6 +163,7 @@ def test_the_blocks_are_written_in_the_user_s_order_and_the_hidden_ones_are_not(
     assert options(preset_text(chosen)) == [
         "position=bottom-left",
         "font_size=20",
+        "font_scale=1.0001",
         "background_alpha=0.00",
         "custom_text=TIME",
         "time",
@@ -340,32 +344,128 @@ def test_the_file_is_there_while_the_monitoring_is_on(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
+def overlay(tmp_path: Path) -> Path:
+    """mangoapp as it runs in a game session, and a process that ended; returns Steam's file."""
+    steams = tmp_path / "mangohud.8zK1"
+    for pid, name in ((7, "steam"), (8, "mangoapp")):
+        process = tmp_path / "root" / "proc" / str(pid)
+        process.mkdir(parents=True)
+        (process / "comm").write_text(f"{name}\n", encoding="utf-8")
+        (process / "environ").write_bytes(b"HOME=/home\0MANGOHUD_CONFIGFILE=%b\0" % bytes(steams))
+    (tmp_path / "root" / "proc" / "9").mkdir()
+    (tmp_path / "root" / "proc" / "9" / "comm").symlink_to("gone")
+    return steams
+
+
+class Overlay(FakeUser):
+    """A user whose overlay notes the size and the scale each time it reads its levels."""
+
+    def __init__(self, presets: Path) -> None:
+        super().__init__()
+        self.presets = presets
+        self.read: list[tuple[str, str | None]] = []
+
+    def __call__(
+        self,
+        *args: str,
+        timeout: float,
+        user: tuple[int, int] | None = None,
+        feed: str | None = None,
+    ) -> str:
+        before = len(self.rereads)
+        output = super().__call__(*args, timeout=timeout, user=user, feed=feed)
+        if len(self.rereads) > before:
+            text = self.presets.read_text(encoding="utf-8") if self.presets.exists() else ""
+            found = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+            self.read.append((found.get("font_size", ""), found.get("font_scale")))
+        return output
+
+
 def test_the_overlay_reads_its_levels_once_the_changes_have_paused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(monitoring_block, "PAUSE_SECONDS", 0.05)
-    user = FakeUser()
-    block, _ = make_block(tmp_path, user)
+    monkeypatch.setattr(monitoring_block, "COLUMNS_SECONDS", 0.01)
+    steams = overlay(tmp_path)
+    user = Overlay(tmp_path / "root" / "home" / "user" / PRESETS)
+    block, presets = make_block(tmp_path, user)
 
     async def scenario() -> None:
         for size in SIZES:
             await block.follow(Settings(monitoring=Monitoring(size=size)))
-        assert RELOAD not in user.calls
+        assert user.rereads == []
         await asyncio.sleep(0.3)
-        assert user.calls.count(RELOAD) == 1
+        # The columns are counted once the font of the new size is there.
+        assert user.read == [("28", None), ("28", SCALES[28])]
+        assert set(user.rereads) == {steams}
+        assert presets.read_text(encoding="utf-8") == preset_text(Monitoring(size=28))
+
+        # The size stays: the columns do too.
+        await block.follow(Settings(monitoring=Monitoring(size=28, background=50)))
+        await asyncio.sleep(0.3)
+        assert user.read[2:] == [("28", SCALES[28])]
 
         # The same file again leaves the overlay's averages alone.
         again, _ = make_block(tmp_path, user)
-        await again.follow(Settings(monitoring=Monitoring(size=SIZES[-1])))
+        await again.follow(Settings(monitoring=Monitoring(size=28, background=50)))
         await asyncio.sleep(0.3)
-        assert user.calls.count(RELOAD) == 1
+        assert len(user.read) == 3
 
         await block.follow(Settings())
         block.stop()
         await asyncio.sleep(0.3)
-        assert user.calls.count(RELOAD) == 1
+        assert len(user.read) == 3
 
     asyncio.run(scenario())
+
+
+def test_the_users_file_comes_back_into_the_overlay_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(monitoring_block, "PAUSE_SECONDS", 0.05)
+    monkeypatch.setattr(monitoring_block, "COLUMNS_SECONDS", 0.01)
+    overlay(tmp_path)
+    user = Overlay(tmp_path / "root" / "home" / "user" / PRESETS)
+    block, _ = make_block(tmp_path, user)
+
+    async def scenario() -> None:
+        await block.follow(Settings(monitoring=Monitoring()))
+        await asyncio.sleep(0.3)
+        await block.follow(Settings())
+        await asyncio.sleep(0.3)
+        assert user.read[2:] == [("", None)]
+
+    asyncio.run(scenario())
+
+
+def test_a_size_that_could_not_be_drawn_is_told_and_tried_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(monitoring_block, "PAUSE_SECONDS", 0.05)
+    monkeypatch.setattr(monitoring_block, "COLUMNS_SECONDS", 0.01)
+    overlay(tmp_path)
+    user = Overlay(tmp_path / "root" / "home" / "user" / PRESETS)
+    block, _ = make_block(tmp_path, user)
+
+    async def scenario() -> None:
+        await block.follow(Settings(monitoring=Monitoring()))
+        user.failing = "mv"
+        await asyncio.sleep(0.3)
+        assert "Monitoring not drawn for the new size" in caplog.text
+        user.failing = None
+        await block.follow(Settings(monitoring=Monitoring(background=0)))
+        await asyncio.sleep(0.3)
+        assert user.read == [("24", None), ("24", SCALES[24])]
+
+    asyncio.run(scenario())
+
+
+def test_only_origamis_section_changes_its_scale() -> None:
+    text = with_preset("[preset 1]\nfont_scale=1.2\n", preset_text(Monitoring()))
+    bare = without_scale(text)
+    assert bare == text.replace(f"font_scale={SCALES[24]}\n", "")
+    assert "font_scale=1.2\n" in bare
+    assert with_scale(bare) == with_scale(text) == text
 
 
 def test_the_next_start_finds_its_own_file_and_leaves_it(tmp_path: Path) -> None:
@@ -618,14 +718,14 @@ def test_a_failed_write_is_logged_and_the_next_change_tries_again(
     asyncio.run(scenario())
 
 
-def test_without_mangohudctl_the_file_is_written_all_the_same(tmp_path: Path) -> None:
+def test_without_the_overlay_the_file_is_written_all_the_same(tmp_path: Path) -> None:
     user = FakeUser()
     block, presets = make_block(tmp_path, user)
-    user.failing = "mangohudctl"
     asyncio.run(block.follow(Settings(monitoring=Monitoring())))
     assert own_preset(presets.read_text(encoding="utf-8"))
     block.give_back()
     assert not presets.exists()
+    assert user.rereads == []
 
 
 def test_giving_back_does_not_raise(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:

@@ -58,7 +58,6 @@ export const ru: Messages = {
     sharpnessLaunch: "Параметры запуска",
     storageSub: "Свободно на\u00a0диске",
     storageFree: (size) => `свободно\u00a0${size}`,
-    monitoringOwn: "Свой",
     monitoringBlocks: (count) =>
       `Мониторинг · ${count}\u00a0${pluralForm(locale, count, { one: "блок", few: "блока", other: "блоков" })}`,
     monitoringSteam: "Мониторинг как в\u00a0Steam",

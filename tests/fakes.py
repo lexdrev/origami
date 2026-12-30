@@ -335,6 +335,8 @@ class FakeUser:
         self.calls: list[tuple[str, ...]] = []
         self.users: list[tuple[int, int] | None] = []
         self.failing: str | None = None
+        self.rereads: list[Path] = []
+        """The files of Steam's whose first byte was written over itself, for the overlay to see."""
 
     def __call__(
         self,
@@ -362,8 +364,11 @@ class FakeUser:
                 _unlink(targets)
             case ("rmdir", folder):
                 _remove_empty(Path(folder))
-            case ("sync", "-f", _) | ("mangohudctl", "set", "reload_config", "true"):
+            case ("sync", "-f", _):
                 pass
+            case ("dd", source, target, "bs=1", "count=1", "conv=notrunc,nocreat", "status=none"):
+                assert source.removeprefix("if=") == target.removeprefix("of=")
+                self.rereads.append(Path(source.removeprefix("if=")))
             case ("rm", "-rf", "--one-file-system", "--", target):
                 _remove_tree(Path(target))
             case ("head", "-c", size, source):

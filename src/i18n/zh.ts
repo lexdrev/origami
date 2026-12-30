@@ -58,7 +58,6 @@ export const zh: Messages = {
     sharpnessLaunch: "启动选项",
     storageSub: "磁盘可用空间",
     storageFree: (size) => `${size}\u00a0可用`,
-    monitoringOwn: "自定义",
     monitoringBlocks: (count) => `监控 · ${count}\u00a0项`,
     monitoringSteam: "监控与\u00a0Steam\u00a0相同",
     monitoringOther: "其他插件",

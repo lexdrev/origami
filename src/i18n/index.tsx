@@ -120,7 +120,6 @@ export interface Messages {
     /** After the sharpness under the Service tile: the space left on the disk. */
     storageFree(size: string): string;
     /** The Overlay tile while level 2 of Steam's overlay is the user's own, and under it. */
-    monitoringOwn: string;
     monitoringBlocks(count: number): string;
     /** Under the Overlay tile while the level is Steam's, and while another plugin sets it. */
     monitoringSteam: string;

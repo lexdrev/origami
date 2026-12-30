@@ -140,8 +140,8 @@ export function moved(blocks: readonly BlockChoice[], from: number, step: -1 | 1
 
 // How MangoHud 0.8.4 draws it (hud_elements.cpp): a table whose columns are as wide as they need,
 // 8 px apart, with 16 px more and a line after each element. The line starts 8 px from the screen's
-// edge, which the space after its last column stands for here. A value takes four characters and
-// stands at their right; the small font is 0.55 of the text.
+// edge, which the space after its last column stands for here. A value takes four characters, each
+// rounded up to a pixel, and stands at their right; the small font is 0.55 of the text.
 
 const SCREEN_WIDTH = 1920;
 const AFTER_COLUMN = 8;
@@ -244,7 +244,7 @@ function columnsOf({ block, extras }: BlockChoice): Column[][] {
           label("BATT", COLOURS.battery),
           value("97", "%"),
           ...when("power", value("18.4", "W", true)),
-          ...when("time", EMPTY, value("3:42")),
+          ...when("time", EMPTY, value("03:42")),
         ],
       ];
     case "fsr":
@@ -272,7 +272,7 @@ function columnWidth(column: Column, character: number): number {
       return column.text.length * character * scale(column.small);
     case "value": {
       const unit = column.unit === "" ? 0 : 1 + column.unit.length * character * scale(column.smallUnit);
-      return VALUE_CHARACTERS * character + unit;
+      return VALUE_CHARACTERS * Math.ceil(character) + unit;
     }
   }
 }

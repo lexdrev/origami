@@ -58,7 +58,6 @@ export const es: Messages = {
     sharpnessLaunch: "Parámetros de inicio",
     storageSub: "Libre en el\u00a0disco",
     storageFree: (size) => `${size}\u00a0libres`,
-    monitoringOwn: "Propio",
     monitoringBlocks: (count) =>
       `Monitorización · ${count}\u00a0${pluralForm(locale, count, { one: "bloque", other: "bloques" })}`,
     monitoringSteam: "Monitorización como en\u00a0Steam",

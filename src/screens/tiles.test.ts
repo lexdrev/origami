@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Sound, Telemetry, TriggerRumble } from "../backend";
 import { en } from "../i18n/en";
 import { ru } from "../i18n/ru";
-import { FIRST_MONITORING, withShown } from "../monitoring";
+import { FIRST_MONITORING, withSet, withShown } from "../monitoring";
 import { tileTexts, type OwnValues } from "./tiles";
 
 const NBSP = "\u00a0";
@@ -117,12 +117,14 @@ describe("tile texts", () => {
     });
   });
 
-  it("show whose the monitoring is and how much is in it", () => {
+  it("show which set the monitoring is and how much is in it", () => {
     const overlay = (monitoring: OwnValues["monitoring"]) => tileTexts(null, { ...none, monitoring }, ru).overlay;
     const two = withShown(FIRST_MONITORING.blocks.slice(0, 3), "cpu", false);
 
-    expect(overlay(FIRST_MONITORING)).toEqual({ value: "Свой", subtitle: `Мониторинг · 8${NBSP}блоков` });
-    expect(overlay({ ...FIRST_MONITORING, blocks: two }).subtitle).toBe(`Мониторинг · 2${NBSP}блока`);
+    expect(overlay(FIRST_MONITORING)).toEqual({ value: "Главное", subtitle: `Мониторинг · 8${NBSP}блоков` });
+    expect(overlay({ ...FIRST_MONITORING, blocks: two })).toEqual({ value: "Свой", subtitle: `Мониторинг · 2${NBSP}блока` });
+    expect(overlay(withSet(FIRST_MONITORING, "short")).value).toBe("Коротко");
+    expect(overlay(withSet(FIRST_MONITORING, "full")).value).toBe("Подробно");
     expect(overlay({ ...FIRST_MONITORING, enabled: false }).value).toBe("Steam");
     expect(overlay(undefined)).toEqual({ value: "—", subtitle: "Другой плагин" });
     expect(overlay("unknown")).toEqual({ value: "—", subtitle: "" });

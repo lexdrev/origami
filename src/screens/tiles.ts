@@ -16,7 +16,7 @@ import { formatSize } from "../cleanup";
 import { curveName, heldTarget } from "../fans";
 import type { Messages } from "../i18n";
 import { formatNumber, withUnit } from "../i18n/format";
-import { shownBlocks } from "../monitoring";
+import { setOf, shownBlocks } from "../monitoring";
 import { soundStatus } from "../sound";
 import { triggerMode } from "../triggers";
 import { currentVibration, formatVibration } from "../vibration";
@@ -137,7 +137,10 @@ function overlayText(monitoring: OwnValues["monitoring"], t: Messages): TileText
   if (monitoring === undefined) return { value: t.unknown, subtitle: t.main.monitoringOther };
   // Steam's own name, the same in every language.
   if (!monitoring?.enabled) return { value: "Steam", subtitle: t.main.monitoringSteam };
-  return { value: t.main.monitoringOwn, subtitle: t.main.monitoringBlocks(shownBlocks(monitoring.blocks).length) };
+  return {
+    value: t.monitoring.sets[setOf(monitoring.blocks)],
+    subtitle: t.main.monitoringBlocks(shownBlocks(monitoring.blocks).length),
+  };
 }
 
 /**

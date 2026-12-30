@@ -8,6 +8,7 @@ import contextlib
 import logging
 import os
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from origami.monitoring import (
     users_file,
     users_monitoring,
     with_preset,
+    with_scale,
+    without_scale,
 )
 from origami.proc import CommandError
 from origami.settings import Settings
@@ -30,6 +33,8 @@ log = logging.getLogger(__name__)
 
 MANGOAPP = Path("usr/bin/mangoapp")
 """The program that draws Steam's overlay in a game session."""
+CONFIG_FILE = b"MANGOHUD_CONFIGFILE="
+"""In mangoapp's environment: the file Steam writes the level into, which mangoapp watches."""
 PRESETS = Path(".config/MangoHud/presets.conf")
 JOURNAL = ("monitoring", "presets")
 """The file in the journal of changes while ORIGAMI's section is in it; the original is the whole
@@ -38,6 +43,8 @@ TIMEOUT_SECONDS = 5.0
 PAUSE_SECONDS = 0.7
 """How long the choice stays as it is before the overlay reads it: longer than between two steps of
 a block moved with the D-pad."""
+COLUMNS_SECONDS = 0.6
+"""mangoapp looks at its file every 0.1 s and waits as long before it reads it."""
 GIVE_BACK_SECONDS = 1.0
 """Decky ends a plugin 5 s into its removal, and the sound's filter may take 3 s of them."""
 
@@ -67,6 +74,10 @@ class MonitoringBlock:
         self._followed: tuple[Monitoring | None, str | None] | None = None
         """The monitoring and the other plugin that writes the file, as they were last done."""
         self._failed = False
+        self._size: int | None = None
+        """The height of the text in ORIGAMI's section, once this run has written it."""
+        self._drawn_size: int | None = None
+        """The height the overlay last counted its columns for."""
         self._rereading = BackgroundTask("origami-monitoring", self._reread)
         self._lock = asyncio.Lock()
         self._files = threading.Lock()
@@ -146,6 +157,7 @@ class MonitoringBlock:
         if text == current:
             return False
         self._user_files.write(path, text, TIMEOUT_SECONDS)
+        self._size = monitoring.size
         log.info("Monitoring written: %s", monitoring.describe())
         return True
 
@@ -187,6 +199,7 @@ class MonitoringBlock:
                 self._user_files.run("rmdir", str(path.parent), timeout=timeout)
         else:
             self._user_files.write(path, back, timeout)
+        self._size = self._drawn_size = None
         log.info("Monitoring taken away: level 2 is the user's or Steam's again")
         return True
 
@@ -197,19 +210,61 @@ class MonitoringBlock:
         return original if isinstance(original, str) else None
 
     async def _reread(self) -> None:
-        """Have the overlay read its levels anew once the changes have paused.
-
-        MangoHud 0.8.4 can crash when asked too often, and starts its averages over each time.
-        """
+        """Have the overlay read its levels anew once the changes have paused: it starts its
+        averages over each time."""
         await asyncio.sleep(PAUSE_SECONDS)
-        await asyncio.to_thread(self._reload, TIMEOUT_SECONDS)
+        if self._size == self._drawn_size:
+            await asyncio.to_thread(self._reload, TIMEOUT_SECONDS)
+            return
+        size, self._drawn_size = self._size, None
+        try:
+            # The font of the new size first, and the columns counted for it after that.
+            await asyncio.to_thread(self._rescale, without_scale)
+            await asyncio.sleep(COLUMNS_SECONDS)
+            await asyncio.to_thread(self._rescale, with_scale)
+        except (CommandError, TimeoutError, OSError) as error:
+            log.warning("Monitoring not drawn for the new size: %s", error)
+            return
+        self._drawn_size = size
+
+    def _rescale(self, scaled: Callable[[str], str]) -> None:
+        """Change the scale of ORIGAMI's section, and have the overlay read it."""
+        with self._files:
+            path, text = self._presets(TIMEOUT_SECONDS)
+            if text is not None and own_preset(text):
+                self._user_files.write(path, scaled(text), TIMEOUT_SECONDS)
+                self._reload(TIMEOUT_SECONDS)
 
     def _reload(self, timeout: float) -> None:
-        """Ask the overlay to read its levels anew; without it they change with Steam's level."""
+        """Have the overlay read its levels anew, as when Steam changes the level: mangoapp watches
+        Steam's file, and its first byte written over itself is a change.
+
+        MangoHud's own way, mangohudctl, ends mangoapp 0.8.4 now and then: the order clears the
+        buffer a frame's message is being read from, and the overlay's window gets a size of 0.
+        """
+        steams = self._steams_file()
+        if steams is None:
+            return
+        same = (f"if={steams}", f"of={steams}", "bs=1", "count=1", "conv=notrunc,nocreat")
         try:
-            self._user_files.run("mangohudctl", "set", "reload_config", "true", timeout=timeout)
+            self._user_files.run("dd", *same, "status=none", timeout=timeout)
         except (CommandError, TimeoutError, OSError) as error:
             log.info("The overlay reads its levels as Steam's level changes: %s", error)
+
+    def _steams_file(self) -> str | None:
+        """The file mangoapp watches; None while it does not run, as it reads it at its start."""
+        for name in (self._context.root / "proc").glob("[0-9]*/comm"):
+            try:
+                if name.read_bytes().strip() != MANGOAPP.name.encode():
+                    continue
+                variables = (name.parent / "environ").read_bytes().split(b"\0")
+            except OSError:
+                # The process ended meanwhile.
+                continue
+            for item in variables:
+                if item.startswith(CONFIG_FILE):
+                    return os.fsdecode(item.removeprefix(CONFIG_FILE))
+        return None
 
     def _presets(self, timeout: float) -> tuple[Path, str | None]:
         """The user's file, or the one their link leads to, and its text; None where it is not."""
