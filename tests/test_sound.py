@@ -536,6 +536,7 @@ def no_conflicts(sound: str | None = None) -> Conflicts:
         fans=None,
         sound=sound,
         sharpness=None,
+        monitoring=None,
     )
 
 

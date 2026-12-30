@@ -317,6 +317,12 @@ def _remove_tree(target: Path) -> None:
         shutil.rmtree(target, ignore_errors=True)
 
 
+def _remove_empty(folder: Path) -> None:
+    if any(folder.iterdir()):
+        raise CommandError("rmdir exited with 1: Directory not empty", 1)
+    folder.rmdir()
+
+
 def _unlink(targets: list[str]) -> None:
     for target in targets:
         Path(target).unlink(missing_ok=True)
@@ -354,7 +360,9 @@ class FakeUser:
                 Path(source).replace(target)
             case ("rm", "-f", *targets):
                 _unlink(targets)
-            case ("sync", "-f", _):
+            case ("rmdir", folder):
+                _remove_empty(Path(folder))
+            case ("sync", "-f", _) | ("mangohudctl", "set", "reload_config", "true"):
                 pass
             case ("rm", "-rf", "--one-file-system", "--", target):
                 _remove_tree(Path(target))

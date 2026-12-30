@@ -397,6 +397,7 @@ def make_block(
             fans=None,
             sound=None,
             sharpness=None,
+            monitoring=None,
         )
 
     journal = ChangeJournal(tmp_path / "data" / "changes.json")

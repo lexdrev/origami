@@ -24,6 +24,7 @@ from origami.blocks import fans as fans_block
 from origami.blocks import gamepad as gamepad_block
 from origami.blocks import power as power_block
 from origami.blocks.buttons import BUTTON_ACTION, QAM_PRESSED
+from origami.blocks.monitoring import PRESETS
 from origami.blocks.sharpness import CONFIG as SHARPNESS_CONFIG
 from origami.blocks.sharpness import MANIFEST as SHARPNESS_MANIFEST
 from origami.blocks.sharpness import VKBASALT_DIR
@@ -48,6 +49,7 @@ from origami.journal import Change
 from origami.jsonio import JsonValue
 from origami.lighting import CONTROLLER_LIGHTING, Lighting, LightMode
 from origami.magnifier import Magnifier
+from origami.monitoring import Block, Monitoring, own_preset
 from origami.power import Power, PowerKeeper
 from origami.proc import CommandError
 from origami.rumble import SETTINGS_MAP
@@ -3264,6 +3266,60 @@ def test_a_plugin_that_manages_vkbasalt_keeps_it(
         app.stop()
 
     asyncio.run(scenario())
+
+
+def test_the_monitoring_is_offered_where_steam_s_overlay_is_mangohud_s(
+    ally_x: FakeRoot, tmp_path: Path
+) -> None:
+    async def scenario() -> None:
+        ally_x.home()
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        assert not (await app.info()).monitoring
+
+        ally_x.write("usr/bin/mangoapp", "")
+        again = make_app(ally_x, tmp_path)
+        await again.start()
+        assert (await again.info()).monitoring
+
+    asyncio.run(scenario())
+
+
+def test_the_monitoring_is_written_and_the_user_s_own_file_comes_back(
+    ally_x: FakeRoot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(userfiles, "run_blocking", FakeUser())
+    presets = ally_x.home() / PRESETS
+    presets.parent.mkdir(parents=True)
+    presets.write_text("[preset 2]\nfps\n", encoding="utf-8")
+
+    async def scenario() -> Origami:
+        app = make_app(ally_x, tmp_path)
+        await app.start()
+        assert (found := (await app.monitoring()).found) is not None
+        assert [choice.block for choice in found.blocks] == [Block.FPS]
+
+        await app.update_settings({"monitoring": {}})
+        assert own_preset(presets.read_text(encoding="utf-8"))
+        assert (await app.monitoring()).found is None
+        assert await app.changes() == [Change("monitoring", "presets", "[preset 2]\nfps\n")]
+
+        # The blocks the user put together wait for the next time.
+        await app.update_settings({"monitoring": {"size": 28}})
+        restored = await app.restore_all()
+        assert restored.monitoring == Monitoring(enabled=False, size=28)
+        assert presets.read_text(encoding="utf-8") == "[preset 2]\nfps\n"
+        assert await app.changes() == []
+
+        await app.update_settings({"monitoring": {}})
+        app.stop()
+        return app
+
+    app = asyncio.run(scenario())
+    # The overlay needs no plugin to show it: only removing ORIGAMI takes it away.
+    assert own_preset(presets.read_text(encoding="utf-8"))
+    app.uninstall()
+    assert presets.read_text(encoding="utf-8") == "[preset 2]\nfps\n"
 
 
 def test_the_cleanup_is_offered_where_steam_keeps_its_games(

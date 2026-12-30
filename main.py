@@ -118,6 +118,9 @@ class Plugin:
     async def get_sharpness(self) -> JsonValue:
         return to_wire(await self._app.sharpness())
 
+    async def get_monitoring(self) -> JsonValue:
+        return to_wire(await self._app.monitoring())
+
     async def get_storage(self) -> JsonValue:
         return to_wire(await self._app.storage())
 

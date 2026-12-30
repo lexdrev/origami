@@ -227,6 +227,7 @@ async def no_conflicts() -> Conflicts:
         fans=None,
         sound=None,
         sharpness=None,
+        monitoring=None,
     )
 
 

@@ -18,6 +18,7 @@ from origami.blocks.display import DisplayBlock
 from origami.blocks.fans import FansBlock
 from origami.blocks.fsr4 import Fsr4Block, Fsr4State
 from origami.blocks.gamepad import GamepadBlock
+from origami.blocks.monitoring import MonitoringBlock, MonitoringState
 from origami.blocks.overlay import OverlayBlock
 from origami.blocks.overlay import offered as overlay_offered
 from origami.blocks.power import PowerBlock, power_settings_changed
@@ -94,6 +95,8 @@ class Info:
     """Steam keeps its games in the user's home, where ORIGAMI can clean up after them."""
     fsr4: bool
     """The console has the graphics FSR 4's light model is for, and Steam its games here."""
+    monitoring: bool
+    """Steam's overlay reads its levels from a file of the user's that ORIGAMI can write."""
     cpu: CpuRange | None = None
     """How fast the cores may run, for the caps of the boost; None where the driver tells no top."""
 
@@ -157,6 +160,7 @@ class Origami:
             layer=environment.plugin_dir / VKBASALT_DIR,
             companion=SHARPNESS_COMPANION,
         )
+        self._monitoring = MonitoringBlock(context, home=environment.user_home)
         self._video_memory = VideoMemoryBlock(context, environment.data_dir / "vram.json")
         self._cleanup = CleanupBlock(environment.root, home=environment.user_home)
         self._fsr4 = Fsr4Block(context, home=environment.user_home, data=environment.data_dir)
@@ -180,6 +184,7 @@ class Origami:
                 sharpness=await asyncio.to_thread(self._sharpness.supported),
                 cleanup=await asyncio.to_thread(self._cleanup.supported),
                 fsr4=await asyncio.to_thread(self._fsr4.supported, device.board),
+                monitoring=await asyncio.to_thread(self._monitoring.supported),
                 cpu=await asyncio.to_thread(read_range, self._env.root),
             )
             log.info("ORIGAMI %s started, board %s", self._env.version, device.board)
@@ -353,6 +358,11 @@ class Origami:
         await self._started()
         return await self._sharpness.state()
 
+    async def monitoring(self) -> MonitoringState:
+        """Whether the user has a level 2 of the overlay of their own, for the screen."""
+        await self._started()
+        return await self._monitoring.state()
+
     async def storage(self) -> Storage:
         """The disk the user's home is on, for the Service tile and the Cleanup screen."""
         await self._started()
@@ -507,6 +517,7 @@ class Origami:
         self._give_back_controller(owners)
         self._display.give_back_saturation_now(owners.saturation)
         self._sharpness.give_back()
+        self._monitoring.give_back()
         self._sound.give_back()
         log.info("ORIGAMI uninstalled")
 
@@ -530,6 +541,7 @@ class Origami:
         self._overlay.stop()
         self._sound.stop()
         self._sharpness.stop()
+        self._monitoring.stop()
         self._fsr4.stop()
         self._buttons.stop()
         log.info("ORIGAMI stopped")
@@ -542,6 +554,7 @@ class Origami:
         await self._overlay.follow(settings)
         await self._sound.follow(settings)
         await self._sharpness.follow(settings)
+        await self._monitoring.follow(settings)
         # The controller forgets ORIGAMI's lighting and vibration in sleep, and may come back as
         # new devices without the rumble program; the saturation goes back to Steam's on resume,
         # and the clock comes back off where the hardware clock keeps local time.

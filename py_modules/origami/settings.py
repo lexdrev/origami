@@ -14,6 +14,7 @@ from origami.fans import FanCurve, GameFans
 from origami.fsutil import atomic_write_text, set_aside
 from origami.jsonio import expect_bool, parse_object
 from origami.lighting import GameLighting, Lighting
+from origami.monitoring import Monitoring
 from origami.power import BatteryPower, GamePower, Power, kept_apart
 from origami.saturation import MAX_PERCENT as MAX_SATURATION
 from origami.sharpness import GameSharpness, Sharpness
@@ -109,6 +110,8 @@ class Settings:
     """Games with a sharpness of their own, one profile each."""
     fsr4_mark: bool = False
     """The games with FSR 4 show AMD's mark, which names the upscaler that works."""
+    monitoring: Monitoring | None = None
+    """What level 2 of Steam's overlay shows in the games; None until switched on: Steam's own."""
 
     def power_for(self, game: int | None) -> Power:
         """The power a game runs with: its own profile while that is active, else the general."""
@@ -184,10 +187,11 @@ class Settings:
         daily update check stay, and so do the TDP and the games' profiles for the next time ORIGAMI
         manages it, without their CPU boost and its frequency cap: the CPU is the system's
         again. The games' lighting, vibration, fan curves, sounds and sharpness stay too, but
-        waiting: none of them applies until its game's switch goes on again. The mark of FSR 4
+        waiting: none of them applies until its game's switch goes on again. The monitoring waits
+        the same way: its blocks take a while to put together. The mark of FSR 4
         stays as it is: the launch options of the games that still have FSR 4 carry it.
         """
-        on_battery = self.power_on_battery
+        on_battery, monitoring = self.power_on_battery, self.monitoring
         return Settings(
             language=self.language,
             qam_tab=self.qam_tab,
@@ -205,6 +209,7 @@ class Settings:
             game_sound=tuple(replace(profile, active=False) for profile in self.game_sound),
             game_sharpness=tuple(replace(profile, active=False) for profile in self.game_sharpness),
             fsr4_mark=self.fsr4_mark,
+            monitoring=None if monitoring is None else replace(monitoring, enabled=False),
         )
 
     def updated(self, changes: Mapping[str, object]) -> Settings:
@@ -271,12 +276,15 @@ class Settings:
             "sharpness": None if self.sharpness is None else self.sharpness.to_json(),
             "game_sharpness": [profile.to_json() for profile in self.game_sharpness],
             "fsr4_mark": self.fsr4_mark,
+            "monitoring": None if self.monitoring is None else self.monitoring.to_json(),
         }
 
 
-_OPTIONAL: dict[
-    str, type[Lighting | Vibration | TriggerRumble | BatteryPower | FanCurve | Sound | Sharpness]
-] = {
+type Optional = (
+    Lighting | Vibration | TriggerRumble | BatteryPower | FanCurve | Sound | Sharpness | Monitoring
+)
+
+_OPTIONAL: dict[str, type[Optional]] = {
     "lighting": Lighting,
     "vibration": Vibration,
     "trigger_rumble": TriggerRumble,
@@ -284,6 +292,7 @@ _OPTIONAL: dict[
     "fans": FanCurve,
     "sound": Sound,
     "sharpness": Sharpness,
+    "monitoring": Monitoring,
 }
 """Settings that stay None until the user sets them, and the parsers of their values."""
 
@@ -337,14 +346,17 @@ _FIELDS = frozenset(item.name for item in fields(Settings))
 def describe_changes(before: Settings, after: Settings) -> str:
     """The settings that differ, with their new values, for one line of the log.
 
-    A game's profile is told by itself, not the whole list of them.
+    A game's profile is told by itself, not the whole list of them, and the monitoring in short.
     """
     old, new = before.to_json(), after.to_json()
     told = [
         f"{key} {_compact(value)}"
         for key, value in new.items()
-        if key not in _GAME_PROFILES and value != old.get(key)
+        if key not in _GAME_PROFILES and key != "monitoring" and value != old.get(key)
     ]
+    if after.monitoring != before.monitoring:
+        monitoring = after.monitoring
+        told.append(f"monitoring {'null' if monitoring is None else monitoring.describe()}")
     told += _game_changes("game lighting", before.game_lighting, after.game_lighting)
     told += _game_changes("game vibration", before.game_vibration, after.game_vibration)
     told += _game_changes("game", before.game_power, after.game_power)

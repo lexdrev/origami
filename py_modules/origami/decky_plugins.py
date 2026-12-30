@@ -39,6 +39,9 @@ twice, so ORIGAMI then leaves the speakers alone."""
 SHARPNESS_OWNERS = ("vkBasalt Manager",)
 """Plugins that write vkBasalt's configuration in the user's home, which ORIGAMI's sharpness
 writes too; ORIGAMI then leaves vkBasalt alone."""
+MONITORING_OWNERS = ("Panel de Control", "MangoPeel")
+"""Plugins that set what Steam's performance overlay shows, in the file ORIGAMI writes too or past
+it; ORIGAMI then leaves the overlay's levels to them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +77,7 @@ class Conflicts:
     fans: str | None
     sound: str | None
     sharpness: str | None
+    monitoring: str | None
 
 
 def describe(conflicts: Conflicts) -> str:
@@ -102,6 +106,7 @@ def read_conflicts(decky_home: Path) -> Conflicts:
         fans=owner(FAN_OWNERS),
         sound=owner(SOUND_OWNERS),
         sharpness=owner(SHARPNESS_OWNERS),
+        monitoring=owner(MONITORING_OWNERS),
     )
 
 
