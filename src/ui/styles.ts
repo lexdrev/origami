@@ -111,26 +111,27 @@ ${fontFaces}
   color: var(--og-accent);
 }
 
-.og-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Low tiles: the value stands beside the icon, so four rows are less than a row taller than the panel. */
+.og-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .og-tile {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  min-height: 140px;
-  padding: 12px;
+  gap: 5px;
+  min-height: 87px;
+  padding: 8px 10px;
   border: 1px solid var(--og-border);
   border-radius: 2px;
   background: var(--og-surface);
 }
-/* Red things on the tile's screen: a red frame, and their number beside the arrow; focused, the frame is amber. */
+/* Red things on the tile's screen: a red frame, and their number in the arrow's place; focused, the frame is amber. */
 .og-tile--problem { border-color: var(--og-danger-line); }
 .og-tile.og-focused { border-color: var(--og-accent); }
 .og-tile__problems {
   position: absolute;
-  top: 12px;
-  right: 30px;
+  top: 9px;
+  right: 8px;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -138,31 +139,22 @@ ${fontFaces}
   font: 700 11px var(--og-mono);
 }
 .og-tile__problems svg { color: var(--og-danger); }
-.og-tile__chevron { position: absolute; top: 12px; right: 10px; display: flex; color: var(--og-dim); }
+.og-tile__chevron { position: absolute; top: 8px; right: 6px; display: flex; color: var(--og-dim); }
 .og-tile.og-focused .og-tile__chevron { color: var(--og-accent); }
-.og-tile__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--og-border);
-  color: var(--og-accent);
-}
+.og-tile__head { display: flex; align-items: center; gap: 7px; height: 24px; }
+.og-tile__icon { display: flex; color: var(--og-accent); }
 .og-tile__name {
-  margin-top: 2px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.og-tile__value { font: 700 17px var(--og-mono); text-transform: uppercase; white-space: nowrap; }
+.og-tile__value { font-family: var(--og-mono); font-weight: 700; text-transform: uppercase; white-space: nowrap; }
 .og-tile__sub {
-  min-height: 2.7em;
-  margin-top: -4px;
+  margin-top: -2px;
   color: var(--og-muted);
-  font: 500 10px/1.35 var(--og-mono);
+  font: 500 9px/1.3 var(--og-mono);
   text-transform: uppercase;
   /* Its words stay whole: Chinese would otherwise break between any two characters. */
   word-break: keep-all;

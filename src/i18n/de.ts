@@ -32,7 +32,7 @@ export const de: Messages = {
       service: "Service",
     },
     powerNow: (watts) => `jetzt\u00a0${watts}`,
-    boost: (on) => (on ? "CPU-Boost\u00a0an" : "CPU-Boost\u00a0aus"),
+    boost: (on) => (on ? "CPU-\u2060Boost\u00a0an" : "CPU-\u2060Boost\u00a0aus"),
     displaySub: "Sättigung",
     lighting: (on) => (on ? "Beleuchtung\u00a0an" : "Beleuchtung\u00a0aus"),
     gamepadSub: "Griffvibration",

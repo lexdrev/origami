@@ -36,7 +36,7 @@ export const fr: Messages = {
     displaySub: "Saturation",
     lighting: (on) => (on ? "éclairage\u00a0allumé" : "éclairage\u00a0éteint"),
     gamepadSub: "Vibrations",
-    triggers: { off: "sans\u00a0gâchettes", steady: "avec\u00a0gâchettes", taps: "à-coups\u00a0gâchettes" },
+    triggers: { off: "sans\u00a0gâchettes", steady: "avec\u00a0gâchettes", taps: "à-\u2060coups\u00a0gâchettes" },
     curve: (name) => `courbe\u00a0·\u00a0${name}`,
     target: (temp) => `cible\u00a0·\u00a0${temp}`,
     updateAvailable: (version) => `Mise à jour ${version} disponible`,

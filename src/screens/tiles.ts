@@ -76,8 +76,8 @@ const SEPARATOR = " · ";
 const line = (...parts: (string | false)[]) => parts.filter((part) => part !== false).join(SEPARATOR);
 
 /**
- * Current values under the tile names; unknown readings show as a dash. Under the value, what it is
- * and the next thing worth a glance; the styles keep room for two lines, so all tiles stand as tall.
+ * Current values of the tiles; unknown readings show as a dash. Under the tile's name, what the value
+ * is and the next thing worth a glance; the tiles keep room for two lines, so all stand as tall.
  */
 export function tileTexts(telemetry: Telemetry | null, own: OwnValues, t: Messages): TileTexts {
   const number = (value: number, digits = 0) => formatNumber(value, t.locale, digits);

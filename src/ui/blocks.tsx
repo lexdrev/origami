@@ -76,8 +76,17 @@ interface TileProps {
   onOpen: () => void;
   /** Takes the focus when it comes into the panel. */
   preferredFocus?: boolean;
-  /** How many things the block's screen shows red; a red frame and the number beside the arrow. */
+  /** How many things the block's screen shows red; a red frame, and the number in the arrow's place. */
   problems?: number | undefined;
+}
+
+/** The room for a tile's value between the icon and the arrow, or the number of problems, in px. */
+const VALUE_ROOM = { arrow: 66, problems: 58 };
+const VALUE_SIZE = 17;
+
+/** A value too long for its room is set smaller; a character of the mono font is 0.6 of its size. */
+function valueSize(value: string, room: number): number {
+  return Math.min(VALUE_SIZE, Math.floor(room / (value.length * 0.6)));
 }
 
 export function Tile({ icon, name, value, subtitle, onOpen, preferredFocus = false, problems = 0 }: TileProps) {
@@ -85,18 +94,26 @@ export function Tile({ icon, name, value, subtitle, onOpen, preferredFocus = fal
   const className = problems > 0 ? "og-tile og-tile--problem" : "og-tile";
   return (
     <Pressable className={className} action={t.actions.open} preferredFocus={preferredFocus} onPress={onOpen}>
-      <span className="og-tile__chevron">
-        <ChevronIcon />
-      </span>
-      {problems > 0 && (
+      {problems > 0 ? (
         <span className="og-tile__problems">
           <WarningIcon size={12} />
           {problems}
         </span>
+      ) : (
+        <span className="og-tile__chevron">
+          <ChevronIcon />
+        </span>
       )}
-      <span className="og-tile__icon">{icon}</span>
+      <span className="og-tile__head">
+        <span className="og-tile__icon">{icon}</span>
+        <span
+          className="og-tile__value"
+          style={{ fontSize: valueSize(value, problems > 0 ? VALUE_ROOM.problems : VALUE_ROOM.arrow) }}
+        >
+          {value}
+        </span>
+      </span>
       <span className="og-tile__name">{name}</span>
-      <span className="og-tile__value">{value}</span>
       <span className="og-tile__sub">{subtitle}</span>
     </Pressable>
   );

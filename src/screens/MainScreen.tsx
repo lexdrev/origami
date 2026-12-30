@@ -38,7 +38,7 @@ import { useStore } from "../store";
 import { Alert, Screen, Tile } from "../ui/blocks";
 import { IconButton } from "../ui/controls";
 import { DisplayIcon, FansIcon, GamepadIcon, GearIcon, PowerIcon, ServiceIcon, SoundIcon } from "../ui/icons";
-import { scrollToMiddle } from "../ui/scrollTop";
+import { ROWS, scrollByRows } from "../ui/scrollTop";
 import { usePoll } from "../usePoll";
 import { useTelemetry } from "../useTelemetry";
 import { deviceName, systemName } from "./system";
@@ -159,13 +159,13 @@ export function MainScreen() {
       {telemetry.status === "failed" && <Alert title={t.errors.backend}>{telemetry.error}</Alert>}
       {/* Steam moves focus up and down a screen by default; the tiles go every way. Coming in from
           the quick access tabs, the focus lands on the Power tile beside them, not on the gear.
-          The panel keeps the row in focus in its middle. */}
+          The panel stands still while the rows beside the one in focus show. */}
       <Focusable
-        className="og-tiles"
+        className={`og-tiles ${ROWS}`}
         flow-children="grid"
         preferredFocus
         navEntryPreferPosition={ENTER_PREFERRED_CHILD}
-        {...scrollToMiddle}
+        {...scrollByRows}
       >
         <Tile
           icon={<PowerIcon />}

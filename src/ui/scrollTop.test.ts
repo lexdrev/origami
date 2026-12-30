@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { endMargin, middleScroll, scrollMargins, topMargin } from "./scrollTop";
+import { endMargin, middleScroll, scrollMargins, stillScroll, topMargin } from "./scrollTop";
 
 // The main screen in ORIGAMI's tab on the console: the panel is 446 px high, 14 px from the window's
 // top, with Steam's 48 px scroll padding; the tile rows start 111 and 271 px down, each 152 px high.
@@ -87,5 +87,31 @@ describe("scroll with the row in focus in the middle", () => {
     expect(scrollMargins(111, 263, 0, 446, padding)).toEqual({ top: "63px", bottom: "135px" });
     // The last row ends inside the bottom padding.
     expect(scrollMargins(431, 582, 152, 446, padding)).toEqual({ top: "231px", bottom: "-32px" });
+  });
+});
+
+// The low tiles on the console on 2026-12-30: four rows 88 px high in 496 px of content.
+describe("scroll that stands still while the rows beside show", () => {
+  const rows = [
+    [111, 199],
+    [205, 292],
+    [298, 386],
+    [392, 480],
+  ] as const;
+  const stops = (max: number, places: readonly (readonly [number, number])[] = rows) =>
+    places.map(([top, bottom]) => stillScroll(top, bottom, 446, 36, max));
+
+  it("keeps the first two rows at the top and the last two at the end", () => {
+    expect(stops(50)).toEqual([0, 0, 50, 50]);
+    expect(stops(70)).toEqual([0, 0, 70, 70]);
+  });
+
+  it("does not scroll a panel that shows it all", () => {
+    expect(stops(0, rows.slice(0, 3))).toEqual([0, 0, 0]);
+    expect(stops(-20, rows.slice(0, 3))).toEqual([0, 0, 0]);
+  });
+
+  it("centres a row with one beside it out of view at both ends", () => {
+    expect(stillScroll(431, 583, 446, 36, 480)).toBe(middleScroll(431, 583, 446, 36, 480));
   });
 });

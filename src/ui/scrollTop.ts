@@ -16,6 +16,12 @@ import { scrollingBox } from "./scrollbar";
 // battery under the Power screen, is reached by no focus, and whatever of it is lower than the
 // scroll padding stays cut by the panel's edge. On that last element the screen brings the panel
 // to its end, with a scroll margin down to it for Steam's own scroll.
+// A group of rows inside the screen has its own way (below). Steam asks the screen first and the group
+// after it, and a scroll the screen has started goes on where the group finds the panel in place
+// already: the screen leaves such a group to itself.
+
+/** The class of a group with scrollToMiddle or scrollByRows. */
+export const ROWS = "og-rows";
 
 /** The part of Steam's navigation node (CNavigationTreeNode) the screen reads. */
 interface NavNode {
@@ -37,7 +43,7 @@ export const scrollToEnds: ScrollHandler = {
   fnScrollIntoViewHandler: ({ Element: element }, _previous, group) => {
     // The panel lives in the quick access window, with its own HTMLElement.
     const view = element?.ownerDocument.defaultView;
-    if (element && view && element instanceof view.HTMLElement) {
+    if (element && view && element instanceof view.HTMLElement && !element.closest(`.${ROWS}`)) {
       const box = scrollingBox(element);
       if (box) {
         const style = view.getComputedStyle(box);
@@ -88,9 +94,14 @@ export function endMargin(element: HTMLElement, box: HTMLElement, paddingTop: nu
 // its end, as that is as far as it scrolls. The group scrolls the panel itself, and gives the element
 // scroll margins with which Steam's own scroll to it ends at the same place.
 
-export const scrollToMiddle: ScrollHandler = {
-  scrollIntoViewWhenChildFocused: true,
-  fnScrollIntoViewHandler: ({ Element: element }) => {
+export const scrollToMiddle = rowScroll(middleScroll);
+
+/** The same for rows of one height, such as the tiles, but the panel moves only when it has to. */
+export const scrollByRows = rowScroll(stillScroll);
+
+/** `place` tells how far the panel stands for the row in focus. */
+function rowScroll(place: typeof middleScroll): ScrollHandler {
+  const fnScrollIntoViewHandler: ScrollHandler["fnScrollIntoViewHandler"] = ({ Element: element }) => {
     const view = element?.ownerDocument.defaultView;
     if (element && view && element instanceof view.HTMLElement) {
       const box = scrollingBox(element);
@@ -100,7 +111,7 @@ export const scrollToMiddle: ScrollHandler = {
         const rect = element.getBoundingClientRect();
         const top = rect.top - start;
         const bottom = top + rect.height;
-        const target = middleScroll(
+        const target = place(
           top,
           bottom,
           box.clientHeight,
@@ -119,8 +130,9 @@ export const scrollToMiddle: ScrollHandler = {
       }
     }
     return true;
-  },
-};
+  };
+  return { scrollIntoViewWhenChildFocused: true, fnScrollIntoViewHandler };
+}
 
 /**
  * How much of the box's top a title row covers: the tab's title is a sticky element before the
@@ -147,6 +159,18 @@ function coveredTop(element: HTMLElement, box: HTMLElement, view: Window): numbe
 export function middleScroll(top: number, bottom: number, height: number, covered: number, max: number): number {
   const middle = covered + (height - covered) / 2;
   return Math.round(Math.min(Math.max((top + bottom) / 2 - middle, 0), Math.max(max, 0)));
+}
+
+/**
+ * The same for rows of one height: at the box's top while the next row shows there too, at its end
+ * while the row before does, and in the middle only between the two.
+ */
+export function stillScroll(top: number, bottom: number, height: number, covered: number, max: number): number {
+  const row = bottom - top;
+  const end = Math.max(max, 0);
+  if (bottom + row <= height) return 0;
+  if (top - row - end >= covered) return end;
+  return middleScroll(top, bottom, height, covered, max);
 }
 
 /**
