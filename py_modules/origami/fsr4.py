@@ -13,7 +13,7 @@ So a game gets FSR 4 from three things: a Proton build that knows FSR4_MODEL, AM
 the disk and variables in the game's launch options. Here ORIGAMI finds the games and the builds
 and tells what a running game does; the frontend writes the launch options and tells Steam.
 
-A non-Steam game is one of the games when its shortcut runs a Windows program from a folder
+A non-Steam game is one of the games when its shortcut runs a Windows program of a game
 with AMD's library: its Proton build and launch options are set as a Steam game's are.
 """
 
@@ -54,6 +54,10 @@ as far as eight folders down: Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdP
 WINDOWS_PROGRAM = ".exe"
 """What the shortcut of a Windows game runs. Another shortcut's program is a launcher or a script,
 and its folder is not a game's."""
+UNREAL_FOLDERS = (Path("Engine/Binaries"), Path("Engine/Plugins"))
+"""What a game on Unreal has at its top, beside the folder its program is in."""
+UNREAL_CLIMB = 3
+"""How far above its program's folder the top of such a game can be: Game/Binaries/Win64."""
 ANTICHEATS = (
     "easyanticheat",
     "battleye",
@@ -152,8 +156,7 @@ def find_games(steam: Path) -> list[Game]:
             if upscaler:
                 games[manifest.app_id] = Game(manifest.app_id, manifest.name, anticheat)
     for shortcut in _windows_games(steam):
-        # Nothing tells where a non-Steam game's folder begins: its program's own is taken.
-        upscaler, anticheat = _survey(Path(shortcut.exe).parent)
+        upscaler, anticheat = _survey(_game_folder(Path(shortcut.exe)))
         if upscaler:
             games[shortcut.app_id] = Game(shortcut.app_id, shortcut.name, anticheat)
     return sorted(games.values(), key=lambda game: game.name.casefold())
@@ -170,6 +173,15 @@ def _windows_games(steam: Path) -> list[Shortcut]:
         for shortcut in shortcuts
         if shortcut.exe.lower().endswith(WINDOWS_PROGRAM) and Path(shortcut.exe).is_absolute()
     ]
+
+
+def _game_folder(program: Path) -> Path:
+    """The folder of a non-Steam game. Nothing tells where it begins but Unreal's own folders;
+    without them it is the program's: the one above may hold other games."""
+    for folder in program.parents[: UNREAL_CLIMB + 1]:
+        if any((folder / part).is_dir() for part in UNREAL_FOLDERS):
+            return folder
+    return program.parent
 
 
 def _survey(folder: Path) -> tuple[bool, bool]:

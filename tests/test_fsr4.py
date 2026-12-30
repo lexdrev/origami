@@ -123,6 +123,33 @@ def test_a_non_steam_game_is_found_by_the_folder_of_its_shortcut_s_program(tmp_p
     assert find_games(steam.folder) == [spider_game]
 
 
+@pytest.mark.parametrize(
+    "program", ["Run.exe", "platform/shop/Run.exe", "Game/Binaries/Win64/Run.exe"]
+)
+def test_a_non_steam_game_on_unreal_is_looked_through_from_its_top(
+    tmp_path: Path, program: str
+) -> None:
+    steam = FakeSteam(tmp_path / "home")
+    games = tmp_path / "games"
+    plugin = games / "Unreal" / "Engine" / "Plugins" / "FSR" / "Binaries" / "ThirdParty" / "Win64"
+    plugin.mkdir(parents=True)
+    (plugin / "amd_fidelityfx_loader_dx12.dll").write_bytes(b"MZ")
+    steam.shortcuts(shortcuts_vdf((SHORTCUT, "Unreal", f"{games}/Unreal/{program}")))
+
+    assert find_games(steam.folder) == [Game(SHORTCUT, "Unreal", False)]
+
+
+def test_a_non_steam_game_does_not_take_the_library_of_the_game_beside_it(tmp_path: Path) -> None:
+    steam = FakeSteam(tmp_path / "home")
+    games = tmp_path / "games"
+    (games / "Plain" / "bin").mkdir(parents=True)
+    (games / "Unreal" / "Engine" / "Plugins").mkdir(parents=True)
+    (games / "Unreal" / "amd_fidelityfx_dx12.dll").write_bytes(b"MZ")
+    steam.shortcuts(shortcuts_vdf((SHORTCUT, "Plain", f"{games}/Plain/bin/plain.exe")))
+
+    assert find_games(steam.folder) == []
+
+
 def test_the_builds_that_pick_the_model_come_newest_first(tmp_path: Path) -> None:
     steam = FakeSteam(tmp_path / "home").folder
     proton_build(
