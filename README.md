@@ -17,21 +17,22 @@
 
 ORIGAMI is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin for the ROG Xbox Ally X on
 Bazzite and the ROG Ally on SteamOS. It puts power, fans, display, stick lighting, gamepad and speaker sound
-settings in one place, sharpens the games' picture, cleans up what Steam leaves on the disk and fixes the
-problems these consoles have on Linux today. It speaks English, Russian, German, Spanish, French and Simplified
-Chinese.
+settings in one place, shows your own monitoring in the games, sharpens their picture, cleans up what Steam leaves
+on the disk and fixes the problems these consoles have on Linux today. It speaks English, Russian, German,
+Spanish, French and Simplified Chinese.
 
 > ORIGAMI is an independent project, not affiliated with ASUS, Microsoft, Valve or the Bazzite team.
 
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/en/main.png" width="16%" alt="Main screen">
-  <img src="assets/screenshots/en/power.png" width="16%" alt="Power">
-  <img src="assets/screenshots/en/fans.png" width="16%" alt="Fans">
-  <img src="assets/screenshots/en/gamepad.png" width="16%" alt="Gamepad">
-  <img src="assets/screenshots/en/service.png" width="16%" alt="Service">
-  <img src="assets/screenshots/en/changes.png" width="16%" alt="System changes">
+  <img src="assets/screenshots/en/main.png" width="13%" alt="Main screen">
+  <img src="assets/screenshots/en/power.png" width="13%" alt="Power">
+  <img src="assets/screenshots/en/fans.png" width="13%" alt="Fans">
+  <img src="assets/screenshots/en/gamepad.png" width="13%" alt="Gamepad">
+  <img src="assets/screenshots/en/service.png" width="13%" alt="Service">
+  <img src="assets/screenshots/en/overlay.png" width="13%" alt="Overlay">
+  <img src="assets/screenshots/en/changes.png" width="13%" alt="System changes">
 </p>
 
 ## What it does
@@ -63,6 +64,12 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   FSR 4 takes, a GE-Proton build and AMD's library, and updates GE-Proton with one button when a newer
   build is out; and a cleanup of the disk: the shader caches of installed games and what removed games left
   behind.
+- **Overlay:** your own monitoring in the games, one line with what you pick: FPS with the average, the 1% low and
+  a graph; the load, temperature, watts and clock speed of the graphics and the processor; memory and video
+  memory; the battery and the time it has left; Steam's FSR, the clock, the refresh rate and HDR. Take one of
+  three ready sets or put together your own, in your order, and choose the text size, the dark background and the
+  top or the bottom of the screen. It takes the place of level 2 of Steam's performance overlay; the other levels
+  stay as they are.
 - **Quick access tab:** the fox in Steam's quick access column at the place you choose, or ORIGAMI only inside the
   Decky tab.
 - **Languages:** English, Russian, German, Spanish, French and Simplified Chinese. ORIGAMI follows Steam's
@@ -89,13 +96,14 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 | The speakers sound flat compared with Windows, where ASUS's Dolby driver processes them | Sound processing: louder with no crackle, wider stereo, clearer voices |
 | The sound may crackle after sleep until a restart if the console's clock is set to local time, as Windows does | Corrects the clock as soon as the console wakes, so the sound stays clean |
 | Games look softer than on Windows, where the driver sharpens them with one switch | Sharpness for the games, with nothing to add to their launch options |
+| Level 2 of Steam's performance overlay says GAMESCOPE instead of FPS, and what it shows can only be changed by editing a file | Your own monitoring on that level, put together in the menu, with FPS called FPS |
 | Shader caches only grow, and a removed game leaves its cache, its prefix and sometimes its folder on the disk | Cleanup lists them with their sizes and removes what you pick |
 
 Fixes you have not decided on yet are red in ORIGAMI. Once you switch one on or off yourself, it turns grey.
 
 ## Tested on
 
-- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261221, kernel 7.3.9-ogc1.1, InputPlumber 0.86.1,
+- **ROG Xbox Ally X** (board RC73XA): Bazzite 45.20261228, kernel 7.3.9-ogc1.1, InputPlumber 0.86.1,
   Decky Loader 4.0.0
 - **ROG Ally** (board RC71L): SteamOS 3.9.5, kernel 7.2.7-valve2, InputPlumber 0.78.0, Decky Loader 3.3.1
 
@@ -118,6 +126,9 @@ of their own, and the other two models have none yet.
 
 The sharpness and the cleanup are on every model. The sharpness comes with its own copy of the layer that does
 the sharpening, so it does not depend on what the system has; so far it has been tried on Bazzite only.
+
+The Overlay tile is on every model whose system draws Steam's performance overlay with MangoHud, as Bazzite does;
+so far the monitoring has been tried on the ROG Xbox Ally X only.
 
 FSR 4.1.2 Lite is on all five models. AMD made its light model for the graphics of the ROG Xbox Ally X and the
 X20; so far it has been tried on the ROG Xbox Ally X only. On the other three it is not known yet whether it
@@ -146,10 +157,10 @@ stops for a moment and the system gets its own settings back, so update outside 
 ## Undo everything
 
 **Settings → System changes** lists what ORIGAMI has changed. **Restore everything** brings back the factory
-values, removes ORIGAMI's files and switches its fixes, the sound processing and the sharpness off; Steam sets
-the TDP again. Removing the plugin in Decky does the same first. What the cleanup removed does not come back, and
-the video memory keeps the size you chose, because it is a setting of the BIOS: change it on the Power screen
-before removing the plugin, or in the BIOS later.
+values, removes ORIGAMI's files and switches its fixes, the sound processing, the sharpness and the monitoring
+off; Steam sets the TDP again. Removing the plugin in Decky does the same first. What the cleanup removed does
+not come back, and the video memory keeps the size you chose, because it is a setting of the BIOS: change it on
+the Power screen before removing the plugin, or in the BIOS later.
 
 A game with FSR 4.1.2 Lite runs on GE-Proton and has ORIGAMI's variables in its launch options. Switching
 FSR 4 off in the game, or **Restore everything**, gives the game its own Proton build and launch options
@@ -162,11 +173,14 @@ in the game's properties in Steam.
 While the gyro fix is on, ORIGAMI keeps one file outside its folders:
 `/etc/inputplumber/devices.d/50-rog_xbox_ally.yaml`. While a game runs with the sharpness on, it keeps three
 more in your home folder: two in `~/.local/share/vulkan/implicit_layer.d/` and `~/.config/vkBasalt/vkBasalt.conf`.
-They are gone as the game ends, and a `vkBasalt.conf` of your own is put back.
+They are gone as the game ends, and a `vkBasalt.conf` of your own is put back. While the monitoring is on, its set
+is in `~/.config/MangoHud/presets.conf`; once you switch it off, your own file comes back as it was, or the file
+is removed if you had none.
 
-If another plugin already controls the power, the fans, the lighting, the saturation, the vibration, the sound
-or the sharpness, ORIGAMI leaves that part alone and shows which plugin has it. The same goes for any other app
-that processes the speakers' sound, and for a game whose launch options set the sharpening themselves.
+If another plugin already controls the power, the fans, the lighting, the saturation, the vibration, the sound,
+the sharpness or the overlay, ORIGAMI leaves that part alone and shows which plugin has it. The same goes for
+any other app that processes the speakers' sound, and for a game whose launch options set the sharpening
+themselves.
 
 ## Privacy
 
@@ -193,6 +207,7 @@ Questions and ideas are welcome on Reddit too: message me at
 - [Open Gaming Collective](https://github.com/OpenGamingCollective), for the kernel fixes for the Ally X
 - [Linux Studio Plugins](https://lsp-plug.in), for the compressor and the limiter of the speaker filter
 - [vkBasalt](https://github.com/DadSchoorse/vkBasalt), for the layer that sharpens the games
+- [MangoHud](https://github.com/flightlessmango/MangoHud), for the overlay that draws the monitoring
 
 ## License
 
