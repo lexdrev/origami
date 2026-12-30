@@ -50,6 +50,7 @@ export const ru: Messages = {
     soundNoSpeakers: "Динамики не\u00a0найдены",
     soundWidths: { off: "объём\u00a0выкл", moderate: "объём\u00a0умеренно", strong: "объём\u00a0сильно" },
     soundVoices: "голоса\u00a0чётче",
+    soundVoicesNow: (on) => (on ? "голоса\u00a0чётче\u00a0вкл" : "голоса\u00a0чётче\u00a0выкл"),
     sharpnessSub: "Резкость в\u00a0играх",
     sharpnessOff: "Выкл",
     sharpnessOther: "Другой плагин",

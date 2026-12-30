@@ -207,7 +207,8 @@ let settings: Settings = {
       active: false,
     },
   ],
-  sound: { enabled: true, volumeDb: 4, width: "moderate", voices: true },
+  // "?novoices" keeps the voices as they are in the speakers' sound.
+  sound: { enabled: true, volumeDb: 4, width: "moderate", voices: !query.has("novoices") },
   gameSound: [
     {
       appId: 1920490,

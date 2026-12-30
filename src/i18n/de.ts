@@ -50,6 +50,7 @@ export const de: Messages = {
     soundNoSpeakers: "Keine Lautsprecher",
     soundWidths: { off: "Breite\u00a0aus", moderate: "Breite\u00a0mittel", strong: "Breite\u00a0stark" },
     soundVoices: "Stimmen\u00a0klarer",
+    soundVoicesNow: (on) => (on ? "Stimmen\u00a0klarer\u00a0an" : "Stimmen\u00a0klarer\u00a0aus"),
     sharpnessSub: "Spielschärfe",
     sharpnessOff: "Aus",
     sharpnessOther: "Anderes Plugin",

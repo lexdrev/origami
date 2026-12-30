@@ -152,6 +152,6 @@ function soundText(sound: OwnValues["sound"], state: SoundState | null, t: Messa
   if (status === "failed") return { value: t.unknown, subtitle: t.main.soundFailed };
   return {
     value: t.sound.volumes[sound.volumeDb],
-    subtitle: line(t.main.soundWidths[sound.width], sound.voices && t.main.soundVoices),
+    subtitle: line(t.main.soundWidths[sound.width], t.main.soundVoicesNow(sound.voices)),
   };
 }

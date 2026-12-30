@@ -74,8 +74,11 @@ describe("tile texts", () => {
     const sound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
     const text = (own: Partial<Sound>) => tileTexts(allyX, { ...none, sound: { ...sound, ...own } }, ru).sound;
 
-    expect(text({})).toEqual({ value: `+4${NBSP}дБ`, subtitle: `объём${NBSP}умеренно · голоса${NBSP}чётче` });
-    expect(text({ volumeDb: 0, width: "off", voices: false })).toEqual({ value: "Обычная", subtitle: `объём${NBSP}выкл` });
+    expect(text({})).toEqual({ value: `+4${NBSP}дБ`, subtitle: `объём${NBSP}умеренно · голоса${NBSP}чётче${NBSP}вкл` });
+    expect(text({ volumeDb: 0, width: "off", voices: false })).toEqual({
+      value: "Обычная",
+      subtitle: `объём${NBSP}выкл · голоса${NBSP}чётче${NBSP}выкл`,
+    });
     expect(text({ enabled: false }).value).toBe("Выкл");
   });
 

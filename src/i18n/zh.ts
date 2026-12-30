@@ -50,6 +50,7 @@ export const zh: Messages = {
     soundNoSpeakers: "未找到扬声器",
     soundWidths: { off: "声场\u00a0关", moderate: "声场\u00a0适中", strong: "声场\u00a0强" },
     soundVoices: "人声更清晰",
+    soundVoicesNow: (on) => (on ? "人声更清晰\u00a0开" : "人声更清晰\u00a0关"),
     sharpnessSub: "游戏锐度",
     sharpnessOff: "关闭",
     sharpnessOther: "其他插件",

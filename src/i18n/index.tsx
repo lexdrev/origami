@@ -94,7 +94,9 @@ export interface Messages {
     soundFailed: string;
     soundNoSpeakers: string;
     soundWidths: Record<SoundWidth, string>;
+    /** Among a game's own settings, only where they are on; the tile tells both ways. */
     soundVoices: string;
+    soundVoicesNow(on: boolean): string;
     /** Under the Service tile; its value while the sharpness is off, and while another plugin sets it. */
     sharpnessSub: string;
     sharpnessOff: string;
