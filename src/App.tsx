@@ -15,6 +15,7 @@ import { Fsr4Screen } from "./screens/Fsr4Screen";
 import { GamepadScreen, GameVibrationScreen } from "./screens/GamepadScreen";
 import { LanguageScreen } from "./screens/LanguageScreen";
 import { MainScreen } from "./screens/MainScreen";
+import { OverlayBlocksScreen, OverlayScreen } from "./screens/OverlayScreen";
 import {
   FanProfilesScreen,
   GameProfilesScreen,
@@ -61,6 +62,8 @@ const screens: Record<ScreenId, ComponentType> = {
   vibrationProfiles: VibrationProfilesScreen,
   vibrationProfile: GameVibrationScreen,
   armouryCrate: ArmouryCrateScreen,
+  overlay: OverlayScreen,
+  overlayBlocks: OverlayBlocksScreen,
   settings: SettingsScreen,
   language: LanguageScreen,
   qamTab: QamTabScreen,

@@ -138,6 +138,17 @@ export function ServiceIcon() {
   );
 }
 
+/** A screen with the line of the monitoring along its top, and the frames it counts. */
+export function OverlayIcon() {
+  return (
+    <TileIcon>
+      <polygon points="2.5,4.5 21.5,4.5 21.5,19.5 2.5,19.5" {...open} />
+      <polygon points="2.5,4.5 21.5,4.5 21.5,9.5 2.5,9.5" {...face} />
+      <polyline points="5.5,16.2 9,13 12,15.4 15,12.6 18.5,14.6" {...open} />
+    </TileIcon>
+  );
+}
+
 export function GearIcon({ size = 20 }: IconProps) {
   return (
     <svg
@@ -180,6 +191,15 @@ export const DownIcon = () => <StrokeIcon size={14} width={2.4} d="M5 9l7 7 7-7"
 export const ChevronIcon = () => <StrokeIcon size={16} width={2.2} d="M9 5l7 7-7 7" />;
 export const CheckIcon = () => <StrokeIcon size={12} width={3} d="M4 12l5 5L20 6" />;
 export const LockIcon = () => <StrokeIcon size={11} width={2.4} d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" />;
+
+/** Six dots: a row that can be moved. */
+export function GripIcon() {
+  return (
+    <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
+      {[1, 6.5, 12].flatMap((y) => [1, 6].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="3" height="3" />))}
+    </svg>
+  );
+}
 
 /** A thermometer beside a temperature, in the tile icons' amber. */
 export function ThermometerIcon() {

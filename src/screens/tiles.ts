@@ -3,6 +3,7 @@
 
 import type {
   FanCurve,
+  Monitoring,
   Sharpness,
   Sound,
   SoundState,
@@ -15,6 +16,7 @@ import { formatSize } from "../cleanup";
 import { curveName, heldTarget } from "../fans";
 import type { Messages } from "../i18n";
 import { formatNumber, withUnit } from "../i18n/format";
+import { shownBlocks } from "../monitoring";
 import { soundStatus } from "../sound";
 import { triggerMode } from "../triggers";
 import { currentVibration, formatVibration } from "../vibration";
@@ -31,6 +33,7 @@ export interface TileTexts {
   gamepad: TileText;
   sound: TileText;
   service: TileText;
+  overlay: TileText;
 }
 
 /** What ORIGAMI sets itself and reads apart from the telemetry. */
@@ -69,6 +72,11 @@ export interface OwnValues {
   sharpness: Sharpness | null | undefined | "unknown" | "launch" | "none";
   /** The disk of the user's home, where ORIGAMI can clean up after Steam; null elsewhere and until read. */
   storage: Storage | null;
+  /**
+   * The monitoring in the games, null until switched on; undefined while another plugin sets it,
+   * "unknown" until the settings and the other plugins are read.
+   */
+  monitoring: Monitoring | null | undefined | "unknown";
 }
 
 const SEPARATOR = " · ";
@@ -120,7 +128,16 @@ export function tileTexts(telemetry: Telemetry | null, own: OwnValues, t: Messag
     },
     sound: soundText(own.sound, own.soundState, t),
     service: serviceText(own.sharpness, own.storage, t),
+    overlay: overlayText(own.monitoring, t),
   };
+}
+
+function overlayText(monitoring: OwnValues["monitoring"], t: Messages): TileText {
+  if (monitoring === "unknown") return { value: t.unknown, subtitle: "" };
+  if (monitoring === undefined) return { value: t.unknown, subtitle: t.main.monitoringOther };
+  // Steam's own name, the same in every language.
+  if (!monitoring?.enabled) return { value: "Steam", subtitle: t.main.monitoringSteam };
+  return { value: t.main.monitoringOwn, subtitle: t.main.monitoringBlocks(shownBlocks(monitoring.blocks).length) };
 }
 
 /**

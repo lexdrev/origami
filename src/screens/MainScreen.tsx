@@ -37,7 +37,16 @@ import {
 import { useStore } from "../store";
 import { Alert, Screen, Tile } from "../ui/blocks";
 import { IconButton } from "../ui/controls";
-import { DisplayIcon, FansIcon, GamepadIcon, GearIcon, PowerIcon, ServiceIcon, SoundIcon } from "../ui/icons";
+import {
+  DisplayIcon,
+  FansIcon,
+  GamepadIcon,
+  GearIcon,
+  OverlayIcon,
+  PowerIcon,
+  ServiceIcon,
+  SoundIcon,
+} from "../ui/icons";
 import { ROWS, scrollByRows } from "../ui/scrollTop";
 import { usePoll } from "../usePoll";
 import { useTelemetry } from "../useTelemetry";
@@ -68,6 +77,7 @@ export function MainScreen() {
   const fanHold = plugin.status === "ready" && plugin.value.fanHold !== null;
   const sharpening = plugin.status === "ready" && plugin.value.sharpness;
   const cleaning = plugin.status === "ready" && plugin.value.cleanup;
+  const monitoring = plugin.status === "ready" && plugin.value.monitoring;
   const disk = useStore(storage);
   // Steam's own setting, changed from Steam's settings page too; other plugins and the controller
   // can change between visits as well.
@@ -132,6 +142,7 @@ export function MainScreen() {
                   : undefined
                 : sharpnessFor(setting, running)
             : "unknown",
+      monitoring: setting && others ? (others.monitoring === null ? setting.monitoring : undefined) : "unknown",
     },
     t,
   );
@@ -225,6 +236,18 @@ export function MainScreen() {
             problems={problems?.service}
             onOpen={() => {
               navigate("service");
+            }}
+          />
+        )}
+        {/* Only where Steam's performance overlay is MangoHud's. */}
+        {monitoring && (
+          <Tile
+            icon={<OverlayIcon />}
+            name={t.main.tiles.overlay}
+            {...tiles.overlay}
+            problems={problems?.overlay}
+            onOpen={() => {
+              navigate("overlay");
             }}
           />
         )}

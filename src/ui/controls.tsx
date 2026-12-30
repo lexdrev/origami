@@ -23,6 +23,10 @@ interface PressableProps {
   preferredFocus?: boolean;
   /** What the X button does while the element has focus, shown by Steam next to it. */
   secondary?: SecondaryAction;
+  /** What the B button does while the element has focus, in place of going a screen back. */
+  cancel?: SecondaryAction;
+  /** Takes the D-pad while the element has focus; false leaves a direction to Steam. */
+  onDirection?: (event: GamepadEvent) => boolean;
   style?: CSSProperties;
   children?: ReactNode;
 }
@@ -35,7 +39,7 @@ interface SecondaryAction {
 /** Base of every interactive element: reachable with the D-pad, activated with A or a tap. */
 export function Pressable(props: PressableProps) {
   const { className, onPress, action, label, pressed, sound, disabled = false, preferredFocus = false } = props;
-  const { secondary, style, children } = props;
+  const { secondary, cancel, onDirection, style, children } = props;
   return (
     <Focusable
       className={disabled ? `${className} og-disabled` : className}
@@ -57,6 +61,14 @@ export function Pressable(props: PressableProps) {
         onSecondaryButton: secondary.onPress,
         onSecondaryActionDescription: secondary.action,
       })}
+      {...(cancel !== undefined && {
+        onCancelButton: (event: GamepadEvent) => {
+          event.stopPropagation();
+          cancel.onPress();
+        },
+        onCancelActionDescription: cancel.action,
+      })}
+      {...(onDirection !== undefined && { onGamepadDirection: onDirection })}
     >
       {children}
     </Focusable>

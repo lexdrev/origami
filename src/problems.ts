@@ -69,6 +69,7 @@ export interface TileProblems {
   gamepad: number;
   sound: number;
   service: number;
+  overlay: number;
 }
 
 const count = (...red: boolean[]) => red.filter(Boolean).length;
@@ -101,5 +102,6 @@ export function tileProblems(sources: ProblemSources): TileProblems {
     ),
     sound: count(conflicts.sound !== null, sources.clockCrackle === true && unset(settings.clockFix)),
     service: count(conflicts.sharpness !== null || sources.sharpnessNotice),
+    overlay: count(conflicts.monitoring !== null),
   };
 }

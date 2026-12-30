@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Sound, Telemetry, TriggerRumble } from "../backend";
 import { en } from "../i18n/en";
 import { ru } from "../i18n/ru";
+import { FIRST_MONITORING, withShown } from "../monitoring";
 import { tileTexts, type OwnValues } from "./tiles";
 
 const NBSP = "\u00a0";
@@ -20,6 +21,7 @@ const none = {
   soundState: null,
   sharpness: undefined,
   storage: null,
+  monitoring: undefined,
 };
 
 const allyX: Telemetry = {
@@ -48,6 +50,7 @@ describe("tile texts", () => {
       sound: null,
       sharpness: null,
       storage: null,
+      monitoring: null,
     };
 
     expect(tileTexts(allyX, own, ru)).toEqual({
@@ -57,6 +60,7 @@ describe("tile texts", () => {
       gamepad: { value: "50%", subtitle: `Вибрация ручек · триггеры${NBSP}выкл` },
       sound: { value: "Выкл", subtitle: `Динамики как в${NBSP}системе` },
       service: { value: "Выкл", subtitle: `Резкость в${NBSP}играх` },
+      overlay: { value: "Steam", subtitle: `Мониторинг как в${NBSP}Steam` },
     });
   });
 
@@ -111,6 +115,17 @@ describe("tile texts", () => {
       value: "—",
       subtitle: "Другая программа",
     });
+  });
+
+  it("show whose the monitoring is and how much is in it", () => {
+    const overlay = (monitoring: OwnValues["monitoring"]) => tileTexts(null, { ...none, monitoring }, ru).overlay;
+    const two = withShown(FIRST_MONITORING.blocks.slice(0, 3), "cpu", false);
+
+    expect(overlay(FIRST_MONITORING)).toEqual({ value: "Свой", subtitle: `Мониторинг · 8${NBSP}блоков` });
+    expect(overlay({ ...FIRST_MONITORING, blocks: two }).subtitle).toBe(`Мониторинг · 2${NBSP}блока`);
+    expect(overlay({ ...FIRST_MONITORING, enabled: false }).value).toBe("Steam");
+    expect(overlay(undefined)).toEqual({ value: "—", subtitle: "Другой плагин" });
+    expect(overlay("unknown")).toEqual({ value: "—", subtitle: "" });
   });
 
   it("show how the triggers rumble", () => {

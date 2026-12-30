@@ -4,6 +4,7 @@
 // Browser stand-in for @decky/api with readings taken from the console (HARDWARE.md).
 
 import type {
+  BlockChoice,
   Cleaned,
   CleanupItem,
   CleanupScan,
@@ -16,6 +17,8 @@ import type {
   HeldPower,
   HoldFans,
   Info,
+  Monitoring,
+  MonitoringState,
   Settings,
   SharpnessGameState,
   SharpnessState,
@@ -79,6 +82,7 @@ const info: Info = {
   sharpness: true,
   cleanup: true,
   fsr4: true,
+  monitoring: true,
   // The Z2 Extreme of the Ally X: 2.0 GHz without the boost, up to 5.1 GHz with it.
   cpu: { nominalMhz: 2000, topMhz: 5091 },
 };
@@ -108,6 +112,25 @@ if (query.has("steamos")) {
   info.steamButtons = { rear: ["l5", "r5"], held: null };
   info.overlayMenu = false;
 }
+
+// "?monitoring" starts with the monitoring on, "?monitoring=full" with that set too large to fit.
+const line = (names: string): BlockChoice[] =>
+  names.split(" ").map((name) => {
+    const [block, extras] = name.split(":");
+    return { block, shown: true, extras: extras?.split(",") ?? [] } as BlockChoice;
+  });
+const MAIN_LINE = "fps:average,low,graph gpu:temperature,power cpu:temperature,power ram vram battery:time fsr clock";
+const FULL_LINE =
+  "fps:average,low,graph gpu:temperature,power,clock cpu:temperature,power,clock ram vram battery:time,power fsr clock";
+const monitoring: Monitoring = {
+  enabled: true,
+  blocks: line(query.get("monitoring") === "full" ? FULL_LINE : MAIN_LINE),
+  own: null,
+  ownSize: null,
+  size: 24,
+  background: 15,
+  place: "top",
+};
 
 let settings: Settings = {
   language: "auto",
@@ -234,6 +257,7 @@ let settings: Settings = {
     { appId: 1091500, name: "Cyberpunk 2077", sharpness: { enabled: false, strength: 40 }, active: true },
   ],
   fsr4Mark: false,
+  monitoring: query.has("monitoring") ? monitoring : null,
 };
 // Steam's value, as gamescope shows it on the console while nothing else sets it.
 const STEAM_SATURATION = 100;
@@ -249,6 +273,8 @@ const conflicts: Conflicts = {
   sound: query.has("soundplugin") ? "Sound Plugin" : null,
   // "?sharpplugin" stands for another plugin that sets the sharpening layer itself.
   sharpness: query.has("sharpplugin") ? "Sharpness Plugin" : null,
+  // "?overlayplugin" stands for another plugin that writes the levels of Steam's overlay itself.
+  monitoring: query.has("overlayplugin") ? "Overlay Plugin" : null,
 };
 const changes: Change[] = [
   { module: "power", key: "tdp", original: null },
@@ -289,6 +315,7 @@ function restoreAll(): Settings {
     gameSound: settings.gameSound.map((game) => ({ ...game, active: false })),
     sharpness: null,
     gameSharpness: settings.gameSharpness.map((game) => ({ ...game, active: false })),
+    monitoring: settings.monitoring === null ? null : { ...settings.monitoring, enabled: false },
   };
   // The games with FSR 4 are switched off by the frontend, through Steam, before this.
   changes.splice(0, changes.length, ...changes.filter((change) => change.module === "fsr4"));
@@ -391,6 +418,11 @@ const routes: Record<string, (...args: never[]) => unknown> = {
   set_game: () => undefined,
   game_starting: () => undefined,
   get_sharpness: sharpnessState,
+  // "?ownline" is a level 2 the user has made without ORIGAMI, "?linefailed" a file that takes no change.
+  get_monitoring: (): MonitoringState => ({
+    found: query.has("ownline") ? { ...monitoring, blocks: line("fps:average,low gpu cpu clock:seconds,label") } : null,
+    failed: query.has("linefailed"),
+  }),
   get_storage: () => STORAGE,
   scan_cleanup: scanCleanup,
   clean_up: cleanUp,

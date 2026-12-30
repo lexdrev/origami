@@ -10,6 +10,7 @@ import {
   type HeldPower,
   type Info,
   type Lighting,
+  type MonitoringState,
   type Settings,
   type CleanupScan,
   type SharpnessState,
@@ -39,6 +40,7 @@ export const sharpnessState = createStore<Loadable<SharpnessState>>({ status: "l
 export const storage = createStore<Loadable<Storage>>({ status: "loading" });
 export const cleanupScan = createStore<Loadable<CleanupScan>>({ status: "loading" });
 export const fsr4State = createStore<Loadable<Fsr4State>>({ status: "loading" });
+export const monitoringState = createStore<Loadable<MonitoringState>>({ status: "loading" });
 export const videoMemory = createStore<Loadable<VideoMemory | null>>({ status: "loading" });
 export const steamLanguage = createStore<Language>("en");
 /** The last failed action, shown until the next one succeeds. */
@@ -118,6 +120,11 @@ export function refreshSound(): Promise<void> {
 /** Whether the running game has the sharpening layer; games start and end while the screen is open. */
 export function refreshSharpness(): Promise<void> {
   return load(sharpnessState, backend.getSharpness);
+}
+
+/** Whether the user has a level 2 of their own; a file of theirs, so this is read when its screen opens. */
+export function refreshMonitoring(): Promise<void> {
+  return load(monitoringState, backend.getMonitoring);
 }
 
 /** The free space, for the Service tile where it has nothing else to show. */
@@ -305,6 +312,8 @@ export const setGameSound = liveSetting("gameSound", refreshSound);
 export const setGamePower = liveSetting("gamePower", refreshHeldPower);
 /** Saves the sharpness; a game takes it as it starts. */
 export const setSharpness = liveSetting("sharpness", refreshSharpness);
+/** Saves the monitoring; the overlay shows it a moment later, and the state tells whether it can. */
+export const setMonitoring = liveSetting("monitoring", refreshMonitoring);
 /** Saves the games' own sharpness. */
 export const setGameSharpness = liveSetting("gameSharpness", refreshSharpness);
 /** Saves the stick lighting; the rings follow it, and its brightness slider follows a held D-pad. */

@@ -30,6 +30,7 @@ const info: Info = {
   sharpness: true,
   cleanup: true,
   fsr4: true,
+  monitoring: true,
   cpu: null,
 };
 
@@ -50,6 +51,7 @@ const steamos: Info = {
   sharpness: true,
   cleanup: true,
   fsr4: true,
+  monitoring: true,
   cpu: null,
 };
 

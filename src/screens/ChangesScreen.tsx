@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useMessages } from "../i18n";
 import { back } from "../navigation";
+import { hideMonitoring } from "../overlay";
 import { changes, info, refreshChanges, refreshVersions, restoreAll } from "../state";
 import { steamName } from "../steamApps";
 import { useStore } from "../store";
@@ -76,7 +77,9 @@ function RestoreAll({ onRestored }: { onRestored: () => void }) {
       cancel={t.changes.cancel}
       confirm={t.changes.confirm}
       onConfirm={async () => {
-        if (await restoreAll()) onRestored();
+        if (!(await restoreAll())) return;
+        hideMonitoring();
+        onRestored();
       }}
     />
   );

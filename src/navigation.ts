@@ -28,6 +28,8 @@ export type ScreenId =
   | "vibrationProfiles"
   | "vibrationProfile"
   | "armouryCrate"
+  | "overlay"
+  | "overlayBlocks"
   | "settings"
   | "language"
   | "qamTab"

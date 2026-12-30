@@ -65,6 +65,8 @@ export interface Info {
   cleanup: boolean;
   /** The console has the graphics FSR 4's light model is for, and Steam its games here. */
   fsr4: boolean;
+  /** Steam's performance overlay is MangoHud's here, whose level 2 ORIGAMI can make its own. */
+  monitoring: boolean;
   /** How fast the cores may run; null where the driver does not tell the top the boost gives. */
   cpu: CpuRange | null;
 }
@@ -416,6 +418,63 @@ export interface Settings {
   gameSharpness: GameSharpness[];
   /** The games with FSR 4 show AMD's mark, which names the upscaler that works. */
   fsr4Mark: boolean;
+  /** Null until the user switches it on; level 2 of Steam's overlay stays as it is until then. */
+  monitoring: Monitoring | null;
+}
+
+/** One thing the monitoring in the games shows (origami.monitoring.Block). */
+export type MonitoringBlock =
+  | "fps"
+  | "gpu"
+  | "cpu"
+  | "ram"
+  | "vram"
+  | "battery"
+  | "fsr"
+  | "clock"
+  | "refresh"
+  | "hdr";
+
+/** A value a block may add to its main one. */
+export type MonitoringExtra =
+  | "average"
+  | "low"
+  | "graph"
+  | "temperature"
+  | "power"
+  | "clock"
+  | "time"
+  | "seconds"
+  | "label";
+
+/** A block in its place among the others; one that is not shown keeps its place. */
+export interface BlockChoice {
+  block: MonitoringBlock;
+  shown: boolean;
+  extras: readonly MonitoringExtra[];
+}
+
+/** The monitoring in the games: level 2 of Steam's overlay (origami.monitoring.Monitoring). */
+export interface Monitoring {
+  enabled: boolean;
+  blocks: BlockChoice[];
+  /** The user's own blocks, kept while a ready set is shown; null until they make some. */
+  own: BlockChoice[] | null;
+  /** The text's height those blocks had. */
+  ownSize: Monitoring["size"] | null;
+  /** The height of the text, in pixels. */
+  size: 20 | 24 | 28;
+  /** How dark the background is, in percent. */
+  background: 0 | 15 | 30 | 50;
+  place: "top" | "bottom";
+}
+
+/** What the Overlay screen shows besides the settings (origami.blocks.monitoring.MonitoringState). */
+export interface MonitoringState {
+  /** A level 2 the user has of their own, as ORIGAMI's blocks; null while ORIGAMI's is there. */
+  found: Monitoring | null;
+  /** The file did not take what was last chosen. */
+  failed: boolean;
 }
 
 /** An installed game that can run FSR 4 (origami.fsr4.Game). */
@@ -574,6 +633,8 @@ export interface Conflicts {
   sound: string | null;
   /** A plugin that writes the sharpening layer's configuration itself. */
   sharpness: string | null;
+  /** A plugin that writes the levels of Steam's overlay itself. */
+  monitoring: string | null;
 }
 
 export interface Change {
@@ -617,5 +678,6 @@ export const backend = {
   removeFsr4Build: callable<[name: string]>("remove_fsr4_build"),
   fsr4Enabled: callable<[appId: number, tool: string | null]>("fsr4_enabled"),
   fsr4Disabled: callable<[appId: number]>("fsr4_disabled"),
+  getMonitoring: callable<[], MonitoringState>("get_monitoring"),
   setSteamTdpLimit: callable<[on: boolean]>("set_steam_tdp_limit"),
 };

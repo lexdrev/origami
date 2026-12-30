@@ -67,13 +67,23 @@ const MINIMAL = 4;
 // ORIGAMI keeps the store it found and the level it last set, so every case starts it anew.
 const overlay = () => import("./overlay");
 
+/** Steam's localStorage, which the tests run without. */
+let kept: Map<string, string>;
+
 beforeEach(() => {
   vi.resetModules();
   steam.reset();
+  kept = new Map();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+  });
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("performance overlay", () => {
@@ -139,5 +149,73 @@ describe("performance overlay", () => {
 
     expect(cycleOverlay()).toBe(false);
     expect(steam.requested).toEqual([]);
+  });
+});
+
+describe("the monitoring's level", () => {
+  it("shows, and gives Steam its level back", async () => {
+    const { hideMonitoring, overlayLevel, prepareOverlay, showMonitoring } = await overlay();
+    prepareOverlay();
+    steam.report(FULL);
+
+    showMonitoring();
+    expect(overlayLevel.get()).toBe(BASIC);
+    hideMonitoring();
+
+    expect(steam.requested).toEqual([BASIC, FULL]);
+  });
+
+  it("gives the level back after Steam has restarted", async () => {
+    const before = await overlay();
+    before.prepareOverlay();
+    steam.report(HIDDEN);
+    before.showMonitoring();
+    vi.resetModules();
+    const after = await overlay();
+    after.prepareOverlay();
+    steam.report(BASIC);
+
+    after.hideMonitoring();
+
+    expect(steam.requested).toEqual([BASIC, HIDDEN]);
+  });
+
+  it("does not take a level Steam has not told for a hidden overlay", async () => {
+    const { hideMonitoring, showMonitoring } = await overlay();
+
+    showMonitoring();
+    hideMonitoring();
+
+    expect(steam.requested).toEqual([BASIC]);
+  });
+
+  it("leaves Steam's level where the user has it", async () => {
+    const { hideMonitoring, prepareOverlay, showMonitoring } = await overlay();
+    prepareOverlay();
+    steam.report(BASIC);
+    showMonitoring();
+    hideMonitoring();
+    expect(steam.requested).toEqual([]);
+
+    vi.useFakeTimers();
+    steam.report(HIDDEN);
+    showMonitoring();
+    // Steam has taken it, and then the user moves its slider.
+    vi.advanceTimersByTime(2000);
+    steam.report(MEDIUM);
+    hideMonitoring();
+
+    expect(steam.requested).toEqual([BASIC]);
+  });
+
+  it("is unknown until Steam has told", async () => {
+    const { overlayLevel, readOverlayLevel } = await overlay();
+
+    await readOverlayLevel();
+    expect(overlayLevel.get()).toBeNull();
+    steam.report(MINIMAL);
+    await readOverlayLevel();
+
+    expect(overlayLevel.get()).toBe(MINIMAL);
   });
 });

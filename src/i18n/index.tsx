@@ -6,6 +6,9 @@ import { createContext, useContext, type ReactNode } from "react";
 import type {
   ButtonAction, SteamButton,
   CleanupKind,
+  Monitoring,
+  MonitoringBlock,
+  MonitoringExtra,
   FetchFailure,
   LanguageSetting,
   LightMode,
@@ -18,6 +21,7 @@ import type {
 import type { FanPreset, HoldState } from "../fans";
 import type { GameStatus } from "../fsr4";
 import type { LightLevel, PaletteColour } from "../lighting";
+import type { MonitoringSet } from "../monitoring";
 import type { TriggerPattern } from "../triggers";
 import type { Supply, TdpPreset } from "../power";
 import type { SaturationPreset } from "../saturation";
@@ -68,7 +72,15 @@ export interface Messages {
   units: { watts: string; rpm: string; celsius: string; mb: string; gb: string; gigahertz: string };
   main: {
     settings: string;
-    tiles: { power: string; fans: string; display: string; gamepad: string; sound: string; service: string };
+    tiles: {
+      power: string;
+      fans: string;
+      display: string;
+      gamepad: string;
+      sound: string;
+      service: string;
+      overlay: string;
+    };
     powerNow(watts: string): string;
     boost(on: boolean): string;
     displaySub: string;
@@ -107,6 +119,12 @@ export interface Messages {
     storageSub: string;
     /** After the sharpness under the Service tile: the space left on the disk. */
     storageFree(size: string): string;
+    /** The Overlay tile while level 2 of Steam's overlay is the user's own, and under it. */
+    monitoringOwn: string;
+    monitoringBlocks(count: number): string;
+    /** Under the Overlay tile while the level is Steam's, and while another plugin sets it. */
+    monitoringSteam: string;
+    monitoringOther: string;
   };
   settings: {
     title: string;
@@ -362,6 +380,51 @@ export interface Messages {
     clockFixOn: string;
     clockFixOff: string;
     clockFixWhy: string;
+  };
+  monitoring: {
+    title: string;
+    /** The card with the switch; under it, where the monitoring shows now. */
+    card: string;
+    shown: string;
+    /** The same while Steam has not told which level it is on. */
+    level: string;
+    /** Steam is on another level, or on none, so the monitoring is not seen. */
+    otherLevel(level: number): string;
+    hidden: string;
+    off: string;
+    /** Off, and the user has a level 2 of their own, which the monitoring would start from. */
+    found: string;
+    /** The file the overlay reads did not take the last change. */
+    failed: string;
+    offNote: string;
+    foundNote: string;
+    /** The button that has Steam show the monitoring's level. */
+    show: string;
+    /** What the picture is, for a screen reader. */
+    picture: string;
+    /** Under the picture: how much of the screen's width the line takes in a game. */
+    width(percent: number): string;
+    tooWide(percent: number): string;
+    nothing: string;
+    set: string;
+    sets: Record<MonitoringSet, string>;
+    /** The row that opens the list of blocks, and the list's title. */
+    blocks: string;
+    blocksSub: string;
+    text: string;
+    sizes: Record<Monitoring["size"], string>;
+    background: string;
+    backgrounds: Record<Monitoring["background"], string>;
+    place: string;
+    places: Record<Monitoring["place"], string>;
+    names: Record<MonitoringBlock, string>;
+    about: Record<MonitoringBlock, string>;
+    extras: Record<MonitoringExtra, string>;
+    /** Taking a block to move it, and leaving it where it is. */
+    move: string;
+    leave: string;
+    ownedBy(plugin: string): string;
+    ownedText(plugin: string): string;
   };
   service: {
     title: string;

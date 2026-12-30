@@ -140,11 +140,14 @@ interface CardProps {
   aside?: ReactNode;
   /** A switch in the head; while it is off the card is only its head, as every feature with one. */
   toggle?: CardSwitch;
+  /** Under the head while the switch is off: what switching it on gives. */
+  offNote?: string | undefined;
   children: ReactNode;
 }
 
 export function Card(props: CardProps) {
   const { title, badge, subtitle, problem = false, offer = false, failed = false, aside, toggle, children } = props;
+  const { offNote } = props;
   const titles = title && (
     <CardTitles title={title} badge={badge} subtitle={subtitle} problem={problem} offer={offer} failed={failed} />
   );
@@ -158,7 +161,7 @@ export function Card(props: CardProps) {
           </div>
         )
       ) : (
-        <SwitchLine title={title ?? ""} badge={badge} subtitle={subtitle} problem={problem} {...toggle} />
+        <SwitchLine title={title ?? ""} badge={badge} subtitle={subtitle} problem={problem} failed={failed} {...toggle} />
       )}
       {toggle === undefined
         ? children
@@ -168,6 +171,7 @@ export function Card(props: CardProps) {
               {children}
             </>
           )}
+      {toggle?.value === false && offNote !== undefined && <span className="og-card__hint">{offNote}</span>}
     </section>
   );
 }
@@ -177,10 +181,12 @@ interface SwitchLineProps extends CardSwitch {
   badge?: string | undefined;
   subtitle?: string | undefined;
   problem?: boolean;
+  failed?: boolean;
 }
 
 /** A title with a switch: a card's head, or an option inside a card that has no switch of its own. */
-export function SwitchLine({ title, badge, subtitle, problem = false, value, action, onChange }: SwitchLineProps) {
+export function SwitchLine(props: SwitchLineProps) {
+  const { title, badge, subtitle, problem = false, failed = false, value, action, onChange } = props;
   return (
     <Pressable
       className="og-card__head og-card__head--switch"
@@ -191,7 +197,7 @@ export function SwitchLine({ title, badge, subtitle, problem = false, value, act
         onChange(!value);
       }}
     >
-      <CardTitles title={title} badge={badge} subtitle={subtitle} problem={problem} />
+      <CardTitles title={title} badge={badge} subtitle={subtitle} problem={problem} failed={failed} />
       <Switch on={value} />
     </Pressable>
   );

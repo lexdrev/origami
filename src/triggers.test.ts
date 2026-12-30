@@ -28,6 +28,7 @@ describe("trigger rumble", () => {
       fans: null,
       sound: null,
       sharpness: null,
+      monitoring: null,
     };
     expect(separateTriggerOwner(none)).toBeNull();
     // One plugin sets the vibration too: its block for the vibration speaks for the triggers.

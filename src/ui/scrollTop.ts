@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useLayoutEffect, type RefObject } from "react";
+
 import { scrollingBox } from "./scrollbar";
 
 // Steam scrolls the panel only as far as the element in focus needs, so coming back up to the first
@@ -149,6 +151,19 @@ function coveredTop(element: HTMLElement, box: HTMLElement, view: Window): numbe
     }
   }
   return covered;
+}
+
+// The title row has a shadow in the panel's colour, which fades out this far below it.
+const TITLE_SHADOW = 16;
+
+/** Keeps the element in view under the panel's title row as the screen scrolls; it is sticky by its style. */
+export function usePinned(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const box = element && scrollingBox(element);
+    const view = element?.ownerDocument.defaultView;
+    if (element && box && view) element.style.top = `${coveredTop(element, box, view) + TITLE_SHADOW}px`;
+  }, [ref]);
 }
 
 /**

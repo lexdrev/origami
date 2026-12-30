@@ -19,6 +19,7 @@ import { Fsr4Screen } from "../src/screens/Fsr4Screen";
 import { GamepadScreen } from "../src/screens/GamepadScreen";
 import { LanguageScreen } from "../src/screens/LanguageScreen";
 import { MainScreen } from "../src/screens/MainScreen";
+import { OverlayBlocksScreen, OverlayScreen } from "../src/screens/OverlayScreen";
 import { PowerScreen } from "../src/screens/PowerScreen";
 import { QamTabScreen } from "../src/screens/QamTabScreen";
 import { ServiceScreen } from "../src/screens/ServiceScreen";
@@ -294,6 +295,26 @@ function Stand() {
         <Frame title="FSR 4 · EN">
           <Static language="en">
             <Fsr4Screen />
+          </Static>
+        </Frame>
+        <Frame title="Overlay · RU">
+          <Static language="ru">
+            <OverlayScreen />
+          </Static>
+        </Frame>
+        <Frame title="Overlay · EN">
+          <Static language="en">
+            <OverlayScreen />
+          </Static>
+        </Frame>
+        <Frame title="What to show · RU">
+          <Static language="ru">
+            <OverlayBlocksScreen />
+          </Static>
+        </Frame>
+        <Frame title="What to show · EN">
+          <Static language="en">
+            <OverlayBlocksScreen />
           </Static>
         </Frame>
         <Frame title="Armoury Crate · RU">

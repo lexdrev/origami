@@ -36,6 +36,7 @@ const fresh: Settings = {
   sharpness: null,
   gameSharpness: [],
   fsr4Mark: false,
+  monitoring: null,
 };
 
 const alone: Conflicts = {
@@ -48,6 +49,7 @@ const alone: Conflicts = {
   fans: null,
   sound: null,
   sharpness: null,
+  monitoring: null,
 };
 
 const sources = (changes: Partial<ProblemSources> = {}): ProblemSources => ({
@@ -65,7 +67,7 @@ const sources = (changes: Partial<ProblemSources> = {}): ProblemSources => ({
   ...changes,
 });
 
-const clear = { power: 0, fans: 0, display: 0, gamepad: 0, sound: 0, service: 0 };
+const clear = { power: 0, fans: 0, display: 0, gamepad: 0, sound: 0, service: 0, overlay: 0 };
 
 describe("problems on the tiles", () => {
   it("are the four fixes on the Gamepad tile of a clean system", () => {
@@ -118,6 +120,7 @@ describe("problems on the tiles", () => {
       fans: "Power Plugin",
       sound: "Sound Plugin",
       sharpness: "Sharpness Plugin",
+      monitoring: "Overlay Plugin",
     };
 
     expect(tileProblems(sources({ conflicts }))).toEqual({
@@ -127,6 +130,7 @@ describe("problems on the tiles", () => {
       gamepad: 4,
       sound: 1,
       service: 1,
+      overlay: 1,
     });
     expect(tileProblems(sources({ conflicts: { ...alone, triggers: "Rumble Plugin" } })).gamepad).toBe(4);
   });
