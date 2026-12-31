@@ -197,8 +197,9 @@ Open an [issue](https://github.com/lexdrev/origami/issues) and add your console,
 shows them in **Settings → System changes**), what you did and the latest log from `~/homebrew/logs/Origami/`.
 
 Questions and ideas are welcome on Reddit too: message me at
-[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark) or ask in the comments under the
-[ORIGAMI post on r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
+[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark) or ask in the comments under the ORIGAMI posts
+[on r/Bazzite](https://www.reddit.com/r/Bazzite/comments/1yy4ber/i_use_bazzite_on_my_rog_xbox_ally_x_every_day_so/)
+and [on r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
 
 ## Thanks
 

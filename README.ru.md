@@ -197,8 +197,9 @@ ORIGAMI выходит в сеть ради двух вещей. Обновле�
 **Настройки → Изменения в системе**), что вы делали, и последний журнал из `~/homebrew/logs/Origami/`.
 
 Вопросы и идеи можно присылать и на Reddit: пишите мне,
-[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark), или спрашивайте в комментариях к
-[посту об ORIGAMI в r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
+[u/Mr_Alex_Stark](https://www.reddit.com/user/Mr_Alex_Stark), или спрашивайте в комментариях к постам об ORIGAMI
+[в r/Bazzite](https://www.reddit.com/r/Bazzite/comments/1yy4ber/i_use_bazzite_on_my_rog_xbox_ally_x_every_day_so/)
+и [в r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_made_origami_a_free_decky_plugin_for_the_rog/).
 
 ## Благодарности
 
