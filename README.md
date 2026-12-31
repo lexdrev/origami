@@ -88,7 +88,7 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 | The trigger motors are silent | Trigger vibration from the games' rumble |
 | The gyro's horizontal axis is inverted (InputPlumber 0.84 and older) | Corrected axes for InputPlumber |
 | The factory fan curve stops at 78% even at 94 °C | Your own curve, with the safe minimum above |
-| The system lights the sticks only in blue, and they go dark after sleep | Any colour and effect, back after sleep and reboot |
+| There are no settings for the stick lighting | Any colour and effect, back after sleep and reboot |
 | In games, Steam misses up to half of the Library button presses | QAM assist opens the menu on every press |
 | Bazzite's own menu, opened by holding Library, turns invisible after its first use: you hear it and it takes over the controls | Makes the menu show up every time |
 | The Armoury Crate button does nothing | Actions on a short and a long press: ORIGAMI, L4, L5, R4 or R5 in Steam, screenshot, keyboard, magnifier, close the game and more |
