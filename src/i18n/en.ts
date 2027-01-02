@@ -372,7 +372,7 @@ export const en: Messages = {
       turning_on: "Comes on when the game starts next",
       turning_off: "Goes off when the game starts next",
       new_strength: "New strength when the game starts next",
-      missing: "Not loaded · the game still starts or does not draw through Vulkan",
+      missing: "Not loaded · the game is still starting or does not draw through Vulkan",
     },
     sharpnessNote: "Makes a game's picture sharper · as Radeon Image Sharpening on\u00a0Windows",
     launchNote: "A game takes the sharpness as it starts: restart a game that is already running",

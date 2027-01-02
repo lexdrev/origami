@@ -160,7 +160,7 @@ export const pl: Messages = {
       changed: (size) => `Teraz ${size} · wymaga restartu`,
       waiting: "Zadziała po\u00a0restarcie",
       used: "Teraz w\u00a0użyciu",
-      reserved: (size) => `zarezerwowane\u00a0${size}`,
+      reserved: (size) => `wydzielone\u00a0${size}`,
       borrowed: (own, shared) => `${own}\u00a0+\u00a0${shared} RAM`,
       system: "Dla systemu",
       systemOf: (size) => `z\u00a0${size}`,
@@ -247,7 +247,7 @@ export const pl: Messages = {
     },
     holdUnder: (held, floor) => `Trzyma ${held} · głośniej od\u00a0${floor}`,
     curveOff: "Nie więcej niż 78% nawet przy\u00a094\u00a0°C",
-    presets: { default: "Domyślna", quiet: "Cicha", balance: "Zrównoważona", power: "Mocna", custom: "Własna" },
+    presets: { default: "Domyślna", quiet: "Cicha", balance: "Balans", power: "Mocna", custom: "Własna" },
     speedNow: (temp, speed) => `Teraz ${temp} → ${speed}`,
     speedNowFirmware: (temp, speed) => `Teraz ${temp} → ${speed} · firmware`,
     chart: "Prędkość wentylatorów od\u00a0temperatury",
@@ -257,7 +257,7 @@ export const pl: Messages = {
     safety: "Od\u00a080\u00a0°C co najmniej 50% · przy 100\u00a0°C zawsze 100%",
     mode: "Tryb",
     modes: { curve: "Krzywa", hold: "Temperatura" },
-    target: "Utrzymuj na poziomie lub poniżej",
+    target: "Nie cieplej niż",
     holdNote: "Prędkość dopasowuje się sama · 10\u00a0°C ponad cel zawsze 100%",
     holdFull: "Wentylatory na pełnej prędkości · niższe TDP chłodzi: około 1\u00a0°C na wat",
     floorNote: (from, speed, back) =>
@@ -311,7 +311,7 @@ export const pl: Messages = {
     hidden: "Wł · nakładka Steam jest ukryta",
     off: "Wył · jak w\u00a0Steam",
     found: "Wył · znaleziono twój własny plik",
-    failed: "Plik nakładki nie został zapisany · spróbuj\u00a0ponownie",
+    failed: "Nie zapisano pliku nakładki · spróbuj\u00a0ponownie",
     offNote:
       "Zbuduj własną linię z\u00a0FPS, obciążenia i\u00a0baterii. Zastępuje poziom\u00a02 nakładki Steam, inne poziomy zostają",
     foundNote:
