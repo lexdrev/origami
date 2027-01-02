@@ -219,7 +219,7 @@ export function soundFor(setting: Pick<Settings, "sound" | "gameSound">, running
   return profile?.active === true ? profile.sound : setting.sound;
 }
 
-/** What the game's sound sets, in the words of the Sound tile. */
+/** What the game's sound sets, in the words of the Sound tile; no line of it begins with a dot. */
 export function soundSummary(sound: Sound, t: Messages): string {
   if (!sound.enabled) return t.sound.off;
   return [
@@ -229,7 +229,7 @@ export function soundSummary(sound: Sound, t: Messages): string {
     sound.even && t.main.soundEven,
   ]
     .filter((part) => part !== false)
-    .join(" · ");
+    .join("\u00a0· ");
 }
 
 /** The profiles after the game is set to start with its own sharpness or with the general one. */

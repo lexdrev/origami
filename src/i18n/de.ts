@@ -52,7 +52,7 @@ export const de: Messages = {
     soundWidths: { off: "Breite\u00a0aus", moderate: "Breite\u00a0mittel", strong: "Breite\u00a0stark" },
     soundVoices: "klare\u00a0Stimmen",
     soundVoicesNow: (on) => (on ? "klare\u00a0Stimmen\u00a0an" : "klare\u00a0Stimmen\u00a0aus"),
-    soundEven: "gleichmäßige\u00a0Lautstärke",
+    soundEven: "gleichmäßig\u00a0laut",
     sharpnessSub: "Bildschärfe",
     sharpnessOff: "Aus",
     sharpnessOther: "Anderes Plugin",

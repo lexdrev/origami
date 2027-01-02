@@ -123,10 +123,12 @@ describe("a game's own sound", () => {
   });
 
   it("is told in a line as the tile tells it", () => {
-    expect(soundSummary(generalSound, ru)).toBe(`+4${NBSP}дБ · объём${NBSP}умеренно · голоса${NBSP}чётче`);
-    expect(soundSummary({ ...generalSound, volumeDb: 0, width: "off", voices: false }, en)).toBe(`Normal · width${NBSP}off`);
+    expect(soundSummary(generalSound, ru)).toBe(`+4${NBSP}дБ${NBSP}· объём${NBSP}умеренно${NBSP}· голоса${NBSP}чётче`);
+    expect(soundSummary({ ...generalSound, volumeDb: 0, width: "off", voices: false }, en)).toBe(
+      `Normal${NBSP}· width${NBSP}off`,
+    );
     expect(soundSummary({ ...generalSound, voices: false, even: true }, ru)).toBe(
-      `+4${NBSP}дБ · объём${NBSP}умеренно · ровная${NBSP}громкость`,
+      `+4${NBSP}дБ${NBSP}· объём${NBSP}умеренно${NBSP}· ровная${NBSP}громкость`,
     );
     expect(soundSummary(quiet.sound, en)).toBe("Off · the system's sound");
   });
