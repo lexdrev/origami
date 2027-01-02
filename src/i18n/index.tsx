@@ -31,10 +31,11 @@ import { de } from "./de";
 import { en } from "./en";
 import { es } from "./es";
 import { fr } from "./fr";
+import { pl } from "./pl";
 import { ru } from "./ru";
 import { zh } from "./zh";
 
-export type Language = "de" | "en" | "es" | "fr" | "ru" | "zh";
+export type Language = "de" | "en" | "es" | "fr" | "pl" | "ru" | "zh";
 
 /** The languages by their own names: a list of them is read by those who know none of the others. */
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -42,11 +43,12 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   en: "English",
   es: "Español",
   fr: "Français",
+  pl: "Polski",
   ru: "Русский",
   zh: "简体中文",
 };
 /** The languages in the order of the list to choose from: by their names, each alphabet in turn. */
-export const LANGUAGES: readonly Language[] = ["de", "en", "es", "fr", "ru", "zh"];
+export const LANGUAGES: readonly Language[] = ["de", "en", "es", "fr", "pl", "ru", "zh"];
 
 /** An action as a choice: its name and what it does. */
 export interface ActionText {
@@ -769,7 +771,7 @@ export interface Messages {
   };
 }
 
-const catalogs: Record<Language, Messages> = { de, en, es, fr, ru, zh };
+const catalogs: Record<Language, Messages> = { de, en, es, fr, pl, ru, zh };
 
 const MessagesContext = createContext<Messages>(en);
 

@@ -115,7 +115,7 @@ export interface Telemetry {
   gamepad: { vibrationPct: [number, number] | null };
 }
 
-export type LanguageSetting = "auto" | "de" | "en" | "es" | "fr" | "ru" | "zh";
+export type LanguageSetting = "auto" | "de" | "en" | "es" | "fr" | "pl" | "ru" | "zh";
 
 export type LightMode = "static" | "breathing" | "rainbow" | "spiral";
 export type LightSpeed = "slow" | "medium" | "fast";

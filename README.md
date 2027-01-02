@@ -19,7 +19,7 @@ ORIGAMI is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) p
 Bazzite and the ROG Ally on SteamOS. It puts power, fans, display, stick lighting, gamepad and speaker sound
 settings in one place, shows your own monitoring in the games, sharpens their picture, cleans up what Steam leaves
 on the disk and fixes the problems these consoles have on Linux today. It speaks English, Russian, German,
-Spanish, French and Simplified Chinese.
+Spanish, French, Polish and Simplified Chinese.
 
 > ORIGAMI is an independent project, not affiliated with ASUS, Microsoft, Valve or the Bazzite team.
 
@@ -72,8 +72,8 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   stay as they are.
 - **Quick access tab:** the fox in Steam's quick access column at the place you choose, or ORIGAMI only inside the
   Decky tab.
-- **Languages:** English, Russian, German, Spanish, French and Simplified Chinese. ORIGAMI follows Steam's
-  language, or you pick one in its settings.
+- **Languages:** English, Russian, German, Spanish, French, Polish and Simplified Chinese. ORIGAMI follows
+  Steam's language, or you pick one in its settings.
 - **Updates:** a newer release from GitHub on a press or once a day, what it brings in What's new, and the update
   itself through Decky in one press.
 

@@ -40,6 +40,7 @@ class Language(StrEnum):
     EN = "en"
     ES = "es"
     FR = "fr"
+    PL = "pl"
     RU = "ru"
     ZH = "zh"
 
