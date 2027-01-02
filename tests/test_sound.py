@@ -15,7 +15,7 @@ from origami import clock
 from origami.blocks import Context
 from origami.blocks import sound as sound_block
 from origami.blocks.sound import CONFIG, UNIT, SoundBlock
-from origami.decky_plugins import Conflicts
+from origami.decky_plugins import SOUND_OWNERS, Conflicts
 from origami.journal import ChangeJournal
 from origami.jsonio import JsonValue
 from origami.proc import CommandError
@@ -296,6 +296,8 @@ def test_other_programs_that_process_the_speakers_are_found_in_pipewire() -> Non
     # A program known by its node: an equaliser inside a bigger plugin, an app outside Decky.
     assert foreign_filter([*alone, node("effect_output.pdc_eq")], HDA_SINK) == "Panel de Control"
     assert foreign_filter([*alone, node("easyeffects_sink")], HDA_SINK) == "EasyEffects"
+    # A Decky plugin with a virtual sink, which is no smart filter.
+    assert foreign_filter([*alone, node("allydsp_in")], HDA_SINK) in SOUND_OWNERS
     # Any other smart filter aimed at the speakers, by its description or else its node.
     other = smart_filter("someone", HDA_SINK, "Someone's equaliser")
     assert foreign_filter([*alone, other], HDA_SINK) == "Someone's equaliser"

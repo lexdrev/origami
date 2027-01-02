@@ -566,6 +566,7 @@ def _routes(value: JsonValue | None) -> set[str]:
 FOREIGN_FILTERS: Mapping[str, str] = {
     "effect_output.pdc_eq": "Panel de Control",
     "effect_input.ally_dsp": "Ally DSP",
+    "allydsp_in": "Ally Audio",
     "easyeffects_sink": "EasyEffects",
     "jamesdsp_sink": "JamesDSP",
 }

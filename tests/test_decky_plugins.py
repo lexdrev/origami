@@ -68,6 +68,12 @@ def test_ally_center_holds_the_power_the_fans_and_the_lighting(tmp_path: Path) -
     assert (conflicts.saturation, conflicts.vibration, conflicts.triggers) == (None, None, None)
 
 
+def test_ally_audio_holds_only_the_sound(tmp_path: Path) -> None:
+    install(tmp_path, "ally-audio", "Ally Audio")
+
+    assert describe(read_conflicts(tmp_path)) == "sound Ally Audio"
+
+
 def test_power_control_holds_the_power_and_the_fans(tmp_path: Path) -> None:
     install(tmp_path, "PowerControl", "PowerControl")
 
