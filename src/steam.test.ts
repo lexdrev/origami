@@ -16,6 +16,7 @@ describe("Steam's language", () => {
     ["spanish", "es"],
     ["latam", "es"],
     ["french", "fr"],
+    ["polish", "pl"],
     ["russian", "ru"],
     ["schinese", "zh"],
     // Languages ORIGAMI has no words in: traditional Chinese is one of them.

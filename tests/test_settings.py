@@ -79,7 +79,7 @@ def test_a_bad_value_costs_only_its_own_setting(
     assert "Ignoring the setting language" in caplog.text
 
 
-@pytest.mark.parametrize("language", ["auto", "de", "en", "es", "fr", "ru", "zh"])
+@pytest.mark.parametrize("language", ["auto", "de", "en", "es", "fr", "pl", "ru", "zh"])
 def test_every_language_of_the_interface_is_kept(tmp_path: Path, language: str) -> None:
     store = SettingsStore(tmp_path / "settings.json")
     store.save(Settings().updated({"language": language}))

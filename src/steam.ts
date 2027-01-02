@@ -45,6 +45,7 @@ const STEAM_LANGUAGES: Partial<Record<string, Language>> = {
   french: "fr",
   german: "de",
   latam: "es",
+  polish: "pl",
   russian: "ru",
   schinese: "zh",
   spanish: "es",
