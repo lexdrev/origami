@@ -4,8 +4,9 @@
 """Put the LSP plugins of the sound filter into bin/lv2/lsp-plugins.lv2/, for build_zip.py.
 
 They come unmodified from Arch Linux's package lsp-plugins-lv2, built from LSP's source under
-LGPL-3.0-or-later: the multiband compressor and the limiter, their descriptions, and a manifest
-that names only these two. The package is checked against its SHA-256 and kept in out/cache/.
+LGPL-3.0-or-later: the multiband compressor, the limiter, the autogain leveler and the
+paragraphic equaliser, their descriptions, and a manifest that names only these four. The
+package is checked against its SHA-256 and kept in out/cache/.
 The same build runs on Bazzite and SteamOS (glibc 2.38 or newer, libcairo and libsndfile).
 """
 
@@ -22,7 +23,7 @@ URL = f"https://archive.archlinux.org/packages/l/lsp-plugins-lv2/{PACKAGE}"
 SHA256 = "49b37861d815241b1f08c44c8dab80cfceb389865ae5c9eaec453056743c5676"
 BUNDLE = "lsp-plugins.lv2"
 LIBRARY = "lsp-plugins-lv2.so"
-PLUGINS = ("mb_compressor_stereo", "limiter_stereo")
+PLUGINS = ("mb_compressor_stereo", "limiter_stereo", "autogain_stereo", "para_equalizer_x16_lr")
 SOURCE = f"usr/lib/lv2/{BUNDLE}"
 
 

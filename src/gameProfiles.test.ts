@@ -95,7 +95,15 @@ describe("game profiles", () => {
 });
 
 describe("a game's own sound", () => {
-  const generalSound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
+  const generalSound: Sound = {
+    enabled: true,
+    volumeDb: 4,
+    width: "moderate",
+    voices: true,
+    profile: "movie",
+    voicing: "balanced",
+    leveler: true,
+  };
   const quiet: GameSound = { appId: 7, name: "Other", sound: { ...generalSound, enabled: false }, active: true };
 
   it("starts as a copy of the general sound and waits with its values when switched off", () => {

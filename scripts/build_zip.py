@@ -33,6 +33,11 @@ FILES = (
     "bin/lv2/lsp-plugins.lv2/lsp-plugins-lv2.so",
     "bin/lv2/lsp-plugins.lv2/mb_compressor_stereo.ttl",
     "bin/lv2/lsp-plugins.lv2/limiter_stereo.ttl",
+    "bin/lv2/lsp-plugins.lv2/autogain_stereo.ttl",
+    "bin/lv2/lsp-plugins.lv2/para_equalizer_x16_lr.ttl",
+    "assets/audio/balanced.irs",
+    "assets/audio/detailed.irs",
+    "assets/audio/warm.irs",
     "bin/vkbasalt/lib64/libvkbasalt.so",
     "bin/vkbasalt/lib32/libvkbasalt.so",
 )

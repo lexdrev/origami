@@ -55,9 +55,11 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 - **Gamepad:** handle vibration strength, trigger vibration from games, the gyro fix, QAM assist, the Bazzite
   menu fix and actions for the Armoury Crate button, on a short and a long press. Each game can have its own
   vibration, for the handles and the triggers.
-- **Sound:** louder speakers with no crackle, at +4 or +6 dB, protected by the limits ASUS set for each model;
-  wider stereo and clearer dialogue. Each game can have its own sound settings. It works on the built-in
-  speakers and pauses while headphones are plugged in.
+- **Sound:** ASUS's Dolby tuning profiles (Game, Dynamic, Movie, Music, Voice) with three speaker voicings
+  (Balanced, Detailed, Warm) and an optional volume leveler, louder speakers with no crackle at +4 or +6 dB,
+  wider stereo and clearer dialogue. Microphone enhancement adds WebRTC noise suppression, automatic gain and
+  a high-pass filter, and gives the raw microphone back when switched off. Each game can have its own sound
+  settings. It works on the built-in speakers and pauses while headphones are plugged in.
 - **Service:** sharpness for the games, the same sharpening as Radeon Image Sharpening on Windows, with one
   switch, a strength you choose and settings for single games; FSR 4.1.2 Lite, AMD's new upscaler, with one
   switch for each game that has FSR 3.1, non-Steam games too: ORIGAMI finds these games, downloads what

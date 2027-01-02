@@ -33,7 +33,7 @@ FAN_OWNERS = ("Panel de Control", "Ally Fix", "Fantastic", "PowerControl", "Ally
 """Plugins that drive the fans; ORIGAMI then shows them only. Fantastic is made for the Steam Deck's
 fan, but an owner of a ROG Ally had it on (2026-11-04), so the two never take turns. Ally Center's
 fan modes write the platform profile, which switches a fan curve off."""
-SOUND_OWNERS = ("Ally DSP",)
+SOUND_OWNERS = ("Ally DSP", "Ally Audio")
 """Plugins that put a filter of their own in front of the speakers; two would process the sound
 twice, so ORIGAMI then leaves the speakers alone."""
 SHARPNESS_OWNERS = ("vkBasalt Manager",)

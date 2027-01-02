@@ -21,6 +21,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import cast
 
 from origami.games import parse_game
@@ -38,6 +39,46 @@ class Width(StrEnum):
     STRONG = "strong"
 
 
+class Profile(StrEnum):
+    """The Dolby tuning profiles of the Ally Audio chain."""
+
+    GAME = "game"
+    DYNAMIC = "dynamic"
+    MOVIE = "movie"
+    MUSIC = "music"
+    VOICE = "voice"
+
+
+class Voicing(StrEnum):
+    """The three speaker voicings (impulse responses) of the Ally Audio chain."""
+
+    BALANCED = "balanced"
+    DETAILED = "detailed"
+    WARM = "warm"
+
+
+AUDIO_DIR = Path("assets/audio")
+"""Where the impulse responses of the voicings live, inside ORIGAMI's plugin folder."""
+IR_FILES: Mapping[Voicing, str] = {
+    Voicing.BALANCED: "balanced.irs",
+    Voicing.DETAILED: "detailed.irs",
+    Voicing.WARM: "warm.irs",
+}
+DIALOG_GAIN: Mapping[Profile, float | None] = {
+    Profile.GAME: None,
+    Profile.DYNAMIC: 1.241652308,
+    Profile.MOVIE: 1.241652308,
+    Profile.MUSIC: None,
+    Profile.VOICE: 1.412537545,
+}
+"""Gain of the dialogue band at 2.5 kHz (linear), or None for a profile without it."""
+LEVELER_FALL_MS: Mapping[Profile, int] = {
+    Profile.GAME: 6000,
+    Profile.MOVIE: 4000,
+}
+"""Profiles that use the autogain leveler, with its release time in milliseconds."""
+
+
 @dataclass(frozen=True, slots=True)
 class Sound:
     """What the user chose on the Sound screen; the defaults are its first values."""
@@ -46,6 +87,9 @@ class Sound:
     volume_db: int = 4
     width: Width = Width.MODERATE
     voices: bool = True
+    profile: Profile = Profile.MOVIE
+    voicing: Voicing = Voicing.BALANCED
+    leveler: bool = True
 
     @classmethod
     def from_json(cls, value: object) -> Sound:
@@ -62,6 +106,9 @@ class Sound:
             volume_db=cast("int", volume),
             width=Width(data.get("width", defaults.width)),
             voices=expect_bool("voices", data.get("voices", defaults.voices)),
+            profile=Profile(data.get("profile", defaults.profile)),
+            voicing=Voicing(data.get("voicing", defaults.voicing)),
+            leveler=expect_bool("leveler", data.get("leveler", defaults.leveler)),
         )
 
     def to_json(self) -> dict[str, JsonValue]:
@@ -70,6 +117,9 @@ class Sound:
             "volume_db": self.volume_db,
             "width": self.width.value,
             "voices": self.voices,
+            "profile": self.profile.value,
+            "voicing": self.voicing.value,
+            "leveler": self.leveler,
         }
 
 
@@ -264,6 +314,46 @@ def _number(value: float) -> str:
     return f"{value:.9g}"
 
 
+DIALOG_FREQ = 2500.0
+DIALOG_Q = 0.7
+DIALOG_WIDTH = 4.0
+
+
+def dialog_controls(gain: float) -> dict[str, float]:
+    """LSP paragraphic equaliser lifting the dialogue band at 2.5 kHz by its linear gain."""
+    values: dict[str, float] = {"mode": 0.0, "g_in": 1.0, "g_out": 1.0}
+    for side in ("l", "r"):
+        values.update(
+            {
+                f"ft{side}_0": 1.0,
+                f"fm{side}_0": 0.0,
+                f"s{side}_0": 0.0,
+                f"f{side}_0": DIALOG_FREQ,
+                f"g{side}_0": gain,
+                f"q{side}_0": DIALOG_Q,
+                f"w{side}_0": DIALOG_WIDTH,
+                f"xm{side}_0": 0.0,
+                f"xs{side}_0": 0.0,
+            }
+        )
+        for band in range(1, 16):
+            values[f"ft{side}_{band}"] = 0.0
+            values[f"fm{side}_{band}"] = 0.0
+    return values
+
+
+def autogain_controls(fall_ms: int) -> dict[str, float]:
+    """LSP autogain leveler: target -20 dB, 10 s attack, release time of the profile."""
+    return {
+        "level": -20.0,
+        "silence": -50.0,
+        "weight": 5.0,
+        "lkahead": 0.0,
+        "tgrow_l": 10000.0,
+        "tfall_l": float(fall_ms),
+    }
+
+
 class _Graph:
     """Nodes and links of the filter graph, written as PipeWire's configuration has them."""
 
@@ -282,6 +372,13 @@ class _Graph:
         head = f'type = "lv2" name = "{name}" plugin = "{LSP}{plugin}"'
         self.nodes.append(f"{{ {head} control = {{ {values} }} }}")
 
+    def convolver(self, name: str, filename: str, channel: int) -> None:
+        """A built-in convolver with an impulse response of the .irs file, one channel of it."""
+        self.nodes.append(
+            f'{{ type = "builtin" label = "convolver" name = "{name}" '
+            f"config = {{ filename = {json.dumps(filename)} channel = {channel} gain = 1 }} }}"
+        )
+
     def link(self, source: str, sink: str) -> None:
         self.links.append(f'{{ output = "{source}" input = "{sink}" }}')
 
@@ -291,6 +388,35 @@ class _Graph:
         self.node("bq_lowpass", smoothed, SMOOTH)
         self.link("w_l:Out", f"{name}:In")
         self.link(f"{name}:Out", f"{smoothed}:In")
+
+
+def _preamble(graph: _Graph, sound: Sound, ir_dir: Path) -> tuple[str, str]:
+    """The Ally Audio chain in front of the speakers: voicing IR, dialogue EQ and leveler.
+
+    Returns the input ports of the first nodes, which become the filter's graph inputs.
+    """
+    filename = str(ir_dir / IR_FILES[sound.voicing])
+    graph.convolver("conv_l", filename, 0)
+    graph.convolver("conv_r", filename, 1)
+    gain = DIALOG_GAIN[sound.profile]
+    if gain is not None:
+        graph.plugin("dialog", "para_equalizer_x16_lr", dialog_controls(gain))
+        graph.link("conv_l:Out", "dialog:in_l")
+        graph.link("conv_r:Out", "dialog:in_r")
+        left_out = "dialog:out_l"
+        right_out = "dialog:out_r"
+    else:
+        left_out = "conv_l:Out"
+        right_out = "conv_r:Out"
+    if sound.leveler and sound.profile in LEVELER_FALL_MS:
+        fall_ms = LEVELER_FALL_MS[sound.profile]
+        graph.plugin("autogain", "autogain_stereo", autogain_controls(fall_ms))
+        graph.link(left_out, "autogain:in_l")
+        graph.link(right_out, "autogain:in_r")
+        left_out, right_out = "autogain:out_l", "autogain:out_r"
+    graph.link(left_out, "w_l:In")
+    graph.link(right_out, "w_r:In")
+    return "conv_l:In", "conv_r:In"
 
 
 def _inputs(graph: _Graph) -> None:
@@ -436,8 +562,9 @@ def _output(graph: _Graph, zones: tuple[Zone, ...]) -> None:
     graph.plugin("limiter", "limiter_stereo", LIMITER)
 
 
-def _graph(zones: tuple[Zone, ...], start: Mapping[str, float]) -> _Graph:
-    graph = _Graph(start)
+def _graph(zones: tuple[Zone, ...], sound: Sound, ir_dir: Path) -> tuple[_Graph, tuple[str, str]]:
+    graph = _Graph(controls(sound))
+    inputs = _preamble(graph, sound, ir_dir)
     _inputs(graph)
     _width(graph)
     _voices(graph)
@@ -445,12 +572,12 @@ def _graph(zones: tuple[Zone, ...], start: Mapping[str, float]) -> _Graph:
     _dialogue(graph)
     _loudness(graph)
     _output(graph, zones)
-    return graph
+    return graph, inputs
 
 
-def chain_config(zones: tuple[Zone, ...], sink: str, sound: Sound) -> str:
+def chain_config(zones: tuple[Zone, ...], sink: str, sound: Sound, ir_dir: Path) -> str:
     """The pipewire -c configuration of the filter in front of the speaker sink `sink`."""
-    graph = _graph(zones, controls(sound))
+    graph, inputs = _graph(zones, sound, ir_dir)
     nodes, links = graph.nodes, graph.links
     indent = "\n            "
     target = json.dumps(sink)
@@ -474,7 +601,7 @@ context.modules = [
                 ]
                 links = [{indent}{indent.join(links)}
                 ]
-                inputs = [ "w_l:In" "w_r:In" ]
+                inputs = [ "{inputs[0]}" "{inputs[1]}" ]
                 outputs = [ "limiter:out_l" "limiter:out_r" ]
             }}
             audio.channels = 2
@@ -566,6 +693,7 @@ def _routes(value: JsonValue | None) -> set[str]:
 FOREIGN_FILTERS: Mapping[str, str] = {
     "effect_output.pdc_eq": "Panel de Control",
     "effect_input.ally_dsp": "Ally DSP",
+    "allydsp_in": "Ally Audio",
     "easyeffects_sink": "EasyEffects",
     "jamesdsp_sink": "JamesDSP",
 }

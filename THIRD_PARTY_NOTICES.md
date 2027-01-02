@@ -24,13 +24,24 @@ Licensed under the SIL Open Font License, version 1.1; the full text is below.
 
 ## LSP Plugins
 
-The multiband compressor and the limiter of the speaker filter, `bin/lv2/lsp-plugins.lv2/`:
-`lsp-plugins-lv2.so` and the descriptions `mb_compressor_stereo.ttl` and `limiter_stereo.ttl`,
-unmodified from Arch Linux's package `lsp-plugins-lv2` 1.2.22-1; `manifest.ttl` is ORIGAMI's and
-names only these two. Copyright (C) Linux Studio Plugins Project (https://lsp-plug.in).
-Licensed under the GNU Lesser General Public License, version 3 or later; the full text is below,
-and the GNU General Public License it builds on is in `LICENSE`. The complete source is at
-https://github.com/lsp-plugins/lsp-plugins (tag 1.2.22).
+The multiband compressor, the limiter, the autogain leveler and the paragraphic equaliser of the
+speaker filter, `bin/lv2/lsp-plugins.lv2/`: `lsp-plugins-lv2.so` and the descriptions
+`mb_compressor_stereo.ttl`, `limiter_stereo.ttl`, `autogain_stereo.ttl` and
+`para_equalizer_x16_lr.ttl`, unmodified from Arch Linux's package `lsp-plugins-lv2` 1.2.22-1;
+`manifest.ttl` is ORIGAMI's and names only these four. Copyright (C) Linux Studio Plugins Project
+(https://lsp-plug.in). Licensed under the GNU Lesser General Public License, version 3 or later;
+the full text is below, and the GNU General Public License it builds on is in `LICENSE`. The
+complete source is at https://github.com/lsp-plugins/lsp-plugins (tag 1.2.22).
+
+## Ally Audio impulse responses
+
+The three speaker voicings in `assets/audio/` (`balanced.irs`, `detailed.irs`, `warm.irs`) come
+from the ASUS "Dolby Atmos driver" package for the ROG Xbox Ally X (version `V11.130.1340.46`,
+SHA-256 `b649614c0da2bea51096e47d503d753928446f8b275de55647772f29d19c2fd7`), converted to
+PipeWire's `.irs` format by `speaker-tuning-to-easyeffects` and shared in
+`Dragonk/decky-ally-audio`. The tuning values originate from ASUS and Dolby; they are included so
+the Game, Dynamic, Movie, Music and Voice profiles sound as on Windows. If you are a rights holder
+and want them removed, open an issue and they will be deleted.
 
 ## vkBasalt
 

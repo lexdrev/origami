@@ -33,6 +33,7 @@ const fresh: Settings = {
   gameFans: [],
   fans: null,
   sound: null,
+  micEnhancement: false,
   sharpness: null,
   gameSharpness: [],
   fsr4Mark: false,

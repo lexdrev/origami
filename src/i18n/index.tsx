@@ -13,6 +13,8 @@ import type {
   LanguageSetting,
   LightMode,
   LightSpeed,
+  SoundProfile,
+  SoundVoicing,
   SoundVolume,
   SoundWidth,
   TriggerLevel,
@@ -373,6 +375,20 @@ export interface Messages {
     widths: Record<SoundWidth, string>;
     voices: string;
     voicesSub: string;
+    /** The Dolby profile of the Ally Audio chain: dialogue EQ and leveler behaviour. */
+    profile: string;
+    profileNote: string;
+    profiles: Record<SoundProfile, string>;
+    voicing: string;
+    voicingNote: string;
+    voicings: Record<SoundVoicing, string>;
+    leveler: string;
+    levelerSub: string;
+    /** The microphone enhancement, global to the console. */
+    microphone: string;
+    microphoneOn: string;
+    microphoneOff: string;
+    microphoneWhy: string;
     ownedBy(plugin: string): string;
     ownedText(plugin: string): string;
     clockFix: string;

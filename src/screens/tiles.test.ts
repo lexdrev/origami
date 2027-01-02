@@ -75,7 +75,15 @@ describe("tile texts", () => {
   });
 
   it("show the volume step and what else the sound does", () => {
-    const sound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
+    const sound: Sound = {
+      enabled: true,
+      volumeDb: 4,
+      width: "moderate",
+      voices: true,
+      profile: "movie",
+      voicing: "balanced",
+      leveler: true,
+    };
     const text = (own: Partial<Sound>) => tileTexts(allyX, { ...none, sound: { ...sound, ...own } }, ru).sound;
 
     expect(text({})).toEqual({ value: `+4${NBSP}дБ`, subtitle: `объём${NBSP}умеренно · голоса${NBSP}чётче${NBSP}вкл` });
@@ -87,7 +95,15 @@ describe("tile texts", () => {
   });
 
   it("say why a switched-on filter is not at work", () => {
-    const sound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
+    const sound: Sound = {
+      enabled: true,
+      volumeDb: 4,
+      width: "moderate",
+      voices: true,
+      profile: "movie",
+      voicing: "balanced",
+      leveler: true,
+    };
     const playing = {
       speakers: true,
       headphones: false,

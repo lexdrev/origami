@@ -284,6 +284,8 @@ export interface HeldPower {
 
 export type SoundVolume = 0 | 4 | 6;
 export type SoundWidth = "off" | "moderate" | "strong";
+export type SoundProfile = "game" | "dynamic" | "movie" | "music" | "voice";
+export type SoundVoicing = "balanced" | "detailed" | "warm";
 
 /** ORIGAMI's filter in front of the speakers (origami.sound.Sound). */
 export interface Sound {
@@ -291,6 +293,9 @@ export interface Sound {
   volumeDb: SoundVolume;
   width: SoundWidth;
   voices: boolean;
+  profile: SoundProfile;
+  voicing: SoundVoicing;
+  leveler: boolean;
 }
 
 /** A game's own sound, made as a copy of the general one (origami.sound.GameSound). */
@@ -413,6 +418,8 @@ export interface Settings {
   /** Null until the user switches it on; the speakers play as the system has them until then. */
   sound: Sound | null;
   gameSound: GameSound[];
+  /** ORIGAMI filters the microphone: WebRTC noise suppression, automatic gain and a high-pass. */
+  micEnhancement: boolean;
   /** Null until the user switches it on; the games show as they draw until then. */
   sharpness: Sharpness | null;
   gameSharpness: GameSharpness[];

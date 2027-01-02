@@ -10,7 +10,16 @@ import { openedProfile, runningGame } from "../games";
 import { useMessages } from "../i18n";
 import { back, navigate } from "../navigation";
 import { unset } from "../problems";
-import { SOUND_VOLUMES, SOUND_WIDTHS, UNSET_SOUND, soundOwner, soundStatus } from "../sound";
+import {
+  LEVELER_PROFILES,
+  SOUND_PROFILES,
+  SOUND_VOICINGS,
+  SOUND_VOLUMES,
+  SOUND_WIDTHS,
+  UNSET_SOUND,
+  soundOwner,
+  soundStatus,
+} from "../sound";
 import {
   conflicts,
   refreshConflicts,
@@ -90,6 +99,16 @@ function SoundView({ title, subtitle, game }: SoundViewProps) {
         ) : (
           <OwnSound setting={current.value} game={game} running={running} state={sound} />
         ))}
+      {current.status === "ready" && !elsewhere && (
+        <ToggleRow
+          title={t.sound.microphone}
+          subtitle={current.value.micEnhancement ? t.sound.microphoneOn : t.sound.microphoneOff}
+          note={t.sound.microphoneWhy}
+          value={current.value.micEnhancement}
+          action={t.actions.toggle}
+          onChange={(micEnhancement) => void updateSettings({ micEnhancement })}
+        />
+      )}
       {current.status === "ready" && sound?.clockFix === true && !elsewhere && (
         <ToggleRow
           title={t.sound.clockFix}
@@ -199,6 +218,40 @@ function SoundCard({ sound, state, onChange }: SoundCardProps) {
         },
       }}
     >
+      <span className="og-card__label">{t.sound.profile}</span>
+      <span className="og-card__hint">{t.sound.profileNote}</span>
+      <ChoiceGroup
+        label={t.sound.profile}
+        choices={SOUND_PROFILES.map((profile) => ({ value: profile, label: t.sound.profiles[profile] }))}
+        value={sound.profile}
+        action={t.actions.select}
+        onChange={(profile) => {
+          change({ profile });
+        }}
+      />
+      <span className="og-card__label">{t.sound.voicing}</span>
+      <span className="og-card__hint">{t.sound.voicingNote}</span>
+      <ChoiceGroup
+        label={t.sound.voicing}
+        choices={SOUND_VOICINGS.map((voicing) => ({ value: voicing, label: t.sound.voicings[voicing] }))}
+        value={sound.voicing}
+        action={t.actions.select}
+        onChange={(voicing) => {
+          change({ voicing });
+        }}
+      />
+      {LEVELER_PROFILES.has(sound.profile) && (
+        <SwitchLine
+          title={t.sound.leveler}
+          subtitle={t.sound.levelerSub}
+          value={sound.leveler}
+          action={t.actions.toggle}
+          onChange={(leveler) => {
+            change({ leveler });
+          }}
+        />
+      )}
+      <span className="og-card__divider" aria-hidden="true" />
       <span className="og-card__label">{t.sound.volume}</span>
       <span className="og-card__hint">{t.sound.volumeNote}</span>
       <ChoiceGroup

@@ -104,6 +104,8 @@ class Settings:
     """ORIGAMI's filter in front of the speakers; None until switched on: the system's sound."""
     game_sound: tuple[GameSound, ...] = ()
     """Games with a sound of their own, one profile each."""
+    mic_enhancement: bool = False
+    """ORIGAMI filters the microphone: WebRTC noise suppression, automatic gain and a high-pass."""
     sharpness: Sharpness | None = None
     """Sharpening of the games' picture; None until switched on: the games as they draw."""
     game_sharpness: tuple[GameSharpness, ...] = ()
@@ -219,7 +221,13 @@ class Settings:
             match key:
                 case "language":
                     parsed[key] = Language(value)
-                case "qam_tab" | "battery_high_tdp" | "update_check" | "fsr4_mark":
+                case (
+                    "qam_tab"
+                    | "battery_high_tdp"
+                    | "update_check"
+                    | "fsr4_mark"
+                    | "mic_enhancement"
+                ):
                     parsed[key] = expect_bool(key, value)
                 case "qam_assist" | "gyro_fix" | "clock_fix" | "overlay_fix" | "manage_tdp":
                     parsed[key] = None if value is None else expect_bool(key, value)
@@ -273,6 +281,7 @@ class Settings:
             "game_fans": [profile.to_json() for profile in self.game_fans],
             "sound": None if self.sound is None else self.sound.to_json(),
             "game_sound": [profile.to_json() for profile in self.game_sound],
+            "mic_enhancement": self.mic_enhancement,
             "sharpness": None if self.sharpness is None else self.sharpness.to_json(),
             "game_sharpness": [profile.to_json() for profile in self.game_sharpness],
             "fsr4_mark": self.fsr4_mark,

@@ -28,8 +28,10 @@ from origami.sound import (
     XBOX_ALLY,
     XBOX_ALLY_X20,
     GameSound,
+    Profile,
     Sound,
     Speakers,
+    Voicing,
     Width,
     Zone,
     chain_config,
@@ -104,12 +106,23 @@ def test_sound_settings_parse_and_keep_their_defaults() -> None:
         {"volume_db": "4"},
         {"width": "wide"},
         {"voices": 1},
+        {"profile": "stereo"},
+        {"voicing": "bright"},
+        {"leveler": 1},
         [],
     ],
 )
 def test_sound_settings_refuse_bad_values(value: object) -> None:
     with pytest.raises(ValueError):
         Sound.from_json(value)
+
+
+def test_sound_settings_carry_the_profile_voicing_and_leveler() -> None:
+    sound = Sound.from_json(
+        {"profile": "game", "voicing": "warm", "leveler": False, "volume_db": 0}
+    )
+    assert sound == Sound(volume_db=0, profile=Profile.GAME, voicing=Voicing.WARM, leveler=False)
+    assert Sound.from_json(sound.to_json()) == sound
 
 
 def test_settings_keep_sound_and_the_clock_fix() -> None:
@@ -199,7 +212,7 @@ def test_the_rog_ally_x_protection_merges_two_of_asus_bands_at_the_lower_thresho
 
 @pytest.mark.parametrize("zones", [ROG_ALLY, ROG_ALLY_X, XBOX_ALLY, XBOX_ALLY_X20])
 def test_chain_config_links_only_its_own_nodes(zones: tuple[Zone, ...]) -> None:
-    text = chain_config(zones, HDA_SINK, Sound())
+    text = chain_config(zones, HDA_SINK, Sound(), Path("/plugin/assets/audio"))
     names = set(re.findall(r'name = "([a-z_0-9]+)"', text))
     for endpoint in re.findall(r'(?:output|input) = "([a-z_0-9]+):', text):
         assert endpoint in names
@@ -207,6 +220,40 @@ def test_chain_config_links_only_its_own_nodes(zones: tuple[Zone, ...]) -> None:
     assert f'node.name = "effect_input.{NODE}"' in text
     assert '"Add" = 1.58489319' in text
     assert text.count("{") == text.count("}")
+
+
+def test_the_profile_and_voicing_choose_the_chain_nodes() -> None:
+    audio = Path("/plugin/assets/audio")
+    movie = chain_config(XBOX_ALLY, HDA_SINK, Sound(profile=Profile.MOVIE), audio)
+    assert 'filename = "/plugin/assets/audio/balanced.irs"' in movie
+    assert 'plugin = "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_lr"' in movie
+    assert 'plugin = "http://lsp-plug.in/plugins/lv2/autogain_stereo"' in movie
+    assert "gl_0 = 1.24165231" in movie
+    assert "tfall_l = 4000" in movie
+    assert 'output = "conv_l:Out" input = "dialog:in_l"' in movie
+    assert 'output = "dialog:out_l" input = "autogain:in_l"' in movie
+
+    game_off = chain_config(
+        XBOX_ALLY,
+        HDA_SINK,
+        Sound(profile=Profile.GAME, voicing=Voicing.DETAILED, leveler=False),
+        audio,
+    )
+    assert "detailed.irs" in game_off
+    assert "para_equalizer_x16_lr" not in game_off
+    assert "autogain_stereo" not in game_off
+
+    dynamic = chain_config(XBOX_ALLY, HDA_SINK, Sound(profile=Profile.DYNAMIC), audio)
+    assert "para_equalizer_x16_lr" in dynamic
+    assert "autogain_stereo" not in dynamic
+    voice = chain_config(XBOX_ALLY, HDA_SINK, Sound(profile=Profile.VOICE), audio)
+    assert "gl_0 = 1.41253754" in voice
+    assert "autogain_stereo" not in voice
+    music = chain_config(XBOX_ALLY, HDA_SINK, Sound(profile=Profile.MUSIC), audio)
+    assert "para_equalizer_x16_lr" not in music
+    assert "autogain_stereo" not in music
+    warm = chain_config(XBOX_ALLY, HDA_SINK, Sound(voicing=Voicing.WARM), audio)
+    assert "warm.irs" in warm
 
 
 def test_the_speakers_of_an_hda_console() -> None:
@@ -295,6 +342,7 @@ def test_other_programs_that_process_the_speakers_are_found_in_pipewire() -> Non
     assert foreign_filter(alone, HDA_SINK) is None
     # A program known by its node: an equaliser inside a bigger plugin, an app outside Decky.
     assert foreign_filter([*alone, node("effect_output.pdc_eq")], HDA_SINK) == "Panel de Control"
+    assert foreign_filter([*alone, node("allydsp_in")], HDA_SINK) == "Ally Audio"
     assert foreign_filter([*alone, node("easyeffects_sink")], HDA_SINK) == "EasyEffects"
     # Any other smart filter aimed at the speakers, by its description or else its node.
     other = smart_filter("someone", HDA_SINK, "Someone's equaliser")
@@ -450,7 +498,10 @@ def test_a_wake_steps_the_clock_only_with_the_fix_on(
 
     context = Context(tmp_path, ChangeJournal(tmp_path / "changes.json"), conflicts)
     block = SoundBlock(
-        context, lv2_dir=Path("/plugin/bin/lv2"), board=lambda: "RC73XA", runner=chrony
+        context,
+        plugin_dir=Path("/plugin"),
+        board=lambda: "RC73XA",
+        runner=chrony,
     )
 
     async def wake(settings: Settings) -> None:
@@ -487,6 +538,10 @@ class FakeSession:
         self.dumps = 0
         self.calls: list[tuple[str, ...]] = []
         self.users: list[tuple[int, int] | None] = []
+        self.mic_loaded = False
+        self.load_args: tuple[str, ...] = ()
+        self.raw_source = "alsa_input.pci-0000_64_00.6.analog-stereo"
+        self.default_source = self.raw_source
 
     async def __call__(
         self, *args: str, user: tuple[int, int] | None = None, env: Mapping[str, str] | None = None
@@ -502,6 +557,8 @@ class FakeSession:
         self.calls.append(args)
         if args[0] == self.failing:
             raise CommandError(f"{args[0]} exited with 1: no", 1)
+        if args[0] == "pactl":
+            return self._pactl(*args[1:])
         if args[0] == "systemd-run":
             self.active = True
             self.running = self.comes_up
@@ -513,6 +570,31 @@ class FakeSession:
                 )
             self.running = self.active = False
         return ""
+
+    def _pactl(self, *args: str) -> str:
+        result = ""
+        if args[:3] == ("list", "short", "modules"):
+            if self.mic_loaded:
+                result = (
+                    "77\tmodule-echo-cancel\tsource_name=origami_mic "
+                    f"source_master={self.raw_source} aec_method=webrtc\n"
+                )
+        elif args[:3] == ("list", "short", "sources"):
+            result = f"0\t{self.raw_source}\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n"
+        elif args[:1] == ("load-module",):
+            assert args[1] == "module-echo-cancel"
+            self.mic_loaded = True
+            self.load_args = args
+            result = "77\n"
+        elif args[:1] == ("unload-module",):
+            self.mic_loaded = False
+        elif args[:1] == ("set-default-source",):
+            self.default_source = args[1]
+        elif args[:1] == ("get-default-source",):
+            result = self.default_source + "\n"
+        elif args[:4] == ("-f", "json", "list", "sink-inputs"):
+            result = json.dumps([{"index": 5, "properties": {"node.name": "echo-cancel-playback"}}])
+        return result
 
     def started(self) -> int:
         return sum(call[0] == "systemd-run" for call in self.calls)
@@ -556,7 +638,11 @@ def make_block(
 
     context = Context(tmp_path, ChangeJournal(tmp_path / "changes.json"), conflicts)
     return SoundBlock(
-        context, lv2_dir=Path("/plugin/bin/lv2"), board=lambda: board, runner=session, now=now
+        context,
+        plugin_dir=Path("/plugin"),
+        board=lambda: board,
+        runner=session,
+        now=now,
     )
 
 
@@ -855,6 +941,103 @@ def test_removing_origami_stops_the_filter_and_removes_its_configuration(
     assert stopped == [("systemctl", "--user", "stop", UNIT)]
     assert not config.exists()
     assert not in_journal(tmp_path)
+
+
+def test_changing_the_profile_or_voicing_restarts_the_filter(tmp_path: Path) -> None:
+    session = FakeSession()
+    block = make_block(tmp_path, session, [None])
+    config = tmp_path / RUNTIME / CONFIG
+
+    async def scenario() -> None:
+        await block.follow(Settings(sound=Sound(profile=Profile.MOVIE)))
+        assert session.started() == 1
+        assert "para_equalizer_x16_lr" in config.read_text(encoding="utf-8")
+        await block.follow(Settings(sound=Sound(profile=Profile.MUSIC)))
+        assert session.started() == 2
+        assert "para_equalizer_x16_lr" not in config.read_text(encoding="utf-8")
+        await block.follow(Settings(sound=Sound(profile=Profile.MUSIC, voicing=Voicing.WARM)))
+        assert session.started() == 3
+        assert "warm.irs" in config.read_text(encoding="utf-8")
+        # A live control still goes in without a restart.
+        await block.follow(
+            Settings(sound=Sound(profile=Profile.MUSIC, voicing=Voicing.WARM, volume_db=6))
+        )
+        assert session.started() == 3
+        assert session.calls[-1][:3] == ("pw-cli", "set-param", "90")
+        block.stop()
+
+    asyncio.run(scenario())
+
+
+def test_the_microphone_enhancement_loads_and_restores_the_raw_source(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    session = FakeSession()
+    block = make_block(tmp_path, session, [None])
+    caplog.set_level("INFO")
+
+    async def scenario() -> None:
+        await block.follow(Settings(sound=Sound(enabled=False), mic_enhancement=True))
+        assert session.mic_loaded
+        assert session.started() == 0
+        assert session.default_source == "origami_mic"
+        assert "source_name=origami_mic" in session.load_args
+        assert f"source_master={session.raw_source}" in session.load_args
+        assert f"sink_master={HDA_SINK}" in session.load_args
+        assert "aec_method=webrtc" in session.load_args
+        assert (
+            "aec_args=noise_suppression=1 digital_gain_control=1 high_pass_filter=1"
+            in session.load_args
+        )
+        assert ("pactl", "move-sink-input", "5", HDA_SINK) in session.calls
+        await block.follow(Settings(sound=Sound(enabled=False), mic_enhancement=True))
+        assert sum(call[:2] == ("pactl", "load-module") for call in session.calls) == 1
+        await block.follow(Settings(sound=Sound(enabled=False), mic_enhancement=False))
+        assert not session.mic_loaded
+        assert session.default_source == session.raw_source
+        assert session.started() == 0
+        block.stop()
+
+    asyncio.run(scenario())
+    assert "Microphone enhancement on" in caplog.text
+    assert "Microphone enhancement off" in caplog.text
+
+
+def test_removing_origami_unloads_the_microphone_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stopped: list[tuple[str, ...]] = []
+
+    def run_blocking(*args: str, **_: object) -> str:
+        stopped.append(args)
+        if args[:3] == ("pactl", "list", "short") and args[3] == "modules":
+            return "77\tmodule-echo-cancel\tsource_name=origami_mic source_master=raw\n"
+        if args[:3] == ("pactl", "list", "short") and args[3] == "sources":
+            return "0\talsa_input.pci-0000_64_00.6.analog-stereo\tPipeWire\tSUSPENDED\n"
+        if args[:2] == ("pactl", "get-default-source"):
+            return "origami_mic\n"
+        return ""
+
+    monkeypatch.setattr(sound_block, "run_blocking", run_blocking)
+    session = FakeSession()
+    block = make_block(tmp_path, session, [None])
+
+    async def scenario() -> None:
+        await block.follow(Settings(sound=Sound(enabled=False), mic_enhancement=True))
+        block.stop()
+        await asyncio.sleep(0)
+
+    asyncio.run(scenario())
+    # The module was loaded before the uninstall; the detached stop does not wait.
+    session.mic_loaded = True
+    block.give_back()
+
+    assert ("pactl", "unload-module", "77") in stopped
+    assert (
+        "pactl",
+        "set-default-source",
+        "alsa_input.pci-0000_64_00.6.analog-stereo",
+    ) in stopped
 
 
 def test_nothing_runs_on_a_console_without_its_protection(tmp_path: Path) -> None:

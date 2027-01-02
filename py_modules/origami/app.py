@@ -23,7 +23,7 @@ from origami.blocks.overlay import OverlayBlock
 from origami.blocks.overlay import offered as overlay_offered
 from origami.blocks.power import PowerBlock, power_settings_changed
 from origami.blocks.sharpness import VKBASALT_DIR, SharpnessBlock, SharpnessState
-from origami.blocks.sound import LV2_DIR, SoundBlock, SoundState
+from origami.blocks.sound import SoundBlock, SoundState
 from origami.blocks.vram import VideoMemoryBlock
 from origami.buttons import Button, layout_for
 from origami.cpu import CpuRange, read_range
@@ -151,9 +151,7 @@ class Origami:
         )
         self._buttons = ButtonsBlock(context, emit=emit, board=self._board_now)
         self._overlay = OverlayBlock(context)
-        self._sound = SoundBlock(
-            context, lv2_dir=environment.plugin_dir / LV2_DIR, board=self._board_now
-        )
+        self._sound = SoundBlock(context, plugin_dir=environment.plugin_dir, board=self._board_now)
         self._sharpness = SharpnessBlock(
             context,
             home=environment.user_home,
