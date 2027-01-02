@@ -55,6 +55,8 @@ class ButtonAction(StrEnum):
     ORIGAMI = "origami"
     QUICK_ACCESS = "quick_access"
     PERFORMANCE = "performance"
+    MONITORING = "monitoring"
+    """The level of Steam's performance overlay the user's own monitoring takes, shown or hidden."""
     OVERLAY = "overlay"
     """Steam's performance overlay, one level more detailed on every press, then off."""
     LIGHTING = "lighting"

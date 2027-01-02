@@ -657,6 +657,7 @@ export const zh: Messages = {
       origami: { name: "ORIGAMI", detail: "在快捷访问菜单中打开插件" },
       quick_access: { name: "Steam 快捷访问", detail: "与右侧按键相同" },
       performance: { name: "性能", detail: "Steam 标签页：FPS、叠加界面" },
+      monitoring: { name: "监控", detail: "显示或隐藏 · 性能叠加界面 2 级" },
       overlay: { name: "性能叠加界面等级", detail: "关 → 1 → 2 → 3 → 4 → 关" },
       lighting: { name: "摇杆灯光", detail: "开启或关闭" },
       screenshot: { name: "截图", detail: "同 Steam + R1" },

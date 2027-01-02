@@ -10,8 +10,10 @@ import { createStore } from "./store";
 // came last. Steam makes the store when it is first asked for and fills it a moment later, so
 // ORIGAMI asks at its start: a press then finds the level in it.
 
+const HIDDEN_LEVEL = 0;
+
 /** The levels as the tab's slider shows them, off to the most detailed: Hidden, Minimal, Basic, Medium, Full. */
-export const OVERLAY_LEVELS = [0, 4, 1, 2, 3] as const;
+export const OVERLAY_LEVELS = [HIDDEN_LEVEL, 4, 1, 2, 3] as const;
 
 /** Steam takes a new level a moment after it is set; a press within this time goes on from it. */
 const SETTLE_MS = 1000;
@@ -19,7 +21,7 @@ const SETTLE_MS = 1000;
 /** One level more detailed; after the most detailed one, off. */
 export function nextOverlayLevel(level: number): number {
   const index = OVERLAY_LEVELS.findIndex((known) => known === level);
-  return OVERLAY_LEVELS[(index + 1) % OVERLAY_LEVELS.length] ?? 0;
+  return OVERLAY_LEVELS[(index + 1) % OVERLAY_LEVELS.length] ?? HIDDEN_LEVEL;
 }
 
 /** The level whose one line ORIGAMI can make its own: Basic, which the slider calls level 2. */
@@ -53,6 +55,14 @@ export function cycleOverlay(): boolean {
   const store = perfSettingsStore();
   if (store === null) return false;
   setLevel(store, nextOverlayLevel(currentLevel(store) ?? 0));
+  return true;
+}
+
+/** Shows the monitoring's level, or hides the overlay when it is on it; false when Steam's store is not there. */
+export function toggleMonitoring(): boolean {
+  const store = perfSettingsStore();
+  if (store === null) return false;
+  setLevel(store, currentLevel(store) === MONITORING_LEVEL ? HIDDEN_LEVEL : MONITORING_LEVEL);
   return true;
 }
 

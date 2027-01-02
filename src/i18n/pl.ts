@@ -687,6 +687,7 @@ export const pl: Messages = {
       origami: { name: "ORIGAMI", detail: "Otwórz wtyczkę w\u00a0menu szybkiego dostępu" },
       quick_access: { name: "Menu szybkiego dostępu Steam", detail: "Jak przycisk po\u00a0prawej" },
       performance: { name: "Wydajność", detail: "Zakładka Steam: FPS, nakładka" },
+      monitoring: { name: "Monitoring", detail: "Pokaż lub ukryj · poziom\u00a02 nakładki Steam" },
       overlay: { name: "Szczegóły nakładki", detail: "Wył → 1 → 2 → 3 → 4 → wył" },
       lighting: { name: "Podświetlenie drążków", detail: "Włącz lub wyłącz" },
       screenshot: { name: "Zrzut ekranu", detail: "Jak Steam + R1" },

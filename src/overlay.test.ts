@@ -153,6 +153,49 @@ describe("performance overlay", () => {
 });
 
 describe("the monitoring's level", () => {
+  it("shows on one press from any other level, and hides on the next", async () => {
+    const { prepareOverlay, toggleMonitoring } = await overlay();
+    prepareOverlay();
+    steam.report(FULL);
+
+    expect(toggleMonitoring()).toBe(true);
+    toggleMonitoring();
+    toggleMonitoring();
+
+    expect(steam.requested).toEqual([BASIC, HIDDEN, BASIC]);
+  });
+
+  it("hides on a press when Steam already shows it", async () => {
+    const { prepareOverlay, toggleMonitoring } = await overlay();
+    prepareOverlay();
+    steam.report(BASIC);
+
+    toggleMonitoring();
+
+    expect(steam.requested).toEqual([HIDDEN]);
+  });
+
+  it("keeps the level from before the monitoring through the presses", async () => {
+    const { hideMonitoring, prepareOverlay, showMonitoring, toggleMonitoring } = await overlay();
+    prepareOverlay();
+    steam.report(FULL);
+    showMonitoring();
+
+    toggleMonitoring();
+    toggleMonitoring();
+    hideMonitoring();
+
+    expect(steam.requested).toEqual([BASIC, HIDDEN, BASIC, FULL]);
+  });
+
+  it("does not switch in a Steam without the store", async () => {
+    steam.state.hasStore = false;
+    const { toggleMonitoring } = await overlay();
+
+    expect(toggleMonitoring()).toBe(false);
+    expect(steam.requested).toEqual([]);
+  });
+
   it("shows, and gives Steam its level back", async () => {
     const { hideMonitoring, overlayLevel, prepareOverlay, showMonitoring } = await overlay();
     prepareOverlay();

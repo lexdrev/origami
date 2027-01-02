@@ -225,6 +225,7 @@ export type ButtonAction =
   | "origami"
   | "quick_access"
   | "performance"
+  | "monitoring"
   | "overlay"
   | "lighting"
   | "screenshot"

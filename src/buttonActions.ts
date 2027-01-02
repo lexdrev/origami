@@ -6,7 +6,7 @@ import { Router } from "@decky/ui";
 
 import type { ButtonAction } from "./backend";
 import { PLUGIN_NAME } from "./deckyLoader";
-import { cycleOverlay, prepareOverlay } from "./overlay";
+import { cycleOverlay, prepareOverlay, toggleMonitoring } from "./overlay";
 import { mainWindow, ORIGAMI_TAB, QuickAccessTab, SideMenu, steamTab } from "./quickAccess";
 import { actionError, currentMessages, toggleLighting } from "./state";
 
@@ -27,6 +27,7 @@ const ACTIONS: readonly ButtonAction[] = [
   "origami",
   "quick_access",
   "performance",
+  "monitoring",
   "overlay",
   "lighting",
   "screenshot",
@@ -153,9 +154,12 @@ export function watchButtonActions(ownTabShown: () => boolean): () => void {
       case "performance":
         take(stepFor(action, readMenu(), ownTabShown()));
         return;
-      case "overlay":
-        if (!cycleOverlay()) console.warn("ORIGAMI: Steam's performance overlay settings are not there");
+      case "monitoring":
+      case "overlay": {
+        const done = action === "monitoring" ? toggleMonitoring() : cycleOverlay();
+        if (!done) console.warn("ORIGAMI: Steam's performance overlay settings are not there");
         return;
+      }
       case "lighting":
         void switchLighting();
         return;

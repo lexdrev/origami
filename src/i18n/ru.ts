@@ -669,6 +669,7 @@ export const ru: Messages = {
       origami: { name: "ORIGAMI", detail: "Открыть плагин в быстром меню" },
       quick_access: { name: "Быстрое меню Steam", detail: "Как кнопка справа" },
       performance: { name: "Производительность", detail: "Вкладка Steam: FPS, оверлей" },
+      monitoring: { name: "Мониторинг", detail: "Показать или скрыть · уровень\u00a02 оверлея Steam" },
       overlay: { name: "Детализация оверлея", detail: "Выкл → 1 → 2 → 3 → 4 → выкл" },
       lighting: { name: "Подсветка стиков", detail: "Включить или выключить" },
       screenshot: { name: "Скриншот", detail: "Как Steam + R1" },

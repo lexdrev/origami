@@ -246,13 +246,13 @@ def test_bad_trigger_rumble_is_rejected() -> None:
 
 def test_armoury_crate_actions_are_saved(tmp_path: Path) -> None:
     store = SettingsStore(tmp_path / "settings.json")
-    changes = {"armoury_crate": "origami", "armoury_crate_hold": "quick_access"}
+    changes = {"armoury_crate": "monitoring", "armoury_crate_hold": "quick_access"}
 
     store.save(Settings().updated(changes))
 
     loaded = store.load()
     assert (loaded.armoury_crate, loaded.armoury_crate_hold) == (
-        ButtonAction.ORIGAMI,
+        ButtonAction.MONITORING,
         ButtonAction.QUICK_ACCESS,
     )
 

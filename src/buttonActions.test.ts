@@ -45,6 +45,7 @@ const steam = vi.hoisted(() => {
     lightingSwitches: true,
     overlayCycles: 0,
     overlayPrepared: 0,
+    monitoringToggles: 0,
   };
 });
 
@@ -74,6 +75,10 @@ vi.mock("./overlay", () => ({
   },
   prepareOverlay: () => {
     steam.overlayPrepared += 1;
+  },
+  toggleMonitoring: () => {
+    steam.monitoringToggles += 1;
+    return true;
   },
 }));
 
@@ -132,7 +137,7 @@ describe("carrying out a press", () => {
 
   afterEach(() => {
     Object.assign(steam.menus, { sideMenu: 0, tab: QUICK_SETTINGS });
-    Object.assign(steam, { toasts: [], lightingSwitches: true, overlayCycles: 0, overlayPrepared: 0 });
+    Object.assign(steam, { toasts: [], lightingSwitches: true, overlayCycles: 0, overlayPrepared: 0, monitoringToggles: 0 });
     steam.decky.active = null;
     steam.router.MainRunningApp = undefined;
     terminate.mockClear();
@@ -170,6 +175,15 @@ describe("carrying out a press", () => {
     press("overlay");
 
     expect(steam.overlayCycles).toBe(2);
+    stop();
+  });
+
+  it("shows or hides the monitoring without going through the levels", () => {
+    const stop = watchButtonActions(() => true);
+
+    press("monitoring");
+
+    expect([steam.monitoringToggles, steam.overlayCycles]).toEqual([1, 0]);
     stop();
   });
 

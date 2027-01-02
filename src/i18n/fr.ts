@@ -663,6 +663,7 @@ export const fr: Messages = {
       origami: { name: "ORIGAMI", detail: "Ouvrir le plugin dans le menu d'accès rapide" },
       quick_access: { name: "Accès rapide Steam", detail: "Comme le bouton de droite" },
       performance: { name: "Performances", detail: "Onglet Steam\u00a0: FPS, overlay" },
+      monitoring: { name: "Monitoring", detail: "Afficher ou masquer\u00a0· niveau\u00a02 de l'overlay Steam" },
       overlay: { name: "Niveau de l'overlay", detail: "Off → 1 → 2 → 3 → 4 → off" },
       lighting: { name: "Éclairage des sticks", detail: "Allumer ou éteindre" },
       screenshot: { name: "Capture d'écran", detail: "Comme Steam + R1" },

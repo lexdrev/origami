@@ -664,6 +664,7 @@ export const de: Messages = {
       origami: { name: "ORIGAMI", detail: "Das Plugin im Schnellzugriffsmenü öffnen" },
       quick_access: { name: "Steam-Schnellzugriff", detail: "Wie die Taste rechts" },
       performance: { name: "Leistung", detail: "Steam-Tab: FPS, Overlay" },
+      monitoring: { name: "Monitoring", detail: "Ein- oder ausblenden · Stufe\u00a02 des Leistungs-Overlays" },
       overlay: { name: "Overlay-Stufe", detail: "Aus → 1 → 2 → 3 → 4 → aus" },
       lighting: { name: "Stick-Beleuchtung", detail: "Ein- oder ausschalten" },
       screenshot: { name: "Screenshot", detail: "Wie Steam + R1" },

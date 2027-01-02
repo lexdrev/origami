@@ -17,6 +17,7 @@ const COMMON: readonly ActionOption[] = [
   "lighting",
   "quick_access",
   "performance",
+  "monitoring",
   "overlay",
   "keyboard",
 ];

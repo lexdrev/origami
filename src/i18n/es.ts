@@ -665,6 +665,7 @@ export const es: Messages = {
       origami: { name: "ORIGAMI", detail: "Abrir el plugin en el menú de acceso rápido" },
       quick_access: { name: "Acceso rápido de Steam", detail: "Como el botón de la derecha" },
       performance: { name: "Rendimiento", detail: "Pestaña de Steam: FPS, interfaz" },
+      monitoring: { name: "Monitorización", detail: "Mostrar u ocultar · nivel\u00a02 de la interfaz de rendimiento" },
       overlay: { name: "Interfaz de rendimiento", detail: "Inactivo → 1 → 2 → 3 → 4 → inactivo" },
       lighting: { name: "Luz de los joysticks", detail: "Encender o apagar" },
       screenshot: { name: "Captura de pantalla", detail: "Como Steam + R1" },
