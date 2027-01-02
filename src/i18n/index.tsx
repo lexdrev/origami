@@ -111,6 +111,8 @@ export interface Messages {
     /** Among a game's own settings, only where they are on; the tile tells both ways. */
     soundVoices: string;
     soundVoicesNow(on: boolean): string;
+    /** Among a game's own settings, only where it is on; the tile has no room for it. */
+    soundEven: string;
     /** Under the Service tile; its value while the sharpness is off, and while another plugin sets it. */
     sharpnessSub: string;
     sharpnessOff: string;
@@ -375,6 +377,8 @@ export interface Messages {
     widths: Record<SoundWidth, string>;
     voices: string;
     voicesSub: string;
+    even: string;
+    evenSub: string;
     ownedBy(plugin: string): string;
     ownedText(plugin: string): string;
     clockFix: string;

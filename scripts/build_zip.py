@@ -31,6 +31,7 @@ FILES = (
     "bin/rumble.bpf.o",
     "bin/lv2/lsp-plugins.lv2/manifest.ttl",
     "bin/lv2/lsp-plugins.lv2/lsp-plugins-lv2.so",
+    "bin/lv2/lsp-plugins.lv2/compressor_stereo.ttl",
     "bin/lv2/lsp-plugins.lv2/mb_compressor_stereo.ttl",
     "bin/lv2/lsp-plugins.lv2/limiter_stereo.ttl",
     "bin/vkbasalt/lib64/libvkbasalt.so",

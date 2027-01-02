@@ -180,7 +180,7 @@ interface SoundCardProps {
   onChange: (sound: Sound) => void;
 }
 
-/** The switch in the head, and while it is on the volume, the width and the voices. */
+/** The switch in the head, and while it is on the volume, the width, the voices and the even loudness. */
 function SoundCard({ sound, state, onChange }: SoundCardProps) {
   const t = useMessages();
   const change = (changes: Partial<Sound>) => {
@@ -230,6 +230,15 @@ function SoundCard({ sound, state, onChange }: SoundCardProps) {
         action={t.actions.toggle}
         onChange={(voices) => {
           change({ voices });
+        }}
+      />
+      <SwitchLine
+        title={t.sound.even}
+        subtitle={t.sound.evenSub}
+        value={sound.even}
+        action={t.actions.toggle}
+        onChange={(even) => {
+          change({ even });
         }}
       />
     </Card>

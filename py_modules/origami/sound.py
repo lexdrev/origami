@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Alexander Derevyanko (lexdrev)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Speaker sound: louder without crackle, wider stereo and clearer voices.
+"""Speaker sound: louder without crackle, wider stereo, clearer voices and an even loudness.
 
 A PipeWire filter chain sits in front of the speaker sink as a smart filter, in a pipewire process
 of its own that runs as the session user. Each setting is a constant smoothed by a 15 Hz lowpass
@@ -15,6 +15,9 @@ keeps the loudness. Voices lift the centre at 2 kHz and lower the sides there, t
 the centre leads them, so a sound on one side keeps its place. While the centre leads by far, as it
 does in dialogue (23 to 36 dB in a game recording, 2 to 7 dB in fights), its whole speech band rises
 too: the 2 kHz lift alone makes a voice clearer but hardly louder.
+
+The even loudness is a compressor in front of it all: quiet sounds rise, loud ones come down. Unlike
+a leveler that follows the loudness over seconds, it does not leave speech too quiet after a fight.
 """
 
 import json
@@ -46,6 +49,7 @@ class Sound:
     volume_db: int = 4
     width: Width = Width.MODERATE
     voices: bool = True
+    even: bool = False
 
     @classmethod
     def from_json(cls, value: object) -> Sound:
@@ -62,6 +66,7 @@ class Sound:
             volume_db=cast("int", volume),
             width=Width(data.get("width", defaults.width)),
             voices=expect_bool("voices", data.get("voices", defaults.voices)),
+            even=expect_bool("even", data.get("even", defaults.even)),
         )
 
     def to_json(self) -> dict[str, JsonValue]:
@@ -70,6 +75,7 @@ class Sound:
             "volume_db": self.volume_db,
             "width": self.width.value,
             "voices": self.voices,
+            "even": self.even,
         }
 
 
@@ -190,6 +196,7 @@ def controls(sound: Sound) -> dict[str, float]:
         "dc_d:Add": lift,
         "dc_c:Add": duck,
         "dc_v:Add": dialogue,
+        "even:enabled": 1.0 if sound.even else 0.0,
     }
 
 
@@ -255,6 +262,20 @@ LIMITER = {
     "boost": 0,
 }
 """LSP limiter: peaks no higher than -1 dBFS, with automatic level regulation."""
+EVEN = {
+    "cm": 0,
+    "scm": 1,
+    "scs": SIDECHAIN_LOUDER_CHANNEL,
+    "scr": 20,
+    "al": _db(-36.0),
+    "cr": 2,
+    "kn": _db(-12.0),
+    "at": 15,
+    "rt": 400,
+    "mk": _db(6.0),
+}
+"""LSP compressor of the even loudness: 2:1 above -36 dB by RMS, then +6 dB. Speech and a fight
+16 dB apart come out 9 dB apart."""
 LSP = "http://lsp-plug.in/plugins/lv2/"
 SMOOTH = {"Freq": 15.0, "Q": 0.5}
 """The lowpass a constant goes through, so a change takes about 50 ms instead of a jump."""
@@ -291,6 +312,14 @@ class _Graph:
         self.node("bq_lowpass", smoothed, SMOOTH)
         self.link("w_l:Out", f"{name}:In")
         self.link(f"{name}:Out", f"{smoothed}:In")
+
+
+def _even(graph: _Graph) -> None:
+    """The compressor; switched off, it passes the sound through and a switch fades it in."""
+    enabled = graph.start["even:enabled"]
+    graph.plugin("even", "compressor_stereo", {"enabled": enabled, **EVEN})
+    graph.link("even:out_l", "w_l:In")
+    graph.link("even:out_r", "w_r:In")
 
 
 def _inputs(graph: _Graph) -> None:
@@ -438,6 +467,7 @@ def _output(graph: _Graph, zones: tuple[Zone, ...]) -> None:
 
 def _graph(zones: tuple[Zone, ...], start: Mapping[str, float]) -> _Graph:
     graph = _Graph(start)
+    _even(graph)
     _inputs(graph)
     _width(graph)
     _voices(graph)
@@ -474,7 +504,7 @@ context.modules = [
                 ]
                 links = [{indent}{indent.join(links)}
                 ]
-                inputs = [ "w_l:In" "w_r:In" ]
+                inputs = [ "even:in_l" "even:in_r" ]
                 outputs = [ "limiter:out_l" "limiter:out_r" ]
             }}
             audio.channels = 2

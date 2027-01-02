@@ -292,6 +292,8 @@ export interface Sound {
   volumeDb: SoundVolume;
   width: SoundWidth;
   voices: boolean;
+  /** Quiet sounds rise and loud ones come down. */
+  even: boolean;
 }
 
 /** A game's own sound, made as a copy of the general one (origami.sound.GameSound). */

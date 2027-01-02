@@ -52,6 +52,7 @@ export const fr: Messages = {
     soundWidths: { off: "largeur\u00a0normale", moderate: "largeur\u00a0modérée", strong: "largeur\u00a0forte" },
     soundVoices: "voix\u00a0nettes",
     soundVoicesNow: (on) => (on ? "voix\u00a0nettes\u00a0:\u00a0oui" : "voix\u00a0nettes\u00a0:\u00a0non"),
+    soundEven: "volume\u00a0uniforme",
     sharpnessSub: "Netteté en jeu",
     sharpnessOff: "Off",
     sharpnessOther: "Autre plugin",
@@ -283,6 +284,8 @@ export const fr: Messages = {
     widths: { off: "Normale", moderate: "Modérée", strong: "Forte" },
     voices: "Voix plus nettes",
     voicesSub: "Met en avant le centre, en général les dialogues",
+    even: "Volume uniforme",
+    evenSub: "Explosions moins fortes, murmures et pas plus audibles",
     ownedBy: (plugin) => `${plugin} traite le son`,
     ownedText: (plugin) =>
       `${plugin} traite déjà les haut-parleurs, et un double traitement abîme le son, ORIGAMI n'y touche donc pas. Désactivez ou désinstallez ${plugin} dans\u00a0Decky, et les réglages du son apparaîtront ici.`,

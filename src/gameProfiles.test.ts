@@ -95,7 +95,7 @@ describe("game profiles", () => {
 });
 
 describe("a game's own sound", () => {
-  const generalSound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
+  const generalSound: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true, even: false };
   const quiet: GameSound = { appId: 7, name: "Other", sound: { ...generalSound, enabled: false }, active: true };
 
   it("starts as a copy of the general sound and waits with its values when switched off", () => {
@@ -125,6 +125,9 @@ describe("a game's own sound", () => {
   it("is told in a line as the tile tells it", () => {
     expect(soundSummary(generalSound, ru)).toBe(`+4${NBSP}дБ · объём${NBSP}умеренно · голоса${NBSP}чётче`);
     expect(soundSummary({ ...generalSound, volumeDb: 0, width: "off", voices: false }, en)).toBe(`Normal · width${NBSP}off`);
+    expect(soundSummary({ ...generalSound, voices: false, even: true }, ru)).toBe(
+      `+4${NBSP}дБ · объём${NBSP}умеренно · ровная${NBSP}громкость`,
+    );
     expect(soundSummary(quiet.sound, en)).toBe("Off · the system's sound");
   });
 });

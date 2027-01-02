@@ -24,10 +24,11 @@ Licensed under the SIL Open Font License, version 1.1; the full text is below.
 
 ## LSP Plugins
 
-The multiband compressor and the limiter of the speaker filter, `bin/lv2/lsp-plugins.lv2/`:
-`lsp-plugins-lv2.so` and the descriptions `mb_compressor_stereo.ttl` and `limiter_stereo.ttl`,
-unmodified from Arch Linux's package `lsp-plugins-lv2` 1.2.22-1; `manifest.ttl` is ORIGAMI's and
-names only these two. Copyright (C) Linux Studio Plugins Project (https://lsp-plug.in).
+The compressor, the multiband compressor and the limiter of the speaker filter,
+`bin/lv2/lsp-plugins.lv2/`: `lsp-plugins-lv2.so` and the descriptions `compressor_stereo.ttl`,
+`mb_compressor_stereo.ttl` and `limiter_stereo.ttl`, unmodified from Arch Linux's package
+`lsp-plugins-lv2` 1.2.22-1; `manifest.ttl` is ORIGAMI's and names only these three.
+Copyright (C) Linux Studio Plugins Project (https://lsp-plug.in).
 Licensed under the GNU Lesser General Public License, version 3 or later; the full text is below,
 and the GNU General Public License it builds on is in `LICENSE`. The complete source is at
 https://github.com/lsp-plugins/lsp-plugins (tag 1.2.22).

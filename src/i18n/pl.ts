@@ -52,6 +52,7 @@ export const pl: Messages = {
     soundWidths: { off: "szerokość\u00a0wył", moderate: "szerokość\u00a0średnia", strong: "szerokość\u00a0duża" },
     soundVoices: "czystsze\u00a0głosy",
     soundVoicesNow: (on) => (on ? "czystsze\u00a0głosy\u00a0wł" : "czystsze\u00a0głosy\u00a0wył"),
+    soundEven: "wyrównana\u00a0głośność",
     sharpnessSub: "Ostrość w\u00a0grach",
     sharpnessOff: "Wył",
     sharpnessOther: "Inna wtyczka",
@@ -294,6 +295,8 @@ export const pl: Messages = {
     widths: { off: "Wył", moderate: "Średnia", strong: "Duża" },
     voices: "Czystsze głosy",
     voicesSub: "Wysuwa środek, czyli zwykle dialogi",
+    even: "Wyrównana głośność",
+    evenSub: "Wybuchy są cichsze, a\u00a0szepty i\u00a0kroki głośniejsze",
     ownedBy: (plugin) => `${plugin} przetwarza dźwięk`,
     ownedText: (plugin) =>
       `${plugin} już przetwarza głośniki, a\u00a0podwójne przetwarzanie psuje dźwięk, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia dźwięku pojawią się tutaj.`,

@@ -222,7 +222,12 @@ export function soundFor(setting: Pick<Settings, "sound" | "gameSound">, running
 /** What the game's sound sets, in the words of the Sound tile. */
 export function soundSummary(sound: Sound, t: Messages): string {
   if (!sound.enabled) return t.sound.off;
-  return [t.sound.volumes[sound.volumeDb], t.main.soundWidths[sound.width], sound.voices && t.main.soundVoices]
+  return [
+    t.sound.volumes[sound.volumeDb],
+    t.main.soundWidths[sound.width],
+    sound.voices && t.main.soundVoices,
+    sound.even && t.main.soundEven,
+  ]
     .filter((part) => part !== false)
     .join(" · ");
 }

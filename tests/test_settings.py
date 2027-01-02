@@ -399,7 +399,7 @@ def test_a_game_sound_is_told_by_itself() -> None:
 
     assert describe_changes(before, after) == (
         'game sound 7 {"app_id":7,"name":"Other","sound":{"enabled":false,"volume_db":4,'
-        '"width":"moderate","voices":true},"active":false}; game sound 1245620 removed'
+        '"width":"moderate","voices":true,"even":false},"active":false}; game sound 1245620 removed'
     )
 
 

@@ -52,6 +52,7 @@ export const ru: Messages = {
     soundWidths: { off: "объём\u00a0выкл", moderate: "объём\u00a0умеренно", strong: "объём\u00a0сильно" },
     soundVoices: "голоса\u00a0чётче",
     soundVoicesNow: (on) => (on ? "голоса\u00a0чётче\u00a0вкл" : "голоса\u00a0чётче\u00a0выкл"),
+    soundEven: "ровная\u00a0громкость",
     sharpnessSub: "Резкость в\u00a0играх",
     sharpnessOff: "Выкл",
     sharpnessOther: "Другой плагин",
@@ -287,6 +288,8 @@ export const ru: Messages = {
     widths: { off: "Выкл", moderate: "Умеренно", strong: "Сильно" },
     voices: "Голоса чётче",
     voicesSub: "Выделяет звук по\u00a0центру — обычно это диалоги",
+    even: "Ровная громкость",
+    evenSub: "Взрывы тише, шёпот и\u00a0шаги слышнее",
     ownedBy: (plugin) => `Звуком управляет ${plugin}`,
     ownedText: (plugin) =>
       `${plugin} уже обрабатывает динамики, а\u00a0двойная обработка портит звук, поэтому ORIGAMI их не\u00a0трогает. Выключите или удалите ${plugin} в\u00a0Decky — настройки звука появятся здесь.`,

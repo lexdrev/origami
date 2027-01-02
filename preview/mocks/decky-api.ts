@@ -230,19 +230,19 @@ let settings: Settings = {
       active: false,
     },
   ],
-  // "?novoices" keeps the voices as they are in the speakers' sound.
-  sound: { enabled: true, volumeDb: 4, width: "moderate", voices: !query.has("novoices") },
+  // "?novoices" keeps the voices as they are in the speakers' sound, "?even" evens its loudness.
+  sound: { enabled: true, volumeDb: 4, width: "moderate", voices: !query.has("novoices"), even: query.has("even") },
   gameSound: [
     {
       appId: 1920490,
       name: "The Outer Worlds: Spacer's Choice Edition",
-      sound: { enabled: true, volumeDb: 6, width: "off", voices: true },
+      sound: { enabled: true, volumeDb: 6, width: "off", voices: true, even: true },
       active: true,
     },
     {
       appId: 990080,
       name: "Hogwarts Legacy",
-      sound: { enabled: false, volumeDb: 4, width: "moderate", voices: true },
+      sound: { enabled: false, volumeDb: 4, width: "moderate", voices: true, even: false },
       active: false,
     },
   ],

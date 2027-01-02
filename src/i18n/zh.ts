@@ -52,6 +52,7 @@ export const zh: Messages = {
     soundWidths: { off: "声场\u00a0关", moderate: "声场\u00a0适中", strong: "声场\u00a0强" },
     soundVoices: "人声增强",
     soundVoicesNow: (on) => (on ? "人声增强\u00a0开" : "人声增强\u00a0关"),
+    soundEven: "音量均衡",
     sharpnessSub: "游戏锐度",
     sharpnessOff: "关闭",
     sharpnessOther: "其他插件",
@@ -283,6 +284,8 @@ export const zh: Messages = {
     widths: { off: "关", moderate: "适中", strong: "强" },
     voices: "人声增强",
     voicesSub: "突出中置声音，通常是对白",
+    even: "音量均衡",
+    evenSub: "爆炸声更轻，低语和脚步声更清楚",
     ownedBy: (plugin) => `声音由 ${plugin} 处理`,
     ownedText: (plugin) =>
       `${plugin} 已在处理扬声器，重复处理会破坏音质，因此 ORIGAMI 不干预。在 Decky 中关闭或卸载 ${plugin} 后，声音设置就会出现在这里。`,

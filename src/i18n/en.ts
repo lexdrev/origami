@@ -52,6 +52,7 @@ export const en: Messages = {
     soundWidths: { off: "width\u00a0off", moderate: "width\u00a0moderate", strong: "width\u00a0strong" },
     soundVoices: "clearer\u00a0voices",
     soundVoicesNow: (on) => (on ? "clearer\u00a0voices\u00a0on" : "clearer\u00a0voices\u00a0off"),
+    soundEven: "even\u00a0loudness",
     sharpnessSub: "Game sharpness",
     sharpnessOff: "Off",
     sharpnessOther: "Another plugin",
@@ -283,6 +284,8 @@ export const en: Messages = {
     widths: { off: "Off", moderate: "Moderate", strong: "Strong" },
     voices: "Clearer voices",
     voicesSub: "Brings the centre forward, which is usually dialogue",
+    even: "Even loudness",
+    evenSub: "Explosions are softer, whispers and footsteps louder",
     ownedBy: (plugin) => `${plugin} processes the sound`,
     ownedText: (plugin) =>
       `${plugin} already processes the speakers, and processing them twice spoils the sound, so ORIGAMI leaves them alone. Switch off or remove ${plugin} in\u00a0Decky, and the sound settings appear here.`,

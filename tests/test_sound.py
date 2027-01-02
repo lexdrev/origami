@@ -91,8 +91,12 @@ def hda_dump(
 
 def test_sound_settings_parse_and_keep_their_defaults() -> None:
     assert Sound.from_json({}) == Sound()
-    sound = Sound.from_json({"enabled": False, "volume_db": 6, "width": "strong", "voices": False})
-    assert sound == Sound(enabled=False, volume_db=6, width=Width.STRONG, voices=False)
+    # Settings saved before the even loudness existed leave it off.
+    assert Sound.from_json({"volume_db": 4, "voices": True}).even is False
+    sound = Sound.from_json(
+        {"enabled": False, "volume_db": 6, "width": "strong", "voices": False, "even": True}
+    )
+    assert sound == Sound(enabled=False, volume_db=6, width=Width.STRONG, voices=False, even=True)
     assert Sound.from_json(sound.to_json()) == sound
 
 
@@ -104,6 +108,7 @@ def test_sound_settings_parse_and_keep_their_defaults() -> None:
         {"volume_db": "4"},
         {"width": "wide"},
         {"voices": 1},
+        {"even": "on"},
         [],
     ],
 )
@@ -132,6 +137,7 @@ def test_controls_follow_the_settings() -> None:
         "dc_d:Add": 0.0,
         "dc_c:Add": 0.0,
         "dc_v:Add": 0.0,
+        "even:enabled": 0.0,
     }
     values = controls(Sound(volume_db=6, width=Width.STRONG, voices=True))
     assert values["dc_g:Add"] == pytest.approx(10 ** (6 / 20))
@@ -139,6 +145,7 @@ def test_controls_follow_the_settings() -> None:
     assert values["dc_d:Add"] > 0
     assert values["dc_c:Add"] > 0
     assert values["dc_v:Add"] > 0
+    assert controls(Sound(even=True))["even:enabled"] == 1.0
 
 
 def test_set_param_props() -> None:
@@ -207,6 +214,16 @@ def test_chain_config_links_only_its_own_nodes(zones: tuple[Zone, ...]) -> None:
     assert f'node.name = "effect_input.{NODE}"' in text
     assert '"Add" = 1.58489319' in text
     assert text.count("{") == text.count("}")
+
+
+def test_the_sound_goes_through_the_even_loudness_first() -> None:
+    off, on = (chain_config(XBOX_ALLY, HDA_SINK, Sound(even=even)) for even in (False, True))
+    for text in (off, on):
+        assert 'inputs = [ "even:in_l" "even:in_r" ]' in text
+        assert '{ output = "even:out_l" input = "w_l:In" }' in text
+        assert '{ output = "even:out_r" input = "w_r:In" }' in text
+    # Only its switch differs, so it goes in live like the other settings.
+    assert off.replace("enabled = 0 ", "enabled = 1 ") == on
 
 
 def test_the_speakers_of_an_hda_console() -> None:

@@ -56,8 +56,9 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
   menu fix and actions for the Armoury Crate button, on a short and a long press. Each game can have its own
   vibration, for the handles and the triggers.
 - **Sound:** louder speakers with no crackle, at +4 or +6 dB, protected by the limits ASUS set for each model;
-  wider stereo and clearer dialogue. Each game can have its own sound settings. It works on the built-in
-  speakers and pauses while headphones are plugged in.
+  wider stereo and clearer dialogue. If a game's fights are far louder than its talk, switch on even loudness:
+  loud sounds get softer and quiet ones are easier to hear. Each game can have its own sound settings. It works
+  on the built-in speakers and pauses while headphones are plugged in.
 - **Service:** sharpness for the games, the same sharpening as Radeon Image Sharpening on Windows, with one
   switch, a strength you choose and settings for single games; FSR 4.1.2 Lite, AMD's new upscaler, with one
   switch for each game that has FSR 3.1, non-Steam games too: ORIGAMI finds these games, downloads what
@@ -93,7 +94,7 @@ This is all of ORIGAMI, as on the ROG Xbox Ally X. On other models it shows only
 | Bazzite's own menu, opened by holding Library, turns invisible after its first use: you hear it and it takes over the controls | Makes the menu show up every time |
 | The Armoury Crate button does nothing | Actions on a short and a long press: ORIGAMI, L4, L5, R4 or R5 in Steam, monitoring, screenshot, keyboard, magnifier, close the game and more |
 | Paste on Steam's on-screen keyboard types a "v" | Pastes the text; works by itself, there is nothing to switch on |
-| The speakers sound flat compared with Windows, where ASUS's Dolby driver processes them | Sound processing: louder with no crackle, wider stereo, clearer voices |
+| The speakers sound flat compared with Windows, where ASUS's Dolby driver processes them | Sound processing: louder with no crackle, wider stereo, clearer voices, even loudness |
 | The sound may crackle after sleep until a restart if the console's clock is set to local time, as Windows does | Corrects the clock as soon as the console wakes, so the sound stays clean |
 | Games look softer than on Windows, where the driver sharpens them with one switch | Sharpness for the games, with nothing to add to their launch options |
 | Level 2 of Steam's performance overlay says GAMESCOPE instead of FPS, and what it shows can only be changed by editing a file | Your own monitoring on that level, put together in the menu, with FPS called FPS |

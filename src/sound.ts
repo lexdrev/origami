@@ -8,7 +8,7 @@ export const SOUND_VOLUMES: readonly SoundVolume[] = [0, 4, 6];
 export const SOUND_WIDTHS: readonly SoundWidth[] = ["off", "moderate", "strong"];
 
 /** What the sound starts with the first time it is switched on (origami.sound.Sound). */
-export const DEFAULT_SOUND: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true };
+export const DEFAULT_SOUND: Sound = { enabled: true, volumeDb: 4, width: "moderate", voices: true, even: false };
 /** What the card shows, and a game's own sound starts from, until the sound is first switched on. */
 export const UNSET_SOUND: Sound = { ...DEFAULT_SOUND, enabled: false };
 

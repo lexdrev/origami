@@ -52,6 +52,7 @@ export const de: Messages = {
     soundWidths: { off: "Breite\u00a0aus", moderate: "Breite\u00a0mittel", strong: "Breite\u00a0stark" },
     soundVoices: "klare\u00a0Stimmen",
     soundVoicesNow: (on) => (on ? "klare\u00a0Stimmen\u00a0an" : "klare\u00a0Stimmen\u00a0aus"),
+    soundEven: "gleichmäßige\u00a0Lautstärke",
     sharpnessSub: "Bildschärfe",
     sharpnessOff: "Aus",
     sharpnessOther: "Anderes Plugin",
@@ -283,6 +284,8 @@ export const de: Messages = {
     widths: { off: "Aus", moderate: "Mittel", strong: "Stark" },
     voices: "Klare Stimmen",
     voicesSub: "Hebt die Mitte hervor, meist sind das Dialoge",
+    even: "Gleichmäßige Lautstärke",
+    evenSub: "Explosionen leiser, Flüstern und Schritte lauter",
     ownedBy: (plugin) => `${plugin} bearbeitet den Sound`,
     ownedText: (plugin) =>
       `${plugin} bearbeitet die Lautsprecher bereits, und doppelte Bearbeitung verdirbt den Klang, daher lässt ORIGAMI sie in Ruhe. Schalten Sie ${plugin} in\u00a0Decky aus oder entfernen Sie es, dann erscheinen die Soundeinstellungen hier.`,
