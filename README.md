@@ -210,6 +210,7 @@ and [on r/deckyloader](https://www.reddit.com/r/deckyloader/comments/1yeejyr/i_m
 - [Linux Studio Plugins](https://lsp-plug.in), for the compressor and the limiter of the speaker filter
 - [vkBasalt](https://github.com/DadSchoorse/vkBasalt), for the layer that sharpens the games
 - [MangoHud](https://github.com/flightlessmango/MangoHud), for the overlay that draws the monitoring
+- [Dragonk](https://github.com/Dragonk), for the Polish translation
 
 ## License
 

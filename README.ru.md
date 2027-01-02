@@ -210,6 +210,7 @@ ORIGAMI выходит в сеть ради двух вещей. Обновле�
 - [Linux Studio Plugins](https://lsp-plug.in) — за компрессор и лимитер фильтра динамиков
 - [vkBasalt](https://github.com/DadSchoorse/vkBasalt) — за слой, который повышает резкость в играх
 - [MangoHud](https://github.com/flightlessmango/MangoHud) — за оверлей, который рисует мониторинг
+- [Dragonk](https://github.com/Dragonk) — за польский перевод
 
 ## Лицензия
 
