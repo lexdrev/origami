@@ -80,12 +80,12 @@ export const pl: Messages = {
     manageTdpOff: "TDP ustawia Steam · spada po uśpieniu i\u00a0starcie gry",
     manageTdpNote: "Wyłącz, aby TDP ustawiał suwak Steam",
     manageTdpOffNote: "Włącz, aby TDP ustawiało ORIGAMI",
-    qamTab: "Karta w szybkim menu",
+    qamTab: "Zakładka w menu szybkiego dostępu",
     qamTabOff: "Wył · tylko wewnątrz Decky",
     qamTabFirst: "Wł · pierwsza w kolumnie",
     qamTabLast: "Wł · ostatnia w kolumnie",
     qamTabArranged: (plugin) => `Wł · miejsce ustala ${plugin ?? "inna wtyczka"}`,
-    qamTabAbove: (tab) => `Wł · nad kartą „${tab}”`,
+    qamTabAbove: (tab) => `Wł · nad zakładką „${tab}”`,
     changes: "Zmiany w systemie",
     changesSummary: (count) =>
       count === 0
@@ -118,18 +118,18 @@ export const pl: Messages = {
     },
   },
   qamTab: {
-    title: "Karta ORIGAMI",
-    subtitle: "Ustawienia · szybkie menu",
-    own: "Własna karta",
-    ownOn: "Lis w kolumnie szybkiego menu",
-    ownOff: "Tylko wewnątrz karty Decky",
+    title: "Zakładka ORIGAMI",
+    subtitle: "Ustawienia · menu szybkiego dostępu",
+    own: "Własna zakładka",
+    ownOn: "Lis w kolumnie menu szybkiego dostępu",
+    ownOff: "Tylko wewnątrz zakładki Decky",
     place: "Miejsce w kolumnie",
     placeHint: "Przesuwaj ORIGAMI w\u00a0górę lub w\u00a0dół.",
     arranged: (plugin) => `Kolejnością zarządza ${plugin ?? "inna wtyczka"}`,
     arrangedText:
-      "ORIGAMI nie rusza swojej karty, aby nie przeszkadzać. Bez tej wtyczki znów możesz wybrać miejsce tutaj.",
+      "ORIGAMI nie rusza swojej zakładki, aby nie przeszkadzać. Bez tej wtyczki znów możesz wybrać miejsce tutaj.",
     arrangedUntilRestart: (plugin) =>
-      `${plugin} jest wyłączona, ale układa karty do\u00a0restartu Steam, aby nie zepsuć menu. Po\u00a0restarcie znów możesz wybrać miejsce tutaj.`,
+      `${plugin} jest wyłączona, ale układa zakładki do\u00a0restartu Steam, aby nie zepsuć menu. Po\u00a0restarcie znów możesz wybrać miejsce tutaj.`,
     up: "Wyżej",
     down: "Niżej",
     toTop: "Na początek",
@@ -192,7 +192,7 @@ export const pl: Messages = {
     steamSliderIdle: "Suwak Steam nic nie robi",
     steamSlider: "Suwak TDP Steam jest włączony",
     steamSliderText:
-      "ORIGAMI trzyma TDP, więc suwak Steam nic nie robi. Wyłącz „TDP Limit” w\u00a0szybkim menu Steam\u00a0→ Wydajność, aby uniknąć zamieszania. Aby ustawiać TDP suwakiem Steam, wyłącz „Zarządzaj TDP” w\u00a0ustawieniach ORIGAMI.",
+      "ORIGAMI trzyma TDP, więc suwak Steam nic nie robi. Wyłącz „Limit TDP” w\u00a0menu szybkiego dostępu Steam\u00a0→ Wydajność, aby uniknąć zamieszania. Aby ustawiać TDP suwakiem Steam, wyłącz „Zarządzaj TDP” w\u00a0ustawieniach ORIGAMI.",
     openPerformance: "Otwórz Wydajność",
     contested: "Coś innego zmienia TDP",
     contestedText:
@@ -202,10 +202,10 @@ export const pl: Messages = {
       "Ustawienie ORIGAMI „Zarządzaj TDP” jest wyłączone: ORIGAMI tylko pokazuje moc, a\u00a0TDP spada po\u00a0uśpieniu i\u00a0starcie gry. Aby je włączyć: Ustawienia\u00a0→ „Zarządzaj TDP”.",
     ownedBy: (plugin) => `${plugin} kontroluje zasilanie`,
     ownedText: (plugin) =>
-      `TDP i\u00a0CPU mogą słuchać tylko jednej wtyczki, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia zasilania pojawią się tutaj.`,
+      `Tylko jedna wtyczka może kontrolować TDP i\u00a0CPU, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia zasilania pojawią się tutaj.`,
     boostOwnedBy: (plugin) => `${plugin} kontroluje turbo CPU`,
     boostOwnedText: (plugin) =>
-      `Turbo i\u00a0limit częstotliwości CPU mogą słuchać tylko jednej wtyczki, więc ORIGAMI je zostawia i\u00a0trzyma TDP. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0przełącznik turbo pojawi się tutaj.`,
+      `Tylko jedna wtyczka może kontrolować turbo i\u00a0limit częstotliwości CPU, więc ORIGAMI je zostawia i\u00a0trzyma TDP. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0przełącznik turbo pojawi się tutaj.`,
     gameLimit: "Limit gry",
     gameProfile: "Profil dla gry",
     gameProfileOn: (game) => `${game} · tylko dla tej gry`,
@@ -213,13 +213,13 @@ export const pl: Messages = {
     gameProfileKept: "Profil jest zachowany",
     differs: (general) => (general === undefined ? "≠\u00a0ogólne" : `≠\u00a0ogólne\u00a0${general}`),
     profiles: "Profile gier",
-    profilesSub: "Brak uruchomionej gry · używane ogólne",
+    profilesSub: "Brak uruchomionej gry · obowiązują ogólne",
     profilesTitleSub: "Zasilanie · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Profil dla gry na górze ekranu Zasilanie. Profil zaczyna jako kopia ogólnego.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Profil dla gry na górze ekranu Zasilanie. Nowy profil jest kopią ogólnego.",
     profileSub: "Profil gry · gra nie jest uruchomiona",
     tdpBoost: (on) => (on ? "boost\u00a0TDP\u00a0wł" : "boost\u00a0TDP\u00a0wył"),
-    profileWaiting: "Używane ogólne",
+    profileWaiting: "Obowiązuje ogólny",
     removeProfile: "Usuń",
     removeAgain: "Naciśnij ponownie, aby usunąć",
   },
@@ -265,10 +265,10 @@ export const pl: Messages = {
     gameFans: "Wentylatory dla gry",
     profilesTitleSub: "Wentylatory · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Wentylatory dla gry na górze ekranu Wentylatory. Profil zaczyna jako kopia ogólnego.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Wentylatory dla gry na górze ekranu Wentylatory. Nowy profil jest kopią ogólnego.",
     ownedBy: (plugin) => `${plugin} kontroluje wentylatory`,
     ownedText: (plugin) =>
-      `Tylko jedna wtyczka może ustawiać krzywą, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia krzywej pojawią się tutaj.`,
+      `Tylko jedna wtyczka może ustawiać krzywą, więc ORIGAMI ją zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia krzywej pojawią się tutaj.`,
   },
   sound: {
     title: "Dźwięk",
@@ -282,7 +282,7 @@ export const pl: Messages = {
     gameSound: "Dźwięk dla gry",
     profilesTitleSub: "Dźwięk · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Dźwięk dla gry na górze ekranu Dźwięk. Profil zaczyna jako kopia ogólnego.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Dźwięk dla gry na górze ekranu Dźwięk. Nowy profil jest kopią ogólnego.",
     starting: "Uruchamianie…",
     failed: "Nie uruchomiono · dźwięk systemu",
     volume: "Głośność",
@@ -298,7 +298,7 @@ export const pl: Messages = {
     ownedText: (plugin) =>
       `${plugin} już przetwarza głośniki, a\u00a0podwójne przetwarzanie psuje dźwięk, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia dźwięku pojawią się tutaj.`,
     clockFix: "Trzaski w\u00a0dźwięku po uśpieniu",
-    clockFixOn: "Po\u00a0uśpieniu ORIGAMI od razu ustawia zegar i\u00a0dźwięk pozostaje czysty",
+    clockFixOn: "Po\u00a0uśpieniu ORIGAMI od razu ustawia zegar, dzięki czemu dźwięk pozostaje czysty",
     clockFixOff: "Po\u00a0uśpieniu dźwięk może trzeszczeć aż do\u00a0restartu",
     clockFixWhy: "Zegar konsoli trzyma czas lokalny, jak w\u00a0Windows",
   },
@@ -341,7 +341,7 @@ export const pl: Messages = {
       battery: "Bateria",
       fsr: "FSR",
       clock: "Zegar",
-      refresh: "Herc",
+      refresh: "Hz",
       hdr: "HDR",
     },
     about: {
@@ -383,7 +383,7 @@ export const pl: Messages = {
       turning_on: "Włączy się przy następnym starcie gry",
       turning_off: "Wyłączy się przy następnym starcie gry",
       new_strength: "Nowa siła przy następnym starcie gry",
-      missing: "Nie wczytano · gra i\u00a0tak się uruchomi lub nie renderuje przez Vulkan",
+      missing: "Nie wczytano · gra jeszcze się uruchamia lub nie renderuje przez Vulkan",
     },
     sharpnessNote: "Wyostrza obraz gry · jak Radeon Image Sharpening w\u00a0Windows",
     launchNote: "Gra przyjmuje ostrość przy starcie: zrestartuj uruchomioną grę",
@@ -395,7 +395,7 @@ export const pl: Messages = {
     profilesSub: "Brak uruchomionej gry · obowiązuje ogólny",
     profilesTitleSub: "Ostrość · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Ostrość dla gry na górze ekranu Serwis. Profil zaczyna jako kopia ogólnego. Gra przyjmuje ostrość przy starcie.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Ostrość dla gry na górze ekranu Serwis. Nowy profil jest kopią ogólnego. Gra przyjmuje ostrość przy starcie.",
     summary: (strength) => `Siła\u00a0${strength}%`,
     ownedBy: (plugin) => `${plugin} kontroluje ostrość`,
     ownedText: (plugin) =>
@@ -404,7 +404,7 @@ export const pl: Messages = {
     launcherText: (game) =>
       `${game} uruchamia się przez tę wtyczkę, która sama buduje warstwy graficzne gry, więc ostrość ORIGAMI do\u00a0niej nie dociera.`,
     launcherSharpening: {
-      shaders: "Wyostrzanie dla tej gry włącza się w\u00a0niej, na karcie Shadery.",
+      shaders: "Wyostrzanie dla tej gry włącza się w\u00a0niej, na zakładce Shadery.",
     },
     launcherOwn: "Wyostrzanie dla tej gry włącza się w\u00a0niej.",
     launcherAdvice: (companion) =>
@@ -432,18 +432,18 @@ export const pl: Messages = {
     title: "FSR 4.1.2 Lite",
     subtitle: "Serwis · nowy skaler AMD w\u00a0grach",
     intro:
-      "FSR 4.1.2 Lite zastępuje FSR 3.1 w\u00a0grze i\u00a0obraz jest z\u00a0nim czystszy. W\u00a0trybie Performance zwykle wygląda nie gorzej niż stary FSR w\u00a0Quality, a\u00a0klatek często jest więcej, choć nie w\u00a0każdej grze. Menu gry może nadal nazywać go FSR 3.",
+      "FSR 4.1.2 Lite zastępuje FSR 3.1 w\u00a0grze i\u00a0obraz jest z\u00a0nim czystszy. W\u00a0trybie Performance zwykle wygląda nie gorzej niż stary FSR w\u00a0trybie Quality, a\u00a0klatek często jest więcej, choć nie w\u00a0każdej grze. Menu gry może nadal nazywać go FSR 3.",
     searching: "Szukam gier z\u00a0FSR 3.1…",
     build: {
       title: "GE-Proton",
       asking: "Pytam o\u00a0najnowsze wydanie…",
       unknown: "GitHub nie odpowiedział · wydanie nieznane",
-      missing: "Wymaga 11-16 lub nowszego · nie zainstalowano",
+      missing: "Wymaga wersji 11-16 lub nowszej · nie zainstalowano",
       loading: (came, size) => `Pobieranie · ${came} z\u00a0${size}`,
       unpacking: "Rozpakowywanie",
       failed: {
         server: "Nie pobrano: GitHub nie odpowiedział",
-        damaged: "Nie pobrano: przyszły zły plik",
+        damaged: "Nie pobrano: przyszedł zły plik",
         space: "Nie pobrano: brak miejsca na dysku",
         build: "Nie zainstalowano: archiwum się nie rozpakowało",
       },
@@ -471,9 +471,9 @@ export const pl: Messages = {
       loading: (came, size) => `Pobieranie · ${came} z\u00a0${size}`,
       failed: {
         server: "Nie pobrano: serwer AMD nie odpowiedział",
-        damaged: "Nie pobrano: przyszły zły plik",
+        damaged: "Nie pobrano: przyszedł zły plik",
       },
-      text: "FSR 4 jest w\u00a0bibliotece sterownika AMD. ORIGAMI pobiera ją z\u00a0serwera AMD. Pobierając ją, akceptujesz licencję AMD na jego oprogramowanie.",
+      text: "FSR 4 jest w\u00a0bibliotece sterownika AMD. ORIGAMI pobiera ją z\u00a0serwera AMD. Pobierając ją, akceptujesz licencję AMD na to oprogramowanie.",
       disk: (size) => `Zajmuje ${size} na dysku`,
       fetch: (size) => `Pobierz bibliotekę · ${size}`,
       again: (size) => `Pobierz ponownie · ${size}`,
@@ -513,13 +513,13 @@ export const pl: Messages = {
     leftovers: "Pozostałości usuniętych gier",
     leftoversSub: "Pamięci podręczne, prefiksy i\u00a0foldery",
     leftoversHint:
-      "Gra zniknęła, a\u00a0jej pliki zostały. Pamięć podręczną shaderów można usunąć swobodnie; prefiks i\u00a0folder gry trzymają zapisy.",
+      "Gra zniknęła, a\u00a0jej pliki zostały. Pamięć podręczną shaderów można usunąć bez obaw; prefiks i\u00a0folder gry trzymają zapisy.",
     noLeftovers: "Nic nie zostało",
     troubles: {
       missing: {
-        title: "Nie wszystkich bibliotek Steam tu ma",
+        title: "Nie ma tu wszystkich bibliotek Steam",
         text: (path) =>
-          `Steam wymienia bibliotekę w\u00a0${path}, a\u00a0jej teraz nie ma: może dysk lub karta pamięci nie są podłączone. Bez niej nie da się rozpoznać usuniętych gier, więc ich prefiksy i\u00a0foldery gier nie są pokazane.`,
+          `Steam wymienia bibliotekę w\u00a0${path}, a\u00a0jej teraz nie ma: być może dysk lub karta pamięci nie są podłączone. Bez niej nie da się rozpoznać usuniętych gier, więc ich prefiksy i\u00a0foldery gier nie są pokazane.`,
       },
       unreadable: {
         title: "Nie można odczytać biblioteki Steam",
@@ -534,7 +534,7 @@ export const pl: Messages = {
     },
     caches: "Pamięci podręczne shaderów",
     cachesSub: "Zainstalowane gry",
-    cachesHint: "Gra zbuduje pamięć podręczną ponownie. Jej pierwsze uruchomienie po\u00a0czyszczeniu może się zacinać.",
+    cachesHint: "Gra zbuduje pamięć podręczną ponownie. Pierwsze uruchomienie gry po\u00a0czyszczeniu może się zacinać.",
     noCaches: "Brak pamięci podręcznych shaderów",
     picked: (count, size) => `Wybrano ${count} · ${size}`,
     kinds: { shaders: "Pamięć podręczna shaderów", prefix: "Prefiks", folder: "Folder gry" },
@@ -559,7 +559,7 @@ export const pl: Messages = {
         many: "elementów",
         other: "elementu",
       })} · ${size}. Tego nie można cofnąć.`,
-    askSaves: (count) => `Zapisy spoza chmury przepadną: ${count} z\u00a0wybranych je trzyma.`,
+    askSaves: (count) => `Zapisy spoza chmury przepadną: ${count} z\u00a0wybranych pozycji je trzyma.`,
     confirm: "Usuń",
     freed: (size) => `Zwolniono ${size}`,
     failed: "Nie udało się usunąć",
@@ -608,7 +608,7 @@ export const pl: Messages = {
     gameLighting: "Podświetlenie dla gry",
     profilesTitleSub: "Podświetlenie · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Podświetlenie dla gry na ekranie Ekran i światło. Profil zaczyna jako kopia ogólnego.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Podświetlenie dla gry na ekranie Ekran i światło. Nowy profil jest kopią ogólnego.",
     ownedBy: (plugin) => `${plugin} kontroluje podświetlenie`,
     ownedText: (plugin) =>
       `Drążki mogą mieć tylko jednego właściciela, więc ORIGAMI je zostawia. Wyłącz lub usuń ${plugin} w\u00a0Decky, a\u00a0ustawienia podświetlenia pojawią się tutaj.`,
@@ -636,7 +636,7 @@ export const pl: Messages = {
     gameVibration: "Wibracja dla gry",
     profilesTitleSub: "Wibracja · ustawienia dla gier",
     profilesHint:
-      "Aby dodać grę, uruchom ją i\u00a0włącz Wibrację dla gry na ekranie Pad. Profil zaczyna jako kopia ogólnego.",
+      "Aby dodać grę, uruchom ją i\u00a0włącz Wibrację dla gry na ekranie Pad. Nowy profil jest kopią ogólnego.",
     strength: "Siła",
     handles: "Uchwyty",
     together: "Razem",
@@ -668,15 +668,15 @@ export const pl: Messages = {
     qamAssistOff: "W\u00a0grach Steam gubi do\u00a0połowy naciśnięć",
     qamAssistOn: "Naciśnięcia przycisku Library już się nie gubią",
     overlayFix: "Menu Bazzite",
-    overlayFixOff: "Po\u00a0pierwszym razie otwiera się niewidoczne",
+    overlayFixOff: "Po\u00a0pierwszym otwarciu jest niewidoczne",
     overlayFixOn: "Długie naciśnięcie Library otwiera je za\u00a0każdym razem",
     gyroFix: "Poprawka żyroskopu",
-    gyroFixOn: "Pole „Invert X” w\u00a0Steam nie jest potrzebne",
+    gyroFixOn: "Pole „Odwróć dane wyjściowe na osi X” w\u00a0Steam nie jest potrzebne",
     gyroFixOff: "Pozioma oś jest odwrócona",
     gyroFixRestart: "Przełączenie restartuje kontroler na kilka sekund",
     gyroForeign: "Inny plik ustawia osie żyroskopu",
     gyroForeignText:
-      "Cudze ustawienie osi leży w\u00a0/etc/inputplumber, więc ORIGAMI je zostawia. Usuń je, a\u00a0poprawka pojawi się tutaj.",
+      "Inne ustawienie osi znajduje się w\u00a0/etc/inputplumber, więc ORIGAMI je zostawia. Usuń je, a\u00a0poprawka pojawi się tutaj.",
   },
   armouryCrate: {
     title: "Przycisk Armoury Crate",
@@ -684,9 +684,9 @@ export const pl: Messages = {
     press: "Krótkie naciśnięcie",
     hold: "Długie naciśnięcie",
     actions: {
-      origami: { name: "ORIGAMI", detail: "Otwórz wtyczkę w\u00a0szybkim menu" },
-      quick_access: { name: "Szybkie menu Steam", detail: "Jak przycisk po\u00a0prawej" },
-      performance: { name: "Wydajność", detail: "Karta Steam: FPS, nakładka" },
+      origami: { name: "ORIGAMI", detail: "Otwórz wtyczkę w\u00a0menu szybkiego dostępu" },
+      quick_access: { name: "Menu szybkiego dostępu Steam", detail: "Jak przycisk po\u00a0prawej" },
+      performance: { name: "Wydajność", detail: "Zakładka Steam: FPS, nakładka" },
       overlay: { name: "Szczegóły nakładki", detail: "Wył → 1 → 2 → 3 → 4 → wył" },
       lighting: { name: "Podświetlenie drążków", detail: "Włącz lub wyłącz" },
       screenshot: { name: "Zrzut ekranu", detail: "Jak Steam + R1" },
@@ -702,7 +702,7 @@ export const pl: Messages = {
     steamButtonNamed: (button) => `${button} w\u00a0Steam`,
     rearButtons: (left, right) => `${left} i\u00a0${right} to tylne przyciski`,
     holdHint: (button) =>
-      `Steam widzi długie naciśnięcie jako przycisk ${button}: jeśli układ gry go przypisuje, to też się stanie.`,
+      `Steam widzi długie naciśnięcie jako naciśnięcie przycisku ${button}: jeśli układ gry go używa, to też zadziała.`,
     summary: (press, hold) => `Krótko: ${press} · długo: ${hold}`,
   },
   buttonActions: {
@@ -755,10 +755,10 @@ export const pl: Messages = {
   },
   errors: {
     backend: "Backend ORIGAMI nie odpowiedział",
-    notStarted: "ORIGAMI nie wystartowało",
+    notStarted: "ORIGAMI się nie uruchomiło",
     oldDecky: (version) =>
       `Potrzebuje Decky\u00a0Loadera\u00a03.3.0 lub nowszego, a\u00a0ta konsola ma ${version}. Zaktualizuj Decky w\u00a0jego ustawieniach.`,
     notResponding: "ORIGAMI nie odpowiada",
-    restart: "Zrestartuj konsolę. Jeśli to nie pomoże, zainstaluj ORIGAMI ponownie.",
+    restart: "Uruchom konsolę ponownie. Jeśli to nie pomoże, zainstaluj ORIGAMI ponownie.",
   },
 };
